@@ -51,6 +51,8 @@ EVENT_SETTINGS_MAP = {
     "livelink_firmware_update": ("ntfy_enabled", "livelink_notify_firmware_update"),
     # DEF (Diesel Exhaust Fluid) notifications
     "def_low": ("ntfy_enabled", "notify_def_low"),
+    # GarageTracker: a vehicle arrived at or left a place
+    "place_alert": ("ntfy_enabled", "notify_place_alerts"),
 }
 
 # Priority mapping for different event types
@@ -67,6 +69,7 @@ EVENT_PRIORITY_MAP = {
     "livelink_threshold_alert": "high",
     "livelink_firmware_update": "low",
     "def_low": "high",
+    "place_alert": "default",
 }
 
 # Tags mapping for different event types (emoji names for ntfy)
@@ -83,6 +86,7 @@ EVENT_TAGS_MAP = {
     "livelink_threshold_alert": ["warning", "thermometer"],
     "livelink_firmware_update": ["arrow_up", "satellite"],
     "def_low": ["warning", "droplet"],
+    "place_alert": ["round_pushpin", "car"],
 }
 
 

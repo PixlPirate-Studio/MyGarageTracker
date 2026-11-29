@@ -87,6 +87,10 @@ class LivePosition(BaseModel):
     vehicle_photo_url: str | None = None
     #: Who last reported this vehicle's location, if anyone is known.
     driver: Driver | None = None
+    #: The reporting phone's battery, from its last update.
+    phone_battery_pct: float | None = None
+    #: Name of the place it's in right now ("Home"), if any.
+    at_place: str | None = None
 
 
 class LivePositionsResponse(BaseModel):
@@ -234,6 +238,30 @@ async def get_live_positions(
         for vin, row in last.items()
         if row.user_id in infos
     }
+    vins = [v.vin for v, _ in vehicles]
+    batteries: dict[str, float] = {}
+    places_now: dict[str, str] = {}
+    if vins:
+        from app.models.garagetracker import Place, PlacePresence
+        from app.models.vehicle_telemetry import VehicleTelemetryLatest
+
+        for row in (
+            await db.execute(
+                select(VehicleTelemetryLatest.vin, VehicleTelemetryLatest.value).where(
+                    VehicleTelemetryLatest.vin.in_(vins),
+                    VehicleTelemetryLatest.param_key == "PHONE_BATTERY",
+                )
+            )
+        ).all():
+            batteries[row.vin] = float(row.value)
+        for row in (
+            await db.execute(
+                select(PlacePresence.vin, Place.name)
+                .join(Place, Place.id == PlacePresence.place_id)
+                .where(PlacePresence.vin.in_(vins), PlacePresence.inside.is_(True))
+            )
+        ).all():
+            places_now.setdefault(row.vin, row.name)
     positions: list[LivePosition] = []
     missing = 0
     for vehicle, is_shared in vehicles:
@@ -260,6 +288,8 @@ async def get_live_positions(
                 is_shared=is_shared,
                 vehicle_photo_url=_photo_url(vehicle),
                 driver=drivers.get(vehicle.vin),
+                phone_battery_pct=batteries.get(vehicle.vin),
+                at_place=places_now.get(vehicle.vin),
             )
         )
     return LivePositionsResponse(
@@ -284,6 +314,8 @@ async def browser_ping(
         raise HTTPException(
             status_code=409, detail="Location tracking is turned off for this vehicle"
         )
+    if current_user is not None:
+        await DriverProfileService(db).record_last_driver(vehicle.vin, current_user.id)
     await LocationService(db).record_point(
         vin=vehicle.vin,
         device_id="browser",
@@ -298,8 +330,6 @@ async def browser_ping(
         altitude=Decimal(str(round(payload.altitude, 1))) if payload.altitude is not None else None,
         source="browser",
     )
-    if current_user is not None:
-        await DriverProfileService(db).record_last_driver(vehicle.vin, current_user.id)
     await db.commit()
 
 

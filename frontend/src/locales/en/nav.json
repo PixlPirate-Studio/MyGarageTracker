@@ -49,5 +49,7 @@
   "notificationsOverdue": "Overdue",
   "notificationsUpcoming": "Upcoming",
   "insurance": "Insurance",
-  "shareLocation": "Share Location"
+  "shareLocation": "Share Location",
+  "timeline": "Timeline",
+  "places": "Places"
 }

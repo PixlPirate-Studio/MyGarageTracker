@@ -53,19 +53,21 @@ async def _ingest(params: Mapping[str, str], db: AsyncSession) -> Response:
     if position is None:
         # Malformed or no fix yet. 200 so the phone doesn't retry it forever.
         return Response(status_code=200)
-    if await TraccarService(db).resolve_by_identifier(position.identifier) is None:
+    device = await TraccarService(db).resolve_by_identifier(position.identifier)
+    if device is None:
         return Response(content="Unknown device", media_type="text/plain", status_code=403)
 
-    outcome = await ingest(
-        TraccarModule(), HttpEnvelope(token=position.identifier, params=params), db
-    )
-    device = outcome.device
-    if device is not None and device.vin and outcome.reason is None:
-        # The phone's carrier becomes the vehicle's last driver (GarageTracker).
+    # GarageTracker: the phone's carrier becomes the vehicle's last driver.
+    # Before the point is stored, so a place arrival it triggers names them.
+    if device.vin:
         profiles = DriverProfileService(db)
         driver = (await profiles.tracker_drivers([device.device_id])).get(device.device_id)
         if driver is not None:
             await profiles.record_last_driver(device.vin, driver)
+
+    outcome = await ingest(
+        TraccarModule(), HttpEnvelope(token=position.identifier, params=params), db
+    )
     await db.commit()
     if outcome.reason == "livelink_disabled":
         logger.warning("Phone tracker data dropped: LiveLink is turned off in Settings")

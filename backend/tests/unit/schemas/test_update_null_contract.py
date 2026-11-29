@@ -54,6 +54,7 @@ from app.models.vehicle_share import VehicleShare
 from app.models.vendor import Vendor
 from app.models.warranty import WarrantyRecord
 from app.routes.oidc import OIDCAdminConfig
+from app.routes.places import PlaceIn
 from app.routes.profile import MarkerUpdate
 from app.routes.tracking import PhoneTrackerDriverUpdate
 from app.schemas.address_book import AddressBookEntryUpdate
@@ -219,6 +220,7 @@ EXEMPT: dict[type[BaseModel], str] = {
     # GarageTracker
     MarkerUpdate: "a full replace of the map marker choice; null colour means automatic",
     PhoneTrackerDriverUpdate: "a full replace of one link row; null means nobody carries it",
+    PlaceIn: "a full replace of a place; every field is required or defaulted on PUT",
 }
 
 #: NOT NULL columns where a null body value has a documented meaning.

@@ -29,6 +29,8 @@ export interface LivePosition {
   is_shared: boolean
   vehicle_photo_url: string | null
   driver: Driver | null
+  phone_battery_pct: number | null
+  at_place: string | null
 }
 
 export interface LivePositionsResponse {

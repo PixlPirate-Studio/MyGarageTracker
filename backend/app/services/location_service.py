@@ -67,7 +67,22 @@ class LocationService:
             .on_conflict_do_nothing(index_elements=["vin", "timestamp", "source"])
         )
         result = await self.db.execute(stmt)
-        return bool(result.rowcount)  # pyright: ignore[reportAttributeAccessIssue]  # DML execute returns CursorResult
+        inserted = bool(result.rowcount)  # pyright: ignore[reportAttributeAccessIssue]  # DML execute returns CursorResult
+        if inserted:
+            await self._check_places(vin, latitude, longitude, ts)
+        return inserted
+
+    async def _check_places(
+        self, vin: str, latitude: Decimal, longitude: Decimal, ts: datetime
+    ) -> None:
+        """GarageTracker: arrive/leave alerts. Never lets a places problem lose a point."""
+        from app.services.places_service import PlacesService
+
+        try:
+            async with self.db.begin_nested():
+                await PlacesService(self.db).evaluate(vin, float(latitude), float(longitude), ts)
+        except Exception:
+            logger.exception("Place check failed for %s", vin)
 
     async def get_trips(self, vin: str, limit: int = 50) -> list[dict]:
         """Return sessions that have >=1 location point, newest first, each with

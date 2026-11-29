@@ -303,3 +303,114 @@ async def test_people_lists_active_accounts(client, auth_headers, test_user):
     resp = await client.get("/api/profile/people", headers=auth_headers)
     assert resp.status_code == 200
     assert any(p["user_id"] == test_user["id"] for p in resp.json()["people"])
+
+
+# ---------------------------------------------------------------------------
+# Places (arrive/leave), timeline, battery on the map
+# ---------------------------------------------------------------------------
+
+
+@pytest_asyncio.fixture
+async def home_place(client, auth_headers, db_session):
+    from app.models.garagetracker import Place, PlaceEvent, PlacePresence
+
+    resp = await client.post(
+        "/api/places",
+        json={"name": "Home", "latitude": 39.5, "longitude": -86.1, "radius_m": 150},
+        headers=auth_headers,
+    )
+    assert resp.status_code == 201, resp.text
+    place = resp.json()
+    yield place
+    for model in (PlaceEvent, PlacePresence):
+        await db_session.execute(delete(model).where(model.place_id == place["id"]))
+    await db_session.execute(delete(Place).where(Place.id == place["id"]))
+    await db_session.commit()
+
+
+@pytest.mark.asyncio
+async def test_arriving_and_leaving_a_place(client, auth_headers, phone_tracker, home_place):
+    identifier, vin, _ = phone_tracker
+    base = 1764374400
+
+    async def ping(lat, lon, offset, **extra):
+        r = await client.get(
+            "/api/v1/traccar",
+            params={"id": identifier, "lat": lat, "lon": lon, "timestamp": base + offset, **extra},
+        )
+        assert r.status_code == 200
+
+    await ping("39.52", "-86.10", 0)  # 2 km away: first sighting, no event
+    await ping("39.5005", "-86.1", 60, batt="64")  # inside: arrived
+    live = (await client.get("/api/tracking/live", headers=auth_headers)).json()
+    mine = next(p for p in live["positions"] if p["vin"] == vin)
+    assert mine["at_place"] == "Home"
+    assert mine["phone_battery_pct"] == 64
+
+    await ping("39.5014", "-86.1", 120)  # 156 m: inside the leave margin, still home
+    await ping("39.52", "-86.10", 180)  # gone: left
+
+    events = (await client.get("/api/places/events", headers=auth_headers)).json()
+    mine = [(e["kind"], e["place_name"]) for e in events if e["vin"] == vin]
+    assert mine == [("left", "Home"), ("arrived", "Home")]
+
+    places = (await client.get("/api/places", headers=auth_headers)).json()
+    assert vin not in next(p for p in places if p["id"] == home_place["id"])["vehicles_inside"]
+
+
+@pytest.mark.asyncio
+async def test_timeline_for_a_day(client, auth_headers, phone_tracker, home_place):
+    identifier, vin, _ = phone_tracker
+    base = 1764374400  # 2025-11-29 00:00 UTC
+    # Drive in, then sit at home for ten minutes.
+    route = [("39.52", "-86.10", 0), ("39.51", "-86.10", 120), ("39.5003", "-86.1", 240)]
+    route += [("39.5003", "-86.1", 240 + 60 * k) for k in range(1, 11)]
+    for lat, lon, offset in route:
+        await client.get(
+            "/api/v1/traccar",
+            params={
+                "id": identifier,
+                "lat": lat,
+                "lon": lon,
+                "timestamp": base + offset,
+                "speed": "20",
+            },
+        )
+    resp = await client.get(
+        "/api/tracking/history",
+        params={"vin": vin, "date": "2025-11-29", "tz_offset_minutes": 0},
+        headers=auth_headers,
+    )
+    assert resp.status_code == 200, resp.text
+    day = resp.json()
+    assert len(day["points"]) == len(route)
+    assert day["distance_km"] > 1.5
+    assert any(s["place_name"] == "Home" for s in day["stops"])
+    assert [e["kind"] for e in day["events"]] == ["arrived"]
+
+
+@pytest.mark.asyncio
+async def test_place_validation_and_delete(client, auth_headers):
+    bad = await client.post(
+        "/api/places", json={"name": "", "latitude": 99, "longitude": 0}, headers=auth_headers
+    )
+    assert bad.status_code == 422
+    made = await client.post(
+        "/api/places",
+        json={"name": "Work", "latitude": 39.7, "longitude": -86.2},
+        headers=auth_headers,
+    )
+    pid = made.json()["id"]
+    updated = await client.put(
+        f"/api/places/{pid}",
+        json={
+            "name": "Work",
+            "latitude": 39.7,
+            "longitude": -86.2,
+            "radius_m": 300,
+            "notify": False,
+        },
+        headers=auth_headers,
+    )
+    assert updated.json()["radius_m"] == 300
+    assert (await client.delete(f"/api/places/{pid}", headers=auth_headers)).status_code == 204

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -65,3 +65,56 @@ class VehicleLastDriver(Base):
         Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     seen_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+
+
+class Place(Base):
+    """A named spot (home, work, school) with a radius, for arrive/leave alerts."""
+
+    __tablename__ = "gt_places"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    latitude: Mapped[float] = mapped_column(Float, nullable=False)
+    longitude: Mapped[float] = mapped_column(Float, nullable=False)
+    radius_m: Mapped[int] = mapped_column(Integer, nullable=False, default=150)
+    #: Send a notification when a vehicle arrives or leaves.
+    notify: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_by: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+
+
+class PlacePresence(Base):
+    """Whether a vehicle is currently inside a place, to spot arrivals and departures."""
+
+    __tablename__ = "gt_place_presence"
+
+    vin: Mapped[str] = mapped_column(
+        String(17), ForeignKey("vehicles.vin", ondelete="CASCADE"), primary_key=True
+    )
+    place_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("gt_places.id", ondelete="CASCADE"), primary_key=True
+    )
+    inside: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    changed_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+
+
+class PlaceEvent(Base):
+    """One arrival or departure, for the activity feed and the timeline."""
+
+    __tablename__ = "gt_place_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    vin: Mapped[str] = mapped_column(
+        String(17), ForeignKey("vehicles.vin", ondelete="CASCADE"), nullable=False, index=True
+    )
+    place_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("gt_places.id", ondelete="CASCADE"), nullable=False
+    )
+    #: "arrived" or "left".
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)
+    driver_user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now, index=True)

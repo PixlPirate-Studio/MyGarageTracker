@@ -275,7 +275,9 @@ export default function LiveMapBanner(): ReactElement {
       const live = age < LIVE_WINDOW_MS
       const speed = live ? formatSpeed(p.speed_kmh) : null
       const who = p.driver ? `${p.driver.name.split(' ')[0]} in ` : ''
-      const label = `${who}${p.nickname} · ${speed ?? (live ? 'Parked' : timeAgo(age))}`
+      const status = speed ?? (p.at_place ? `At ${p.at_place}` : live ? 'Parked' : timeAgo(age))
+      const battery = p.phone_battery_pct !== null && p.phone_battery_pct !== undefined ? ` · phone ${Math.round(p.phone_battery_pct)}%` : ''
+      const label = `${who}${p.nickname} · ${status}${battery}`
       let entry = markers.get(p.vin)
       if (!entry) {
         const vin = p.vin

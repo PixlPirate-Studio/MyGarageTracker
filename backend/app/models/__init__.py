@@ -12,7 +12,14 @@ from app.models.dtc_definition import DTCDefinition
 from app.models.external_vehicle import ExternalVehicle
 from app.models.financing import FinancingRecord
 from app.models.fuel import FuelRecord
-from app.models.garagetracker import PhoneTrackerDriver, UserMapProfile, VehicleLastDriver
+from app.models.garagetracker import (
+    PhoneTrackerDriver,
+    Place,
+    PlaceEvent,
+    PlacePresence,
+    UserMapProfile,
+    VehicleLastDriver,
+)
 from app.models.hours import HoursRecord
 from app.models.insurance import (
     InsuranceCoverage,
@@ -131,6 +138,9 @@ __all__ = [
     "User",
     # GarageTracker
     "PhoneTrackerDriver",
+    "Place",
+    "PlaceEvent",
+    "PlacePresence",
     "UserMapProfile",
     "VehicleLastDriver",
 ]

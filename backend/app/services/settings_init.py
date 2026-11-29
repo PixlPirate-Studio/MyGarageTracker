@@ -485,6 +485,12 @@ DEFAULT_SETTINGS: dict[str, SettingSeed] = {
         "description": "Days before warranty expiration to notify",
         "encrypted": False,
     },
+    "notify_place_alerts": {
+        "value": "true",
+        "category": "notifications",
+        "description": "Notify when a vehicle arrives at or leaves a place (GarageTracker)",
+        "encrypted": False,
+    },
     "notify_def_low": {
         "value": "true",
         "category": "notifications",

@@ -1,0 +1,99 @@
+/**
+ * A MapLibre street map in a div (GarageTracker): OpenFreeMap's free vector
+ * map, Liberty in light mode and Dark in dark mode. Loaded on demand, so pages
+ * without a map never download it. Used by the Places and Timeline pages.
+ */
+import { useEffect, useRef, useState, type RefObject } from 'react'
+import type { Map as MapLibreMap } from 'maplibre-gl'
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+
+export type MapLib = typeof import('maplibre-gl')
+
+export const STYLE_LIGHT = 'https://tiles.openfreemap.org/styles/liberty'
+export const STYLE_DARK = 'https://tiles.openfreemap.org/styles/dark'
+
+/** Follows the app theme (the `light` class on <html>), dark by default. */
+export function useDarkMode(): boolean {
+  const read = (): boolean => !document.documentElement.classList.contains('light')
+  const [dark, setDark] = useState(read)
+  useEffect(() => {
+    const observer = new MutationObserver(() => setDark(read()))
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+    return () => observer.disconnect()
+  }, [])
+  return dark
+}
+
+export interface MapHandle {
+  map: MapLibreMap | null
+  lib: MapLib | null
+  /** True once the style has loaded; bumps again after a light/dark swap. */
+  styleVersion: number
+  error: string | null
+}
+
+export function useMapLibre(
+  container: RefObject<HTMLDivElement | null>,
+  options: { center?: [number, number]; zoom?: number } = {},
+): MapHandle {
+  const dark = useDarkMode()
+  const [handle, setHandle] = useState<MapHandle>({ map: null, lib: null, styleVersion: 0, error: null })
+  const mapRef = useRef<MapLibreMap | null>(null)
+  const darkRef = useRef(dark)
+  const optionsRef = useRef(options)
+
+  useEffect(() => {
+    let cancelled = false
+    const el = container.current
+    if (!el) return
+    void (async () => {
+      try {
+        const [lib] = await Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css')])
+        if (cancelled) return
+        lib.setWorkerUrl(maplibreWorkerUrl)
+        const map = new lib.Map({
+          container: el,
+          style: darkRef.current ? STYLE_DARK : STYLE_LIGHT,
+          center: optionsRef.current.center ?? [-86.15, 39.77],
+          zoom: optionsRef.current.zoom ?? 10,
+          attributionControl: { compact: true },
+        })
+        map.addControl(new lib.NavigationControl({ showCompass: false }), 'bottom-right')
+        mapRef.current = map
+        map.on('style.load', () => {
+          if (!cancelled) setHandle((h) => ({ ...h, map, lib, styleVersion: h.styleVersion + 1 }))
+        })
+      } catch (err) {
+        console.error('Map failed to start:', err)
+        if (!cancelled) {
+          setHandle((h) => ({ ...h, error: 'This browser cannot show the map (WebGL is unavailable).' }))
+        }
+      }
+    })()
+    return () => {
+      cancelled = true
+      mapRef.current?.remove()
+      mapRef.current = null
+    }
+  }, [container])
+
+  useEffect(() => {
+    if (darkRef.current === dark) return
+    darkRef.current = dark
+    mapRef.current?.setStyle(dark ? STYLE_DARK : STYLE_LIGHT)
+  }, [dark])
+
+  return handle
+}
+
+/** A ring of points around a centre, as a GeoJSON polygon, for drawing a radius. */
+export function circlePolygon(lng: number, lat: number, radiusM: number, steps = 64): GeoJSON.Polygon {
+  const coords: [number, number][] = []
+  const dLat = radiusM / 111_320
+  const dLng = radiusM / (111_320 * Math.cos((lat * Math.PI) / 180))
+  for (let i = 0; i <= steps; i++) {
+    const t = (i / steps) * 2 * Math.PI
+    coords.push([lng + dLng * Math.cos(t), lat + dLat * Math.sin(t)])
+  }
+  return { type: 'Polygon', coordinates: [coords] }
+}

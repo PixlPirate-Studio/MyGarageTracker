@@ -56,6 +56,8 @@ describe('MobileTabBar', () => {
       ['Contacts', '/address-book'],
       ['Insurance', '/insurance'],
       ['POI', '/poi-finder'],
+      ['Timeline', '/timeline'],
+      ['Places', '/places'],
       ['Share Location', '/track'],
       ['Settings', '/settings'],
     ])

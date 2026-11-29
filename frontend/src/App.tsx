@@ -42,6 +42,8 @@ const Settings = lazy(() => import('./pages/Settings'))
 const About = lazy(() => import('./pages/About'))
 const TrackTest = lazy(() => import('./pages/TrackTest'))
 const DriverProfile = lazy(() => import('./pages/DriverProfile'))
+const Places = lazy(() => import('./pages/Places'))
+const Timeline = lazy(() => import('./pages/Timeline'))
 
 // Dev-only primitive gallery. `import.meta.env.DEV` is statically replaced at
 // build time, so Rollup drops this chunk entirely from production bundles —
@@ -116,6 +118,8 @@ function App() {
                     <Route path="about" element={<About />} />
                     <Route path="track" element={<TrackTest />} />
                     <Route path="profile" element={<DriverProfile />} />
+                    <Route path="places" element={<Places />} />
+                    <Route path="timeline" element={<Timeline />} />
                     <Route path="family" element={<FamilyRedirect />} />
                   </Route>
                 </Route>
