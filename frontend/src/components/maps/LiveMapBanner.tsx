@@ -6,25 +6,30 @@
  * the My Garage Tracker app), LiveLink devices with GPS, or the browser
  * "Share location" test page.
  *
- * Lazy-loaded by the dashboard so Leaflet stays out of the main bundle.
+ * The map is MapLibre GL drawing OpenFreeMap's vector street map: free, no
+ * API key, no usage limits. "Liberty" in light mode, "Dark" in dark mode.
+ * MapLibre is loaded on demand, so it stays out of the main bundle and a
+ * browser without WebGL gets a message instead of a broken page.
  */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { MapContainer, TileLayer, Marker, Tooltip, useMap } from 'react-leaflet'
-import L from 'leaflet'
-import type { LatLngBoundsExpression } from 'leaflet'
-import 'leaflet/dist/leaflet.css'
-import './leafletIcons'
+import type { Map as MapLibreMap, Marker as MapLibreMarker } from 'maplibre-gl'
 import { Maximize2, Navigation, Radio } from 'lucide-react'
 import { trackingService, type LivePosition } from '../../services/trackingService'
 import { useAccountUnitPreference } from '../../hooks/useUnitPreference'
 import { UnitConverter } from '../../utils/units'
+// MapLibre runs its tile decoder in a Web Worker. Point it at the bundled
+// worker file, or it looks for one next to the main chunk that isn't there.
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 
 const REFRESH_MS = 15_000
 /** A point newer than this counts as "live". */
 const LIVE_WINDOW_MS = 5 * 60_000
 /** Moving faster than this (km/h) counts as driving. */
 const DRIVING_KMH = 5
+
+const STYLE_LIGHT = 'https://tiles.openfreemap.org/styles/liberty'
+const STYLE_DARK = 'https://tiles.openfreemap.org/styles/dark'
 
 // Marker colours are data-encoding (which vehicle is which), not UI semantics.
 const PALETTE = ['#3b82f6', '#f59e0b', '#10b981', '#a855f7', '#ef4444', '#06b6d4', '#ec4899', '#84cc16']
@@ -59,50 +64,6 @@ function timeAgo(ms: number): string {
   return `${Math.round(hours / 24)} days ago`
 }
 
-const SVG_NS = 'http://www.w3.org/2000/svg'
-
-function markerIcon(p: LivePosition, color: string, driving: boolean, live: boolean): L.DivIcon {
-  // Built as DOM nodes (not an HTML string) so nothing here escapes React's
-  // text escaping, and styles are set through the camel-cased style API.
-  const badge = document.createElement('div')
-  Object.assign(badge.style, {
-    opacity: live ? '1' : '0.65',
-    width: '38px',
-    height: '38px',
-    borderRadius: '50%',
-    background: color,
-    border: '3px solid #fff',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    boxShadow: driving ? `0 0 0 6px ${color}44` : 'none',
-  })
-  badge.setAttribute('aria-label', p.nickname)
-  const svg = document.createElementNS(SVG_NS, 'svg')
-  svg.setAttribute('width', '20')
-  svg.setAttribute('height', '20')
-  svg.setAttribute('viewBox', '0 0 24 24')
-  svg.setAttribute('aria-hidden', 'true')
-  const path = document.createElementNS(SVG_NS, 'path')
-  path.setAttribute('d', iconFor(p.vehicle_type))
-  Object.assign(path.style, {
-    fill: 'none',
-    stroke: '#fff',
-    strokeWidth: '2',
-    strokeLinecap: 'round',
-    strokeLinejoin: 'round',
-  })
-  svg.appendChild(path)
-  badge.appendChild(svg)
-  return L.divIcon({
-    className: 'mgt-live-marker',
-    html: badge,
-    iconSize: [38, 38],
-    iconAnchor: [19, 19],
-    tooltipAnchor: [20, 0],
-  })
-}
-
 /** Follows the app theme (the `light` class on <html>), dark by default. */
 function useDarkMode(): boolean {
   const read = (): boolean => !document.documentElement.classList.contains('light')
@@ -115,35 +76,109 @@ function useDarkMode(): boolean {
   return dark
 }
 
-function FitToPositions({ positions, fitKey }: { positions: LivePosition[]; fitKey: number }): null {
-  const map = useMap()
-  const fitted = useRef(-1)
-  useEffect(() => {
-    if (positions.length === 0 || fitted.current === fitKey) return
-    fitted.current = fitKey
-    if (positions.length === 1) {
-      map.setView([positions[0].latitude, positions[0].longitude], 14)
-      return
-    }
-    const bounds: LatLngBoundsExpression = positions.map((p) => [p.latitude, p.longitude])
-    map.fitBounds(bounds, { padding: [48, 48], maxZoom: 15 })
-  }, [map, positions, fitKey])
-  return null
+const SVG_NS = 'http://www.w3.org/2000/svg'
+
+type MarkerUpdate = (p: LivePosition, color: string, driving: boolean, live: boolean, label: string) => void
+
+/** One marker: a round vehicle badge with a name label beside it. Built as
+ *  DOM nodes and filled with textContent, so a nickname can never inject markup. */
+function buildMarkerElement(onClick: () => void): { root: HTMLButtonElement; update: MarkerUpdate } {
+  const root = document.createElement('button')
+  root.type = 'button'
+  Object.assign(root.style, {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    background: 'none',
+    border: '0',
+    padding: '0',
+    cursor: 'pointer',
+  })
+  root.addEventListener('click', onClick)
+
+  const badge = document.createElement('span')
+  Object.assign(badge.style, {
+    // 32px plus a 3px white ring each side: 38px across.
+    width: '32px',
+    height: '32px',
+    borderRadius: '50%',
+    border: '3px solid #fff',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flex: 'none',
+  })
+  const svg = document.createElementNS(SVG_NS, 'svg')
+  svg.setAttribute('width', '20')
+  svg.setAttribute('height', '20')
+  svg.setAttribute('viewBox', '0 0 24 24')
+  svg.setAttribute('aria-hidden', 'true')
+  const path = document.createElementNS(SVG_NS, 'path')
+  Object.assign(path.style, {
+    fill: 'none',
+    stroke: '#fff',
+    strokeWidth: '2',
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+  })
+  svg.appendChild(path)
+  badge.appendChild(svg)
+
+  const tag = document.createElement('span')
+  Object.assign(tag.style, {
+    background: 'rgba(17, 19, 24, 0.92)',
+    color: '#f4f4f5',
+    border: '1px solid rgba(255,255,255,0.12)',
+    borderRadius: '8px',
+    padding: '4px 8px',
+    fontSize: '12px',
+    fontWeight: '600',
+    whiteSpace: 'nowrap',
+    boxShadow: '0 2px 6px rgba(0,0,0,0.35)',
+  })
+
+  root.append(badge, tag)
+
+  return {
+    root,
+    update: (p, color, driving, live, label) => {
+      badge.style.background = color
+      badge.style.opacity = live ? '1' : '0.7'
+      badge.style.boxShadow = driving ? `0 0 0 6px ${color}55` : '0 2px 6px rgba(0,0,0,0.35)'
+      path.setAttribute('d', iconFor(p.vehicle_type))
+      tag.textContent = label
+      root.setAttribute('aria-label', `Open ${label}`)
+    },
+  }
 }
 
 export default function LiveMapBanner(): ReactElement {
   const navigate = useNavigate()
   const { system } = useAccountUnitPreference()
-  const dark = useDarkMode()
   const metric = system === 'metric'
+  const dark = useDarkMode()
   const [positions, setPositions] = useState<LivePosition[]>([])
   const [missing, setMissing] = useState(0)
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [mapError, setMapError] = useState<string | null>(null)
   const [updatedAt, setUpdatedAt] = useState<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [fitKey, setFitKey] = useState(0)
+  const [mapReady, setMapReady] = useState(false)
 
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const mapRef = useRef<MapLibreMap | null>(null)
+  const libRef = useRef<typeof import('maplibre-gl') | null>(null)
+  const markersRef = useRef(new Map<string, { marker: MapLibreMarker; update: MarkerUpdate }>())
+  const fittedRef = useRef(-1)
+  const darkRef = useRef(dark)
+  const navigateRef = useRef(navigate)
+  useEffect(() => {
+    navigateRef.current = navigate
+  }, [navigate])
+
+  // Positions, polled while the tab is visible.
   useEffect(() => {
     let cancelled = false
     const load = async (): Promise<void> => {
@@ -172,6 +207,60 @@ export default function LiveMapBanner(): ReactElement {
     }
   }, [])
 
+  const hasPositions = positions.length > 0
+
+  // Create the map once there is something to show.
+  useEffect(() => {
+    if (!hasPositions || mapRef.current || !containerRef.current) return
+    let cancelled = false
+    const container = containerRef.current
+    void (async () => {
+      try {
+        const [lib] = await Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css')])
+        if (cancelled) return
+        lib.setWorkerUrl(maplibreWorkerUrl)
+        libRef.current = lib
+        const map = new lib.Map({
+          container,
+          style: darkRef.current ? STYLE_DARK : STYLE_LIGHT,
+          center: [-98.6, 39.8],
+          zoom: 3,
+          attributionControl: { compact: true },
+          cooperativeGestures: true,
+        })
+        map.addControl(new lib.NavigationControl({ showCompass: false }), 'bottom-right')
+        mapRef.current = map
+        map.on('load', () => {
+          if (!cancelled) setMapReady(true)
+        })
+      } catch (err) {
+        console.error('Live map failed to start:', err)
+        if (!cancelled) setMapError('This browser cannot show the map (WebGL is unavailable).')
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [hasPositions])
+
+  // Tear the map down with the component.
+  useEffect(() => {
+    const markers = markersRef.current
+    return () => {
+      markers.forEach(({ marker }) => marker.remove())
+      markers.clear()
+      mapRef.current?.remove()
+      mapRef.current = null
+    }
+  }, [])
+
+  // Swap the light/dark street style when the theme changes.
+  useEffect(() => {
+    if (darkRef.current === dark) return
+    darkRef.current = dark
+    mapRef.current?.setStyle(dark ? STYLE_DARK : STYLE_LIGHT)
+  }, [dark])
+
   const colors = useMemo(() => {
     const map = new Map<string, string>()
     ;[...positions]
@@ -180,14 +269,63 @@ export default function LiveMapBanner(): ReactElement {
     return map
   }, [positions])
 
+  // Keep the markers in step with the positions.
+  useEffect(() => {
+    const map = mapRef.current
+    const lib = libRef.current
+    if (!map || !lib || !mapReady) return
+    const formatSpeed = (kmh: number | null): string | null => {
+      if (kmh === null || kmh < DRIVING_KMH) return null
+      return metric ? `${Math.round(kmh)} km/h` : `${Math.round(kmh / UnitConverter.MILES_TO_KM)} mph`
+    }
+    const markers = markersRef.current
+    const seen = new Set<string>()
+    for (const p of positions) {
+      seen.add(p.vin)
+      const age = now - parseUtc(p.timestamp)
+      const live = age < LIVE_WINDOW_MS
+      const speed = live ? formatSpeed(p.speed_kmh) : null
+      const label = `${p.nickname} · ${speed ?? (live ? 'Parked' : timeAgo(age))}`
+      let entry = markers.get(p.vin)
+      if (!entry) {
+        const vin = p.vin
+        const el = buildMarkerElement(() => navigateRef.current(`/vehicles/${vin}`))
+        const marker = new lib.Marker({ element: el.root, anchor: 'left', offset: [-19, 0] })
+          .setLngLat([p.longitude, p.latitude])
+          .addTo(map)
+        entry = { marker, update: el.update }
+        markers.set(p.vin, entry)
+      } else {
+        entry.marker.setLngLat([p.longitude, p.latitude])
+      }
+      entry.update(p, colors.get(p.vin) ?? PALETTE[0], speed !== null, live, label)
+    }
+    for (const [vin, entry] of markers) {
+      if (!seen.has(vin)) {
+        entry.marker.remove()
+        markers.delete(vin)
+      }
+    }
+  }, [positions, colors, now, mapReady, metric])
+
+  // Frame the vehicles on first load and whenever "Fit all" is pressed.
+  useEffect(() => {
+    const map = mapRef.current
+    const lib = libRef.current
+    if (!map || !lib || !mapReady || positions.length === 0 || fittedRef.current === fitKey) return
+    fittedRef.current = fitKey
+    if (positions.length === 1) {
+      map.easeTo({ center: [positions[0].longitude, positions[0].latitude], zoom: 14 })
+      return
+    }
+    const bounds = new lib.LngLatBounds()
+    positions.forEach((p) => bounds.extend([p.longitude, p.latitude]))
+    map.fitBounds(bounds, { padding: 64, maxZoom: 15 })
+  }, [positions, fitKey, mapReady])
+
   const liveCount = positions.filter((p) => now - parseUtc(p.timestamp) < LIVE_WINDOW_MS).length
 
-  const formatSpeed = (kmh: number | null): string | null => {
-    if (kmh === null || kmh < DRIVING_KMH) return null
-    return metric ? `${Math.round(kmh)} km/h` : `${Math.round(kmh / UnitConverter.MILES_TO_KM)} mph`
-  }
-
-  if (loaded && positions.length === 0) {
+  if (loaded && !hasPositions) {
     return (
       <section
         aria-label="Live map"
@@ -209,74 +347,33 @@ export default function LiveMapBanner(): ReactElement {
     )
   }
 
-  const center: [number, number] = positions.length
-    ? [positions[0].latitude, positions[0].longitude]
-    : [39.8, -98.6] // middle of the US until the first position arrives
-
   return (
     <section
       aria-label="Live map"
       className="relative overflow-hidden rounded-xl border border-garage-border bg-garage-surface"
     >
-      <MapContainer
-        center={center}
-        zoom={positions.length ? 13 : 4}
-        scrollWheelZoom={false}
-        style={{ height: '380px', width: '100%' }}
-      >
-        {dark ? (
-          // Dark street map to match dark mode (CARTO Dark Matter, OpenStreetMap data).
-          <TileLayer
-            key="dark"
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-            url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-            subdomains="abcd"
-            maxZoom={20}
-          />
-        ) : (
-          <TileLayer
-            key="light"
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
-        )}
-        <FitToPositions positions={positions} fitKey={fitKey} />
-        {positions.map((p) => {
-          const age = now - parseUtc(p.timestamp)
-          const live = age < LIVE_WINDOW_MS
-          const speed = live ? formatSpeed(p.speed_kmh) : null
-          return (
-            <Marker
-              key={p.vin}
-              position={[p.latitude, p.longitude]}
-              icon={markerIcon(p, colors.get(p.vin) ?? PALETTE[0], speed !== null, live)}
-              eventHandlers={{
-                click: () => navigate(`/vehicles/${p.vin}`),
-              }}
-            >
-              <Tooltip direction="right" permanent opacity={0.95}>
-                <span className="font-semibold">{p.nickname}</span>
-                {speed ? ` · ${speed}` : ` · ${live ? 'Parked' : timeAgo(age)}`}
-              </Tooltip>
-            </Marker>
-          )
-        })}
-      </MapContainer>
+      <div ref={containerRef} style={{ height: '380px', width: '100%' }} />
 
-      <div className="pointer-events-none absolute left-3 top-3 z-[1000] flex items-center gap-2 rounded-full border border-garage-border bg-garage-bg/90 px-3 py-1.5 text-xs text-garage-text">
+      {mapError && (
+        <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-garage-text-muted">
+          {mapError}
+        </p>
+      )}
+
+      <div className="pointer-events-none absolute left-3 top-3 z-10 flex max-w-[calc(100%-4.5rem)] items-center gap-2 rounded-full border border-garage-border bg-garage-bg/90 px-3 py-1.5 text-xs text-garage-text">
         <span
           aria-hidden="true"
-          className={`h-2 w-2 rounded-full ${liveCount > 0 ? 'bg-success' : 'bg-garage-text-muted'}`}
+          className={`h-2 w-2 flex-shrink-0 rounded-full ${liveCount > 0 ? 'bg-success' : 'bg-garage-text-muted'}`}
         />
         <span className="font-semibold">{liveCount > 0 ? 'LIVE' : 'Last known'}</span>
-        <span className="text-garage-text-muted">
+        <span className="truncate text-garage-text-muted">
           {positions.length} {positions.length === 1 ? 'vehicle' : 'vehicles'}
           {updatedAt ? ` · updated ${timeAgo(now - updatedAt)}` : ''}
           {missing > 0 ? ` · ${missing} not reporting` : ''}
         </span>
       </div>
 
-      <div className="absolute right-3 top-3 z-[1000] flex flex-col gap-2">
+      <div className="absolute right-3 top-3 z-10 flex flex-col gap-2">
         <button
           type="button"
           onClick={() => setFitKey((k) => k + 1)}

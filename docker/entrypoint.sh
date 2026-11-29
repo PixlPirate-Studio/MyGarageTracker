@@ -18,8 +18,9 @@ if [ "$(id -u)" = "0" ]; then
         *[!0-9]*) echo "PUID and PGID must be numbers (got PUID=$PUID PGID=$PGID)" >&2; exit 1 ;;
     esac
     mkdir -p "$DATA/attachments" "$DATA/photos"
-    # Only walk the whole folder when its owner is wrong, so restarts stay fast.
-    if [ "$(stat -c %u:%g "$DATA")" != "$PUID:$PGID" ]; then
+    # Fix ownership only when something inside has the wrong owner (stops at
+    # the first one it finds), so restarts stay fast.
+    if [ -n "$(find "$DATA" \( ! -user "$PUID" -o ! -group "$PGID" \) -print -quit)" ]; then
         echo "Setting owner of $DATA to $PUID:$PGID"
         chown -R "$PUID:$PGID" "$DATA"
     fi
