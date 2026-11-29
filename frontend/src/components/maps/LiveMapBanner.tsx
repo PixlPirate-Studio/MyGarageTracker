@@ -338,10 +338,16 @@ export default function LiveMapBanner(): ReactElement {
       const age = now - parseUtc(p.timestamp)
       const live = age < LIVE_WINDOW_MS
       const speed = live ? formatSpeed(p.speed_kmh) : null
-      const who = p.driver ? `${p.driver.name.split(' ')[0]} in ` : ''
-      const status = speed ?? (p.at_place ? `At ${p.at_place}` : live ? 'Parked' : timeAgo(age))
+      // "Jared at Home", "Jared · 42 mph", "Jared · Parked": the person first,
+      // the vehicle's name only when nobody is linked to it.
+      const who = p.driver ? p.driver.name.split(' ')[0] : p.nickname
       const battery = p.phone_battery_pct !== null && p.phone_battery_pct !== undefined ? ` · phone ${Math.round(p.phone_battery_pct)}%` : ''
-      const label = `${who}${p.nickname} · ${status}${battery}`
+      const status = speed
+        ? ` · ${speed}`
+        : p.at_place
+          ? ` at ${p.at_place}`
+          : ` · ${live ? 'Parked' : timeAgo(age)}`
+      const label = `${who}${status}${battery}`
       let entry = markers.get(p.vin)
       if (!entry) {
         const vin = p.vin
@@ -369,10 +375,10 @@ export default function LiveMapBanner(): ReactElement {
       const age = now - parseUtc(person.timestamp)
       const live = age < LIVE_WINDOW_MS
       const speed = live ? formatSpeed(person.speed_kmh) : null
-      const status = speed ?? (person.at_place ? `At ${person.at_place}` : timeAgo(age))
+      const status = speed ? ` · ${speed}` : person.at_place ? ` at ${person.at_place}` : ` · ${timeAgo(age)}`
       const battery =
         person.battery_pct !== null && person.battery_pct !== undefined ? ` · phone ${Math.round(person.battery_pct)}%` : ''
-      const label = `${person.driver.name.split(' ')[0]} · ${status}${battery}`
+      const label = `${person.driver.name.split(' ')[0]}${status}${battery}`
       let entry = markers.get(key)
       if (!entry) {
         const userId = person.driver.user_id
