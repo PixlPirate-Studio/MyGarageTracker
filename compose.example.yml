@@ -2,8 +2,11 @@ services:
   mygaragetracker:
     image: ghcr.io/pixlpirate-studio/mygaragetracker:latest
     container_name: mygaragetracker
-    # Runs as UID 1000 by default. To use another account, set its UID:GID here and chown ./data to match.
-    # user: "1001:1001"
+    # Runs as UID 1000 by default. Set PUID/PGID to run as another account;
+    # the container fixes the owner of ./data on start.
+    # environment:
+    #   PUID: "99"
+    #   PGID: "100"
     ports:
       - "8686:8686"
     volumes:

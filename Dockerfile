@@ -186,8 +186,12 @@ RUN chown -R mygarage:mygarage /app /data && \
     chmod -R 755 /app && \
     chmod -R 755 /data
 
-# Switch to non-root user
-USER mygarage
+# Startup script: runs the app as PUID:PGID (default 1000:1000, the
+# "mygarage" user), fixing the owner of /data first. `docker run --user` still
+# works and skips the switch. setpriv ships with util-linux in the base image.
+COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod 755 /usr/local/bin/entrypoint.sh && command -v setpriv
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 
 # Expose port
 EXPOSE 8686

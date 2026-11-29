@@ -11,9 +11,10 @@
   <Category>Tools: Other:</Category>
   <WebUI>http://[IP]:[PORT:8686]/</WebUI>
   <Icon>https://raw.githubusercontent.com/PixlPirate-Studio/MyGarageTracker/main/frontend/public/icon-512.png</Icon>
-  <!-- Runs as Unraid's nobody:users so it can write to appdata. -->
-  <ExtraParams>--restart unless-stopped --user 99:100</ExtraParams>
+  <ExtraParams>--restart unless-stopped</ExtraParams>
   <Config Name="Web UI port" Target="8686" Default="8686" Mode="tcp" Description="Port for the website and for phone trackers." Type="Port" Display="always" Required="true" Mask="false">8686</Config>
   <Config Name="Data" Target="/data" Default="/mnt/user/appdata/mygaragetracker" Mode="rw" Description="Database, photos, documents and settings. Back this folder up." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/mygaragetracker</Config>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="User the app runs as. 99 is Unraid's nobody user." Type="Variable" Display="always" Required="false" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Group the app runs as. 100 is Unraid's users group." Type="Variable" Display="always" Required="false" Mask="false">100</Config>
   <Config Name="Time zone" Target="TZ" Default="America/Indiana/Indianapolis" Mode="" Description="Your time zone." Type="Variable" Display="always" Required="false" Mask="false">America/Indiana/Indianapolis</Config>
 </Container>
