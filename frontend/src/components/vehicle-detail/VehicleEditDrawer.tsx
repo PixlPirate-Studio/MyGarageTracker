@@ -60,7 +60,7 @@ interface VehicleEditDrawerProps {
   onUploadWindowSticker: () => void
   /** Opens the per-vehicle Torque Pro source drawer, which stacks over this one. */
   onManageTorqueSources: () => void
-  /** My Garage Tracker: open the phone tracker (Traccar Client) drawer. */
+  /** GarageTracker: open the phone tracker (Traccar Client) drawer. */
   onManagePhoneTrackers?: () => void
   /** Opens the registration certificate import drawer (#211), which stacks
    *  over this one. Optional: a caller without the flow renders no section. */

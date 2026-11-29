@@ -1,6 +1,6 @@
 """Phone tracker ingest (Traccar / OsmAnd protocol).
 
-My Garage Tracker addition. Point the Traccar Client app's "Server URL" at
+GarageTracker addition. Point the Traccar Client app's "Server URL" at
 ``https://<your server>/api/v1/traccar`` and set its "Device identifier" to the
 identifier shown when you add a phone tracker to a vehicle.
 
@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
+from app.services.driver_profile_service import DriverProfileService
 from app.services.livelink_ingest import ingest
 from app.services.livelink_sources.base import HttpEnvelope
 from app.services.livelink_sources.traccar import TraccarModule, parse_query
@@ -58,6 +59,13 @@ async def _ingest(params: Mapping[str, str], db: AsyncSession) -> Response:
     outcome = await ingest(
         TraccarModule(), HttpEnvelope(token=position.identifier, params=params), db
     )
+    device = outcome.device
+    if device is not None and device.vin and outcome.reason is None:
+        # The phone's carrier becomes the vehicle's last driver (GarageTracker).
+        profiles = DriverProfileService(db)
+        driver = (await profiles.tracker_drivers([device.device_id])).get(device.device_id)
+        if driver is not None:
+            await profiles.record_last_driver(device.vin, driver)
     await db.commit()
     if outcome.reason == "livelink_disabled":
         logger.warning("Phone tracker data dropped: LiveLink is turned off in Settings")

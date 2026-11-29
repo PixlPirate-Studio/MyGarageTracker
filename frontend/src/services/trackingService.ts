@@ -1,7 +1,17 @@
 /**
- * Live tracking API client (My Garage Tracker addition).
+ * Live tracking API client (GarageTracker addition).
  */
 import api from './api'
+
+export interface Driver {
+  user_id: number
+  name: string
+  avatar_url: string | null
+  marker_style: string
+  marker_icon: string
+  marker_color: string | null
+  seen_at: string | null
+}
 
 export interface LivePosition {
   vin: string
@@ -17,17 +27,23 @@ export interface LivePosition {
   heading: number | null
   source: string
   is_shared: boolean
+  vehicle_photo_url: string | null
+  driver: Driver | null
 }
 
 export interface LivePositionsResponse {
   positions: LivePosition[]
   vehicles_without_location: number
   server_time: string
+  /** Last known driver of every visible vehicle, by VIN. */
+  drivers: Record<string, Driver>
 }
 
 export interface PhoneTracker {
   device_id: string
   label: string | null
+  driver_user_id: number | null
+  driver_name: string | null
   last_seen: string | null
   created_at: string
 }
@@ -69,11 +85,20 @@ export const trackingService = {
     return response.data
   },
 
-  async createPhoneTracker(vin: string, label?: string): Promise<PhoneTrackerCreateResponse> {
+  async createPhoneTracker(
+    vin: string,
+    label?: string,
+    driverUserId?: number | null,
+  ): Promise<PhoneTrackerCreateResponse> {
     const response = await api.post<PhoneTrackerCreateResponse>(`/vehicles/${vin}/phone-trackers`, {
       label: label || null,
+      driver_user_id: driverUserId ?? null,
     })
     return response.data
+  },
+
+  async setPhoneTrackerDriver(vin: string, deviceId: string, driverUserId: number | null): Promise<void> {
+    await api.patch(`/vehicles/${vin}/phone-trackers/${deviceId}`, { driver_user_id: driverUserId })
   },
 
   async deletePhoneTracker(vin: string, deviceId: string): Promise<void> {

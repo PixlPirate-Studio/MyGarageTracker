@@ -1,6 +1,6 @@
 {
-  "name": "My Garage Tracker",
-  "short_name": "Garage Tracker",
+  "name": "GarageTracker",
+  "short_name": "GarageTracker",
   "description": "Self-hosted vehicle tracking and maintenance",
   "start_url": "./",
   "scope": "./",

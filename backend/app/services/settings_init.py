@@ -628,6 +628,12 @@ DEFAULT_SETTINGS: dict[str, SettingSeed] = {
         "description": "Use TLS/SSL for MQTT connection",
         "encrypted": False,
     },
+    "supplies_enabled": {
+        "value": "true",
+        "category": "general",
+        "description": "Show the Supplies page in the menu (GarageTracker)",
+        "encrypted": False,
+    },
     "family_friends_enabled": {
         "value": "false",
         "category": "general",

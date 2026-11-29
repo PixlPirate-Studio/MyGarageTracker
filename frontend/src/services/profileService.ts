@@ -1,0 +1,56 @@
+/**
+ * Driver profile API client (GarageTracker): photo and map marker choice.
+ */
+import api from './api'
+import type { MarkerIcon, MarkerStyle } from '../components/maps/markerAppearance'
+
+export interface DriverProfile {
+  user_id: number
+  name: string
+  avatar_url: string | null
+  marker_style: MarkerStyle
+  marker_icon: MarkerIcon
+  marker_color: string | null
+}
+
+export interface Person {
+  user_id: number
+  name: string
+  avatar_url: string | null
+}
+
+export const profileService = {
+  async getMine(): Promise<DriverProfile> {
+    return (await api.get<DriverProfile>('/profile/me')).data
+  },
+
+  async updateMarker(style: MarkerStyle, icon: MarkerIcon, color: string | null): Promise<DriverProfile> {
+    return (
+      await api.put<DriverProfile>('/profile/me/marker', {
+        marker_style: style,
+        marker_icon: icon,
+        marker_color: color,
+      })
+    ).data
+  },
+
+  async uploadAvatar(file: File): Promise<DriverProfile> {
+    const form = new FormData()
+    form.append('file', file)
+    return (
+      await api.post<DriverProfile>('/profile/me/avatar', form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+    ).data
+  },
+
+  async removeAvatar(): Promise<DriverProfile> {
+    return (await api.delete<DriverProfile>('/profile/me/avatar')).data
+  },
+
+  async listPeople(): Promise<Person[]> {
+    return (await api.get<{ people: Person[] }>('/profile/people')).data.people ?? []
+  },
+}
+
+export default profileService

@@ -1,6 +1,6 @@
 """Phone trackers (Traccar / OsmAnd protocol) end to end, plus the live map API.
 
-My Garage Tracker addition. Each test seeds its own vehicle and device under a
+GarageTracker addition. Each test seeds its own vehicle and device under a
 uuid suffix and cleans up, like test_torque_sim_drive.py.
 """
 
@@ -113,9 +113,7 @@ async def phone_tracker(db_session, test_user):
     yield identifier, vin, device.device_id
     for model in (VehicleTelemetry, LocationPoint):
         await db_session.execute(delete(model).where(model.vin == vin))
-    await db_session.execute(
-        delete(LiveLinkDevice).where(LiveLinkDevice.device_id == device.device_id)
-    )
+    await db_session.execute(delete(LiveLinkDevice).where(LiveLinkDevice.vin == vin))
     await db_session.execute(delete(Vehicle).where(Vehicle.vin == vin))
     await db_session.commit()
 
@@ -209,3 +207,99 @@ async def test_phone_tracker_crud(client, auth_headers, phone_tracker):
         f"/api/vehicles/{vin}/phone-trackers/{data['device_id']}", headers=auth_headers
     )
     assert removed.status_code == 204
+
+
+# ---------------------------------------------------------------------------
+# Driver profiles (photo, map marker) and drivers on the live map
+# ---------------------------------------------------------------------------
+
+
+def _png_bytes() -> bytes:
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (640, 480), (200, 40, 40)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+@pytest.mark.asyncio
+async def test_marker_choice_round_trips(client, auth_headers):
+    resp = await client.put(
+        "/api/profile/me/marker",
+        json={"marker_style": "icon", "marker_icon": "truck", "marker_color": "#EA580C"},
+        headers=auth_headers,
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert (body["marker_style"], body["marker_icon"], body["marker_color"]) == (
+        "icon",
+        "truck",
+        "#ea580c",
+    )
+    bad = await client.put(
+        "/api/profile/me/marker", json={"marker_style": "rocket"}, headers=auth_headers
+    )
+    assert bad.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_driver_photo_upload_serve_and_remove(client, auth_headers):
+    resp = await client.post(
+        "/api/profile/me/avatar",
+        files={"file": ("me.png", _png_bytes(), "image/png")},
+        headers=auth_headers,
+    )
+    assert resp.status_code == 200, resp.text
+    url = resp.json()["avatar_url"]
+    assert url and url.startswith("/api/profile/avatars/")
+
+    image = await client.get(url, headers=auth_headers)
+    assert image.status_code == 200
+    assert image.headers["content-type"] == "image/jpeg"
+
+    junk = await client.post(
+        "/api/profile/me/avatar",
+        files={"file": ("x.png", b"not a photo", "image/png")},
+        headers=auth_headers,
+    )
+    assert junk.status_code == 400
+
+    removed = await client.delete("/api/profile/me/avatar", headers=auth_headers)
+    assert removed.status_code == 200
+    assert removed.json()["avatar_url"] is None
+
+
+@pytest.mark.asyncio
+async def test_tracker_driver_shows_on_the_live_map(client, auth_headers, test_user, phone_tracker):
+    _, vin, _ = phone_tracker
+    created = await client.post(
+        f"/api/vehicles/{vin}/phone-trackers", json={"label": "Mine"}, headers=auth_headers
+    )
+    data = created.json()
+    listed = await client.get(f"/api/vehicles/{vin}/phone-trackers", headers=auth_headers)
+    mine = next(t for t in listed.json()["trackers"] if t["device_id"] == data["device_id"])
+    assert mine["driver_user_id"] == test_user["id"]
+
+    await client.get(
+        "/api/v1/traccar", params={"id": data["identifier"], "lat": "39.71", "lon": "-86.21"}
+    )
+    live = (await client.get("/api/tracking/live", headers=auth_headers)).json()
+    assert live["drivers"][vin]["user_id"] == test_user["id"]
+    position = next(p for p in live["positions"] if p["vin"] == vin)
+    assert position["driver"]["user_id"] == test_user["id"]
+
+    cleared = await client.patch(
+        f"/api/vehicles/{vin}/phone-trackers/{data['device_id']}",
+        json={"driver_user_id": None},
+        headers=auth_headers,
+    )
+    assert cleared.status_code == 204
+
+
+@pytest.mark.asyncio
+async def test_people_lists_active_accounts(client, auth_headers, test_user):
+    resp = await client.get("/api/profile/people", headers=auth_headers)
+    assert resp.status_code == 200
+    assert any(p["user_id"] == test_user["id"] for p in resp.json()["people"])

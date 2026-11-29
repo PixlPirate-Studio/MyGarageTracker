@@ -1,6 +1,6 @@
 """Phone tracker (Traccar protocol) source lifecycle.
 
-My Garage Tracker addition, modelled on `torque_service.py`: create a
+GarageTracker addition, modelled on `torque_service.py`: create a
 kind='traccar' device linked to a vehicle and resolve its secret identifier.
 """
 

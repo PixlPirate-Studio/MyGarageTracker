@@ -54,6 +54,8 @@ from app.models.vehicle_share import VehicleShare
 from app.models.vendor import Vendor
 from app.models.warranty import WarrantyRecord
 from app.routes.oidc import OIDCAdminConfig
+from app.routes.profile import MarkerUpdate
+from app.routes.tracking import PhoneTrackerDriverUpdate
 from app.schemas.address_book import AddressBookEntryUpdate
 from app.schemas.brake import BrakeAxleUpdate, BrakeJobUpdate, BrakeMeasurementUpdate
 from app.schemas.def_record import DEFRecordUpdate
@@ -214,6 +216,9 @@ EXEMPT: dict[type[BaseModel], str] = {
     MQTTSettingsUpdate: "writes key/value settings rows, not columns of a model",
     POIProviderUpdate: "writes key/value settings rows, not columns of a model",
     SdConfigUpdate: "a full replace of two device fields; omitted means the default, not keep",
+    # GarageTracker
+    MarkerUpdate: "a full replace of the map marker choice; null colour means automatic",
+    PhoneTrackerDriverUpdate: "a full replace of one link row; null means nobody carries it",
 }
 
 #: NOT NULL columns where a null body value has a documented meaning.

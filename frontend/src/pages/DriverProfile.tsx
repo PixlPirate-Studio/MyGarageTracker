@@ -1,0 +1,331 @@
+/**
+ * My driver profile (GarageTracker): your photo, and how you appear on the
+ * live map. Each person picks their own.
+ */
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { toast } from 'sonner'
+import { Camera, Check, Loader2, Trash2 } from 'lucide-react'
+import { PageHeader, Card, Button } from '../components/ui'
+import { useAuth } from '../contexts/AuthContext'
+import { profileService, type DriverProfile as Profile } from '../services/profileService'
+import { vehicleService } from '../services/vehicleService'
+import { withBase } from '../utils/basePath'
+import MarkerBadge from '../components/maps/MarkerBadge'
+import {
+  ICON_LABELS,
+  ICON_PATHS,
+  MARKER_COLORS,
+  MARKER_STYLES,
+  initials,
+  resolveLook,
+  type MarkerIcon,
+  type MarkerStyle,
+} from '../components/maps/markerAppearance'
+
+interface SampleVehicle {
+  make: string | null
+  type: string | null
+  photoUrl: string | null
+}
+
+export default function DriverProfile(): ReactElement {
+  const { authMode, isAuthenticated } = useAuth()
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [uploading, setUploading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [style, setStyle] = useState<MarkerStyle>('icon')
+  const [icon, setIcon] = useState<MarkerIcon>('auto')
+  const [color, setColor] = useState<string | null>(null)
+  const [sample, setSample] = useState<SampleVehicle>({ make: null, type: null, photoUrl: null })
+  const fileRef = useRef<HTMLInputElement | null>(null)
+
+  const signedIn = authMode !== 'none' && isAuthenticated
+
+  useEffect(() => {
+    if (!signedIn) {
+      setLoading(false)
+      return
+    }
+    profileService
+      .getMine()
+      .then((p) => {
+        setProfile(p)
+        setStyle(p.marker_style)
+        setIcon(p.marker_icon)
+        setColor(p.marker_color)
+      })
+      .catch(() => toast.error('Could not load your profile'))
+      .finally(() => setLoading(false))
+    vehicleService
+      .list()
+      .then((data) => {
+        const v = data.vehicles[0]
+        if (!v) return
+        const file = v.main_photo ? v.main_photo.split('/').pop() : null
+        setSample({
+          make: v.make ?? null,
+          type: v.vehicle_type ?? null,
+          photoUrl: file ? `/api/vehicles/${v.vin}/photos/${file}` : null,
+        })
+      })
+      .catch(() => undefined)
+  }, [signedIn])
+
+  const dirty =
+    profile !== null &&
+    (style !== profile.marker_style || icon !== profile.marker_icon || color !== profile.marker_color)
+
+  const look = useMemo(
+    () =>
+      resolveLook({
+        driver: profile
+          ? {
+              user_id: profile.user_id,
+              name: profile.name,
+              avatar_url: profile.avatar_url,
+              marker_style: style,
+              marker_icon: icon,
+              marker_color: color,
+              seen_at: null,
+            }
+          : null,
+        vehicleType: sample.type,
+        vehicleMake: sample.make,
+        vehiclePhotoUrl: sample.photoUrl,
+        fallbackColor: MARKER_COLORS[0],
+      }),
+    [profile, style, icon, color, sample],
+  )
+
+  const upload = async (file: File | undefined): Promise<void> => {
+    if (!file) return
+    setUploading(true)
+    try {
+      const updated = await profileService.uploadAvatar(file)
+      setProfile(updated)
+      toast.success('Photo saved')
+    } catch {
+      toast.error('Could not save that photo')
+    } finally {
+      setUploading(false)
+      if (fileRef.current) fileRef.current.value = ''
+    }
+  }
+
+  const remove = async (): Promise<void> => {
+    try {
+      setProfile(await profileService.removeAvatar())
+    } catch {
+      toast.error('Could not remove the photo')
+    }
+  }
+
+  const save = async (): Promise<void> => {
+    setSaving(true)
+    try {
+      const updated = await profileService.updateMarker(style, icon, color)
+      setProfile(updated)
+      toast.success('Map marker saved')
+    } catch {
+      toast.error('Could not save your map marker')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (!signedIn) {
+    return (
+      <div className="container mx-auto px-4 py-8">
+        <PageHeader title="My Driver Profile" />
+        <Card>
+          <p className="p-6 text-sm text-garage-text-muted">
+            Driver profiles need sign-in, so the app knows who you are. Turn it on in Settings, System,
+            Authentication Mode, then come back here.
+          </p>
+        </Card>
+      </div>
+    )
+  }
+
+  if (loading || !profile) {
+    return (
+      <div className="flex justify-center py-16">
+        <Loader2 className="h-6 w-6 animate-spin text-(--accent-fg)" />
+      </div>
+    )
+  }
+
+  const usesColor = style === 'avatar' || style === 'icon' || style === 'make' || (style === 'photo' && !profile.avatar_url)
+
+  return (
+    <div className="container mx-auto px-4 py-8">
+      <PageHeader title="My Driver Profile" />
+      <div className="mx-auto grid max-w-3xl gap-6">
+        <Card>
+          <div className="flex flex-col items-center gap-5 p-6 sm:flex-row sm:items-center">
+            <div className="flex h-28 w-28 flex-none items-center justify-center overflow-hidden rounded-full border-4 border-garage-border bg-garage-bg text-3xl font-bold text-garage-text">
+              {profile.avatar_url ? (
+                <img src={withBase(profile.avatar_url)} alt="Your driver photo" className="h-full w-full object-cover" />
+              ) : (
+                initials(profile.name)
+              )}
+            </div>
+            <div className="flex-1 space-y-3 text-center sm:text-left">
+              <div>
+                <h2 className="text-lg font-semibold text-garage-text">{profile.name}</h2>
+                <p className="text-sm text-garage-text-muted">
+                  Your photo shows on the vehicle you're driving and, if you choose, on the map.
+                </p>
+              </div>
+              <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  aria-label="Choose a driver photo"
+                  onChange={(e) => void upload(e.target.files?.[0])}
+                />
+                <Button variant="primary" icon={Camera} loading={uploading} onClick={() => fileRef.current?.click()}>
+                  {profile.avatar_url ? 'Change photo' : 'Add photo'}
+                </Button>
+                {profile.avatar_url && (
+                  <Button variant="secondary" icon={Trash2} onClick={() => void remove()}>
+                    Remove
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        </Card>
+
+        <Card>
+          <div className="space-y-5 p-6">
+            <div>
+              <h2 className="text-lg font-semibold text-garage-text">How you appear on the map</h2>
+              <p className="text-sm text-garage-text-muted">
+                Shown on the live map for whichever vehicle you're driving.
+              </p>
+            </div>
+
+            <div className="flex h-28 items-center justify-center gap-2 rounded-lg border border-garage-border bg-garage-bg">
+              <MarkerBadge look={look} size={52} label="Preview of your map marker" />
+              <span className="rounded-lg bg-garage-surface px-2 py-1 text-xs font-semibold text-garage-text shadow">
+                {profile.name} · 42 mph
+              </span>
+            </div>
+
+            <fieldset className="space-y-2">
+              <legend className="mb-2 text-sm font-medium text-garage-text">Show me as</legend>
+              {MARKER_STYLES.map((option) => (
+                <label
+                  key={option.id}
+                  className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border p-3 ${
+                    style === option.id ? 'border-primary bg-primary/5' : 'border-garage-border'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="marker-style"
+                    value={option.id}
+                    checked={style === option.id}
+                    onChange={() => setStyle(option.id)}
+                    className="accent-(--accent-solid)"
+                  />
+                  <span className="flex-1">
+                    <span className="block text-sm font-medium text-garage-text">{option.title}</span>
+                    <span className="block text-xs text-garage-text-muted">{option.hint}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+
+            {style === 'photo' && !profile.avatar_url && (
+              <p className="text-xs text-garage-text-muted">Add a photo above. Until then your initials show.</p>
+            )}
+            {style === 'vehicle_photo' && (
+              <p className="text-xs text-garage-text-muted">
+                Uses the main photo of the vehicle you're driving, or its icon if it has none.
+              </p>
+            )}
+
+            {style === 'icon' && (
+              <div>
+                <p className="mb-2 text-sm font-medium text-garage-text">Icon</p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIcon('auto')}
+                    aria-pressed={icon === 'auto'}
+                    className={`h-11 rounded-lg border px-3 text-sm ${
+                      icon === 'auto' ? 'border-primary text-garage-text' : 'border-garage-border text-garage-text-muted'
+                    }`}
+                  >
+                    Match vehicle
+                  </button>
+                  {(Object.keys(ICON_PATHS) as Array<keyof typeof ICON_PATHS>).map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setIcon(key)}
+                      aria-pressed={icon === key}
+                      aria-label={ICON_LABELS[key]}
+                      title={ICON_LABELS[key]}
+                      className={`flex h-11 w-12 items-center justify-center rounded-lg border ${
+                        icon === key ? 'border-primary text-garage-text' : 'border-garage-border text-garage-text-muted'
+                      }`}
+                    >
+                      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                        <path d={ICON_PATHS[key]} />
+                      </svg>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {usesColor && (
+              <div>
+                <p className="mb-2 text-sm font-medium text-garage-text">Colour</p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setColor(null)}
+                    aria-pressed={color === null}
+                    className={`h-9 rounded-full border-2 px-3 text-xs ${
+                      color === null ? 'border-garage-text text-garage-text' : 'border-garage-border text-garage-text-muted'
+                    }`}
+                  >
+                    Automatic
+                  </button>
+                  {MARKER_COLORS.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      onClick={() => setColor(hex)}
+                      aria-pressed={color === hex}
+                      aria-label={`Colour ${hex}`}
+                      className={`flex h-9 w-9 items-center justify-center rounded-full border-2 ${
+                        color === hex ? 'border-garage-text' : 'border-transparent'
+                      }`}
+                      style={{ background: hex }}
+                    >
+                      {color === hex && <Check aria-hidden="true" className="h-4 w-4 text-white" />}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end">
+              <Button variant="primary" icon={Check} loading={saving} disabled={!dirty} onClick={() => void save()}>
+                Save
+              </Button>
+            </div>
+          </div>
+        </Card>
+      </div>
+    </div>
+  )
+}

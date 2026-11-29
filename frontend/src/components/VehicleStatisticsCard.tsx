@@ -30,6 +30,11 @@ import VehicleLiveLinkWidget from './livelink/VehicleLiveLinkWidget'
 import { ListRow, Tile, Badge, Mono } from './ui'
 import { unlessSelectingText } from '../utils/textSelection'
 import { identifierValue } from '../utils/vehicleIdentifier'
+import { useVehicleDriver } from '../hooks/queries/useLiveTracking'
+import { initials } from './maps/markerAppearance'
+
+/** A driver counts as driving now when their phone reported this recently. */
+const DRIVING_WINDOW_MS = 5 * 60_000
 
 /** How many tanks `recent_l_per_100km` covers: `_RECENT_WINDOW` in the backend's routes/dashboard.py. */
 const RECENT_TANKS = 3
@@ -94,6 +99,11 @@ function VehicleStatisticsCard({ stats, selectMode = false, selected = false, on
   // A tractor may have no year, make or model, only a nickname and a serial
   // (#226), and its key is generated: title it by the nickname, show the serial.
   const title = yearMakeModel(stats) || stats.nickname || ''
+  // GarageTracker: who is driving this vehicle, or drove it last.
+  const driver = useVehicleDriver(stats.vin)
+  const seenAt = driver?.seen_at ? Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(driver.seen_at) ? driver.seen_at : `${driver.seen_at}Z`) : 0
+  // eslint-disable-next-line react-hooks/purity -- a render-time clock read is fine for a "driving now" ring
+  const drivingNow = seenAt > 0 && Date.now() - seenAt < DRIVING_WINDOW_MS
   const identifier = identifierValue(stats)
   const propaneRate =
     isTowableRv && stats.propane_l_per_month != null ? parseFloat(String(stats.propane_l_per_month)) : null
@@ -161,7 +171,7 @@ function VehicleStatisticsCard({ stats, selectMode = false, selected = false, on
             stop navigating. No `tabIndex` or `role`: the footer button is still
             the only focusable nav target, which keeps the a11y model intact. */}
         <div
-          className="absolute inset-x-4 bottom-3 z-10"
+          className={`absolute inset-x-4 bottom-3 z-10 ${driver ? 'pr-16' : ''}`}
           onClick={unlessSelectingText(handleClick)}
         >
           <div className="flex flex-wrap items-center gap-2">
@@ -222,8 +232,26 @@ function VehicleStatisticsCard({ stats, selectMode = false, selected = false, on
         )}
       </div>
 
+      {/* GarageTracker: driver photo, overlapping the bottom-right of the vehicle photo. */}
+      {driver && (
+        <div
+          className="pointer-events-none absolute right-4 top-[144px] z-20 flex h-14 w-14 items-center justify-center overflow-hidden rounded-full border-4 border-surface bg-surface-2 text-lg font-bold text-text"
+          style={{ boxShadow: drivingNow ? '0 0 0 2px var(--color-success, #22c55e)' : undefined }}
+          title={drivingNow ? `${driver.name} is driving` : `Last driven by ${driver.name}`}
+        >
+          {driver.avatar_url ? (
+            <img src={withBase(driver.avatar_url)} alt="" className="h-full w-full object-cover" />
+          ) : (
+            <span aria-hidden="true">{initials(driver.name)}</span>
+          )}
+          <span className="sr-only">
+            {drivingNow ? `${driver.name} is driving` : `Last driven by ${driver.name}`}
+          </span>
+        </div>
+      )}
+
       {/* Body */}
-      <div className="space-y-3 p-4">
+      <div className={`space-y-3 p-4 ${driver ? 'pt-8' : ''}`}>
         {stats.is_shared_with_me && (
           <p className="text-sm text-text-mute">
             {stats.share_permission === 'write'

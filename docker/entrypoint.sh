@@ -1,5 +1,5 @@
 #!/bin/sh
-# My Garage Tracker startup script.
+# GarageTracker startup script.
 #
 # Started as root (the default): make /data belong to PUID:PGID, then run the
 # app as that user. Unraid users set PUID=99 and PGID=100. With neither set it

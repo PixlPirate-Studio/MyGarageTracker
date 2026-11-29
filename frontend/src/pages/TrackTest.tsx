@@ -1,5 +1,5 @@
 /**
- * Share Location (My Garage Tracker addition).
+ * Share Location (GarageTracker addition).
  *
  * Sends this browser's GPS position for a chosen vehicle, so the live map can
  * be tested without the phone app. Browsers only share location while this

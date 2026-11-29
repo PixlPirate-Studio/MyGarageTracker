@@ -60,6 +60,7 @@ export default function SettingsSystemTab() {
   const [formData, setFormData] = useState({
     timezone: 'UTC',
     family_friends_enabled: 'false',
+    supplies_enabled: 'true',
   })
   // Saved on their own, never by the auto-save: switching modes and the SSO
   // modal each have a button, because a stray click here can lock people out.
@@ -171,6 +172,7 @@ export default function SettingsSystemTab() {
         // the next save and froze the env/container fallback into the setting.
         timezone: settingsMap.timezone || '',
         family_friends_enabled: settingsMap.family_friends_enabled || 'false',
+        supplies_enabled: settingsMap.supplies_enabled || 'true',
       }
       setFormData(newFormData)
       setLoadedFormData(newFormData)
@@ -508,6 +510,22 @@ export default function SettingsSystemTab() {
               />
               <p className="mt-1 text-sm text-garage-text-muted">
                 {t('garageSections.familyFriendsDesc')}
+              </p>
+            </div>
+            <div>
+              <Toggle
+                id="supplies_enabled"
+                label={t('garageSections.supplies')}
+                checked={isSettingOn(formData.supplies_enabled, true)}
+                onChange={(next) =>
+                  setFormData({
+                    ...formData,
+                    supplies_enabled: next ? 'true' : 'false',
+                  })
+                }
+              />
+              <p className="mt-1 text-sm text-garage-text-muted">
+                {t('garageSections.suppliesDesc')}
               </p>
             </div>
           </div>

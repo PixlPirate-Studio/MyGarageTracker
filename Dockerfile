@@ -1,5 +1,5 @@
 # ==============================================================================
-# Multi-stage Dockerfile for My Garage Tracker (based on MyGarage by HomelabForge)
+# Multi-stage Dockerfile for GarageTracker (based on MyGarage by HomelabForge)
 # Frontend: Bun (version pinned by .bun-version, passed as BUN_VERSION build-arg)
 # Backend: Python 3.15-slim
 # ==============================================================================
@@ -76,7 +76,7 @@ ARG BUN_VERSION
 
 # OCI-standard labels
 LABEL org.opencontainers.image.authors="PixlPirate Studio"
-LABEL org.opencontainers.image.title="My Garage Tracker"
+LABEL org.opencontainers.image.title="GarageTracker"
 LABEL org.opencontainers.image.url="https://github.com/PixlPirate-Studio/MyGarageTracker"
 LABEL org.opencontainers.image.source="https://github.com/PixlPirate-Studio/MyGarageTracker"
 LABEL org.opencontainers.image.licenses="MIT"

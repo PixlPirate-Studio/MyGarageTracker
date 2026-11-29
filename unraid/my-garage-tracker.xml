@@ -1,13 +1,13 @@
 <?xml version="1.0"?>
 <Container version="2">
-  <Name>MyGarageTracker</Name>
+  <Name>GarageTracker</Name>
   <Repository>ghcr.io/pixlpirate-studio/mygaragetracker:latest</Repository>
   <Registry>https://github.com/PixlPirate-Studio/MyGarageTracker/pkgs/container/mygaragetracker</Registry>
   <Network>bridge</Network>
   <Privileged>false</Privileged>
   <Support>https://github.com/PixlPirate-Studio/MyGarageTracker/issues</Support>
   <Project>https://github.com/PixlPirate-Studio/MyGarageTracker</Project>
-  <Overview>My Garage Tracker: self-hosted vehicle maintenance plus live GPS tracking. Vehicle tiles, service history, reminders, fuel, tires and a live map of where every vehicle is, fed by phones running Traccar Client (and later the My Garage Tracker app).</Overview>
+  <Overview>GarageTracker: self-hosted vehicle maintenance plus live GPS tracking. Vehicle tiles, service history, reminders, fuel, tires and a live map of where every vehicle is, fed by phones running Traccar Client (and later the GarageTracker app).</Overview>
   <Category>Tools: Other:</Category>
   <WebUI>http://[IP]:[PORT:8686]/</WebUI>
   <Icon>https://raw.githubusercontent.com/PixlPirate-Studio/MyGarageTracker/main/frontend/public/icon-512.png</Icon>

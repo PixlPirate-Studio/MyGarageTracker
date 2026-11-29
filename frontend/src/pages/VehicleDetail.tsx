@@ -894,7 +894,7 @@ function VehicleDetailPage() {
         />
       )}
 
-      {/* My Garage Tracker: phone trackers (Traccar Client) */}
+      {/* GarageTracker: phone trackers (Traccar Client) */}
       {vin && (
         <PhoneTrackerModal
           isOpen={openModal === 'phoneTracker'}

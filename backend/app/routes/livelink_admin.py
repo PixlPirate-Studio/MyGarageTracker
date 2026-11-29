@@ -1228,7 +1228,7 @@ async def list_sources(
 #: Display names for the built-in source modules. A kind that is not here gets
 #: its bare `kind` as a label rather than raising: a missing entry that 500s
 #: would take the whole strip down, and the strip is one of six cards.
-_SOURCE_LABELS = {"wican": "WiCAN", "torque": "Torque"}
+_SOURCE_LABELS = {"wican": "WiCAN", "torque": "Torque", "traccar": "Phone tracker"}
 
 #: generic_mqtt has no tab of its own: its preset sensors are grouped by
 #: preset, and every other device is its own tab. Nothing on the module says

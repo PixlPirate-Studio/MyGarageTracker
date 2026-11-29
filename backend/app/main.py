@@ -467,6 +467,7 @@ from app.routes.livelink_admin import router as livelink_admin_router
 from app.routes.livelink_vehicle import router as livelink_vehicle_router
 from app.routes.oidc import router as oidc_router
 from app.routes.poi import router as poi_router
+from app.routes.profile import router as profile_router
 from app.routes.quick_entry import router as quick_entry_router
 from app.routes.search import router as search_router
 from app.routes.torque import TorqueTokenRedactionFilter
@@ -538,6 +539,7 @@ app.include_router(torque_router)
 logging.getLogger("granian.access").addFilter(TorqueTokenRedactionFilter())
 app.include_router(traccar_router)
 app.include_router(tracking_router)
+app.include_router(profile_router)
 logging.getLogger("granian.access").addFilter(TraccarIdentifierRedactionFilter())
 app.include_router(quick_entry_router)
 app.include_router(widget_router)

@@ -150,7 +150,7 @@ class TestSecurityHeadersMiddleware:
             "data:",
             "blob:",
             "https://tile.openstreetmap.org",
-            # My Garage Tracker: the live map's street map.
+            # GarageTracker: the live map's street map.
             "https://tiles.openfreemap.org",
         ]
 

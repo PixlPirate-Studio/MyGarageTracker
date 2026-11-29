@@ -29,8 +29,8 @@ export default function Logo() {
         </svg>
       </span>
       <span className="text-[15.5px] font-bold tracking-[-0.01em] text-text">
-        {/* i18n-exempt -- brand name (My Garage Tracker), not translated across locales */}
-        My <span className="text-(--accent)">Garage</span> Tracker</span>
+        {/* i18n-exempt -- brand name (GarageTracker), not translated across locales */}
+        <span className="text-(--accent)">Garage</span>Tracker</span>
     </Link>
   )
 }

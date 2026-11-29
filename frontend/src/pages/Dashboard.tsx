@@ -11,7 +11,7 @@ import BulkArchiveModal from '../components/modals/BulkArchiveModal'
 import VehicleWizard from '../components/VehicleWizard'
 import FleetHealthStrip from '../components/FleetHealthStrip'
 
-// My Garage Tracker: live map banner. Lazy so Leaflet stays out of the main bundle.
+// GarageTracker: live map banner. Lazy so Leaflet stays out of the main bundle.
 const LiveMapBanner = lazy(() => import('../components/maps/LiveMapBanner'))
 import { PageHeader, Dropdown, Button, EmptyState, Card } from '../components/ui'
 import type { DropdownItem } from '../components/ui'

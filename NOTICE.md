@@ -2,7 +2,7 @@
 
 ## MyGarage
 
-My Garage Tracker started from MyGarage by HomelabForge,
+GarageTracker started from MyGarage by HomelabForge,
 https://github.com/homelabforge/mygarage, commit `1e1315b`.
 
 MIT License, Copyright (c) 2024 HomelabForge. The full license text is in

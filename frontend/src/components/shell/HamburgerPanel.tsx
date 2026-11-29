@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { DESKTOP_NAV_ITEMS } from './navItems'
+import { useNavItems } from './useNavItems'
 import NavSearch from './NavSearch'
 import TopNavLink from './TopNavLink'
 
@@ -24,6 +24,7 @@ interface HamburgerPanelProps {
  * `wide` lifts the upper bound while TopNav has hidden links that don't fit.
  */
 export default function HamburgerPanel({ onNavigate, wide = false }: HamburgerPanelProps) {
+  const { desktop: navDesktop } = useNavItems()
   const { t } = useTranslation('nav')
   return (
     <div
@@ -32,7 +33,7 @@ export default function HamburgerPanel({ onNavigate, wide = false }: HamburgerPa
       <div className="mx-auto flex max-w-[1320px] flex-col gap-0.5">
         {/* At 900 and up the bar shows its own search, so the wide panel skips this one. */}
         <NavSearch placeholder={t('searchPlaceholder')} className={`my-1.5 w-full ${wide ? 'nav:hidden' : ''}`} />
-        {DESKTOP_NAV_ITEMS.map((item) => (
+        {navDesktop.map((item) => (
           <TopNavLink
             key={item.to}
             to={item.to}

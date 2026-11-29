@@ -254,6 +254,8 @@ async def get_public_settings(db: AsyncSession = Depends(get_db)) -> SettingsLis
         "app_name",
         "theme",
         "family_friends_enabled",
+        # GarageTracker: whether the Supplies page shows in the menu.
+        "supplies_enabled",
         # Read during frontend init by every user, not just admins. GET /settings
         # is admin-only, so serving these from there left non-admins on US gallons
         # while the admin had configured UK (every volume ~20% wrong) and hid the

@@ -3,9 +3,9 @@ import { render, screen } from '../../../__tests__/test-utils'
 import Logo from '../Logo'
 
 describe('Logo', () => {
-  it('links to / with the My Garage Tracker accessible name', () => {
+  it('links to / with the GarageTracker accessible name', () => {
     render(<Logo />)
-    const link = screen.getByRole('link', { name: 'My Garage Tracker' })
+    const link = screen.getByRole('link', { name: 'GarageTracker' })
     expect(link).toHaveAttribute('href', '/')
   })
 

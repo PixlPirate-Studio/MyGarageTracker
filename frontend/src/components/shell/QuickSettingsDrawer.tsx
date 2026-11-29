@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Info, LogOut, Settings } from 'lucide-react'
+import { Info, LogOut, Settings, UserCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Drawer, IconButton } from '../ui'
@@ -111,6 +111,12 @@ export default function QuickSettingsDrawer({ className = '' }: QuickSettingsDra
             <QuickSettingsPreferences />
           </Suspense>
 
+          {authMode !== 'none' && isAuthenticated ? (
+            <Link to="/profile" onClick={() => setOpen(false)} className={ROW}>
+              <UserCircle aria-hidden="true" className="h-4 w-4" />
+              My driver profile
+            </Link>
+          ) : null}
           <Link to="/about" onClick={() => setOpen(false)} className={ROW}>
             <Info aria-hidden="true" className="h-4 w-4" />
             {t('about')}

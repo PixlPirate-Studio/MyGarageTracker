@@ -19,7 +19,7 @@
   },
   "timezone": {
     "label": "Timezone",
-    "description": "The calendar day My Garage Tracker uses for due dates, overdue badges, notifications and the dates forms fill in. Log timestamps stay in UTC.",
+    "description": "The calendar day GarageTracker uses for due dates, overdue badges, notifications and the dates forms fill in. Log timestamps stay in UTC.",
     "serverDefault": "Server default",
     "serverDefaultZone": "Server default ({{zone}})"
   },
@@ -27,7 +27,9 @@
     "title": "Garage sections",
     "description": "Opt in to lightweight family/friend reference vehicles. Off by default. Shared vehicles always appear in their own section.",
     "familyFriends": "Show Family & Friends",
-    "familyFriendsDesc": "Lightweight family/friend reference vehicles. Shared household vehicles always appear on the garage, even when this is off."
+    "familyFriendsDesc": "Lightweight family/friend reference vehicles. Shared household vehicles always appear on the garage, even when this is off.",
+    "supplies": "Show Supplies",
+    "suppliesDesc": "The Supplies page tracks a stock of oil, filters and parts. Turn it off to remove it from the menu if you don’t keep spare supplies."
   },
   "units": {
     "label": "Unit System",
@@ -143,14 +145,14 @@
   },
   "auth": {
     "title": "Authentication Mode",
-    "description": "Configure how users access and authenticate with My Garage Tracker.",
+    "description": "Configure how users access and authenticate with GarageTracker.",
     "none": "None",
     "local": "Local",
     "oidc": "OIDC",
     "noneDetected": "External Authenticator Detected",
-    "noneDetectedDescription": "My Garage Tracker is running behind a reverse proxy authenticator. Authentication modes are only needed if you require additional access control beyond your existing setup.",
+    "noneDetectedDescription": "GarageTracker is running behind a reverse proxy authenticator. Authentication modes are only needed if you require additional access control beyond your existing setup.",
     "noneWarning": "No Authentication Enabled",
-    "noneWarningDescription": "Anyone with network access can view and modify data in My Garage Tracker. Consider enabling Local Authentication or placing My Garage Tracker behind an authenticator like Authelia or Authentik.",
+    "noneWarningDescription": "Anyone with network access can view and modify data in GarageTracker. Consider enabling Local Authentication or placing GarageTracker behind an authenticator like Authelia or Authentik.",
     "checking": "Checking for authenticators...",
     "localTitle": "Local Authentication",
     "localConfigured": "Local authentication is configured.",
@@ -165,7 +167,7 @@
     "switchToNone": "Turn off sign-in",
     "switchToLocal": "Switch to local sign-in",
     "switchToOidc": "Switch to SSO",
-    "confirmNone": "Turn off sign-in? Anyone who can reach My Garage Tracker will be able to see and change everything.",
+    "confirmNone": "Turn off sign-in? Anyone who can reach GarageTracker will be able to see and change everything.",
     "confirmLocal": "Switch to local sign-in? Everyone signs in with a username and password, and accounts that only use SSO can't sign in.",
     "confirmLocalFirstUser": "Switch to local sign-in? Nobody has an account yet, so the first person to register becomes the admin. Register yours right away.",
     "confirmOidc": "Switch to SSO? Sign in through {{provider}} right after. If that fails, only an account with a password can still sign in.",
@@ -193,8 +195,8 @@
   "secretsStatus": {
     "title": "Some secret settings can't be read",
     "keyringUnavailable": "The settings encryption key is unavailable, so secret settings can't be saved and encrypted ones can't be read. Set MYGARAGE_SETTINGS_KEY to a valid key, or make the data directory writable, then reload this page.",
-    "keyringUnavailableEnv": "The settings encryption key is unavailable, so secret settings can't be saved and encrypted ones can't be read. MYGARAGE_SETTINGS_KEY doesn't hold a valid key: fix it, then restart My Garage Tracker.",
-    "keyringUnavailableEnvFile": "The settings encryption key is unavailable, so secret settings can't be saved and encrypted ones can't be read. MYGARAGE_SETTINGS_KEY_FILE doesn't point at a readable file holding a valid key: fix it, then restart My Garage Tracker.",
+    "keyringUnavailableEnv": "The settings encryption key is unavailable, so secret settings can't be saved and encrypted ones can't be read. MYGARAGE_SETTINGS_KEY doesn't hold a valid key: fix it, then restart GarageTracker.",
+    "keyringUnavailableEnvFile": "The settings encryption key is unavailable, so secret settings can't be saved and encrypted ones can't be read. MYGARAGE_SETTINGS_KEY_FILE doesn't point at a readable file holding a valid key: fix it, then restart GarageTracker.",
     "unreadable": "These secrets can't be decrypted with the current settings key, so they read as unset. Add the key they were saved under back to MYGARAGE_SETTINGS_KEY, or re-enter them:",
     "labels": {
       "oidcClientSecret": "SSO client secret",
@@ -250,7 +252,7 @@
     "kindAttachments": "Attachments",
     "kindDocuments": "Documents",
     "sizeMb": "{{size}} MB",
-    "limitsEnvHint": "Photo and attachment sizes come from {{uploadVar}}, document sizes from {{documentVar}}. Change them in the server's environment and restart My Garage Tracker.",
+    "limitsEnvHint": "Photo and attachment sizes come from {{uploadVar}}, document sizes from {{documentVar}}. Change them in the server's environment and restart GarageTracker.",
     "storageInfo": "Storage Information",
     "dataDirectory": "Data Directory",
     "photosDirectory": "Photos Directory",
@@ -566,7 +568,7 @@
     "roomId": "Room ID",
     "misc": {
       "title": "Matrix",
-      "subtitle": "Post My Garage Tracker alerts to a Matrix room",
+      "subtitle": "Post GarageTracker alerts to a Matrix room",
       "sending": "Sending…",
       "testConnection": "Test connection",
       "setupHint": "Create a dedicated Matrix user, invite it to a room, and paste its access token here."
@@ -606,7 +608,7 @@
         "off": "Off",
         "botTokenRejected": "Telegram rejected the bot token",
         "conflict": "Another program is reading this bot's messages",
-        "rateLimited": "Telegram asked My Garage Tracker to slow down",
+        "rateLimited": "Telegram asked GarageTracker to slow down",
         "unreachable": "Can't reach Telegram",
         "databaseError": "Can't reach the database",
         "unexpected": "Something went wrong; see the server log"
@@ -777,7 +779,7 @@
     "devicesLinked_one": "{{count}} device linked",
     "devicesLinked_other": "{{count}} devices linked",
     "devicesOnlineSuffix": ", {{count}} online",
-    "aboutLiveLinkBody": "LiveLink connects WiCAN PRO OBD2 devices to My Garage Tracker for real-time vehicle telemetry. Track engine parameters, detect drive sessions, and receive diagnostic trouble code alerts.",
+    "aboutLiveLinkBody": "LiveLink connects WiCAN PRO OBD2 devices to GarageTracker for real-time vehicle telemetry. Track engine parameters, detect drive sessions, and receive diagnostic trouble code alerts.",
     "requiresLabel": "Requires:",
     "livelinkFirmwareRequirement": "WiCAN PRO with firmware v4.40 or newer"
   },
@@ -788,10 +790,10 @@
     "createFullAction": "create the full backup",
     "confirmRestoreFull": "WARNING: This will overwrite your entire database and all uploaded files! A safety backup will be created first. Are you absolutely sure?",
     "confirmRestoreSettings": "This will restore all settings from the backup. A safety backup will be created first. Continue?",
-    "fullRestoreStaged": "Restore staged. Restart My Garage Tracker to finish. Until then it keeps running on the current data, and anything changed before the restart is replaced by the backup.",
+    "fullRestoreStaged": "Restore staged. Restart GarageTracker to finish. Until then it keeps running on the current data, and anything changed before the restart is replaced by the backup.",
     "restoreAction": "restore the backup",
     "restorePendingTitle": "Restore staged",
-    "restorePendingBody": "Staged {{stagedAt}}. Restart My Garage Tracker to finish, or cancel to keep the current data.",
+    "restorePendingBody": "Staged {{stagedAt}}. Restart GarageTracker to finish, or cancel to keep the current data.",
     "restorePendingUnreadable": "A staged restore whose details can't be read",
     "cancelRestore": "Cancel restore",
     "cancelRestoreSuccess": "Restore cancelled. The current data stays.",
@@ -808,7 +810,7 @@
     "infoSizeDepends": "Backup size depends on the amount of photos and documents you have uploaded",
     "infoRestoreOverwrites": "Restoring a full backup will OVERWRITE all current data and files",
     "infoSafetyBackup": "A safety backup is automatically created before any restore operation",
-    "infoRestartFinishesRestore": "A full restore finishes when My Garage Tracker restarts",
+    "infoRestartFinishesRestore": "A full restore finishes when GarageTracker restarts",
     "postgresRestoreTitle": "PostgreSQL full restore",
     "postgresRestoreMessage": "Full restore via the UI is not available for PostgreSQL. Stop the app and run: pg_restore --clean --if-exists --no-owner --no-privileges -d <dbname> mygarage.pgdump"
   },

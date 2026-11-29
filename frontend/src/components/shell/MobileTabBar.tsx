@@ -3,7 +3,7 @@ import { NavLink, matchPath, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Ellipsis } from 'lucide-react'
 import { Drawer } from '../ui'
-import { MOBILE_MORE_ITEMS, MOBILE_NAV_ITEMS } from './navItems'
+import { useNavItems } from './useNavItems'
 
 // Every slot gets an equal share of the row and can shrink past its label,
 // which truncates. The DOM text stays whole, so the accessible name does too.
@@ -21,17 +21,18 @@ const ROW =
  * --toast-lift add the same inset. QuickEntry redirect lives in App.tsx.
  */
 export default function MobileTabBar() {
+  const { mobile: navMobile, more: navMore } = useNavItems()
   const { t } = useTranslation('nav')
   const { pathname } = useLocation()
   const [moreOpen, setMoreOpen] = useState(false)
-  const onMoreRoute = MOBILE_MORE_ITEMS.some((item) => matchPath({ path: item.to, end: false }, pathname))
+  const onMoreRoute = navMore.some((item) => matchPath({ path: item.to, end: false }, pathname))
 
   return (
     <>
       <nav data-tab-bar className="fixed bottom-0 left-0 right-0 z-nav border-t border-hair bg-(--color-nav) pb-safe-bottom backdrop-blur-[12px] md:hidden">
         {/* Tight gaps so ru "Календарь" fits its fifth of a 360 px row. */}
         <div className="flex h-16 items-center gap-0.5 px-1">
-          {MOBILE_NAV_ITEMS.map((item) => {
+          {navMobile.map((item) => {
             const Icon = item.icon
             return (
               <NavLink
@@ -68,7 +69,7 @@ export default function MobileTabBar() {
         closeLabel={t('common:close')}
       >
         <div className="flex flex-col gap-2">
-          {MOBILE_MORE_ITEMS.map((item) => {
+          {navMore.map((item) => {
             const Icon = item.icon
             return (
               <NavLink

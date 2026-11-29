@@ -1,4 +1,4 @@
-"""Live tracking API (My Garage Tracker addition).
+"""Live tracking API (GarageTracker addition).
 
 * ``GET  /api/tracking/live``                      latest position of every vehicle you can see
 * ``POST /api/tracking/browser-ping``              send this browser's GPS fix for a vehicle (testing)
@@ -27,6 +27,7 @@ from app.services.auth import (
     require_auth,
     restricted_user,
 )
+from app.services.driver_profile_service import DriverInfo, DriverProfileService
 from app.services.livelink_service import LiveLinkService
 from app.services.location_service import LocationService
 from app.services.settings_service import SettingsService
@@ -44,6 +45,31 @@ router = APIRouter(tags=["Tracking"])
 # ---------------------------------------------------------------------------
 
 
+class Driver(BaseModel):
+    """A person as the map and the vehicle tiles show them."""
+
+    user_id: int
+    name: str
+    avatar_url: str | None = None
+    marker_style: str = "icon"
+    marker_icon: str = "auto"
+    marker_color: str | None = None
+    #: When this person's phone (or browser) last reported for the vehicle.
+    seen_at: datetime | None = None
+
+    @classmethod
+    def from_info(cls, info: DriverInfo, seen_at: datetime | None = None) -> Driver:
+        return cls(
+            user_id=info.user_id,
+            name=info.name,
+            avatar_url=info.avatar_url,
+            marker_style=info.marker_style,
+            marker_icon=info.marker_icon,
+            marker_color=info.marker_color,
+            seen_at=seen_at,
+        )
+
+
 class LivePosition(BaseModel):
     vin: str
     nickname: str
@@ -58,12 +84,17 @@ class LivePosition(BaseModel):
     heading: float | None = None
     source: str
     is_shared: bool = False
+    vehicle_photo_url: str | None = None
+    #: Who last reported this vehicle's location, if anyone is known.
+    driver: Driver | None = None
 
 
 class LivePositionsResponse(BaseModel):
     positions: list[LivePosition] = Field(default_factory=list)
     vehicles_without_location: int = 0
     server_time: datetime
+    #: The last known driver of every visible vehicle, positioned or not, by VIN.
+    drivers: dict[str, Driver] = Field(default_factory=dict)
 
 
 class BrowserPing(BaseModel):
@@ -77,6 +108,12 @@ class BrowserPing(BaseModel):
 
 class PhoneTrackerCreate(BaseModel):
     label: str | None = Field(default=None, max_length=100)
+    #: Who carries this phone. Defaults to whoever adds it.
+    driver_user_id: int | None = None
+
+
+class PhoneTrackerDriverUpdate(BaseModel):
+    driver_user_id: int | None = None
 
 
 class PhoneTrackerCreateResponse(BaseModel):
@@ -91,6 +128,8 @@ class PhoneTrackerCreateResponse(BaseModel):
 class PhoneTracker(BaseModel):
     device_id: str
     label: str | None = None
+    driver_user_id: int | None = None
+    driver_name: str | None = None
     last_seen: datetime | None = None
     created_at: datetime
 
@@ -104,6 +143,23 @@ class PhoneTrackerListResponse(BaseModel):
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+
+def _photo_url(vehicle: Vehicle) -> str | None:
+    """Same URL the dashboard tiles use for the main photo."""
+    if not vehicle.main_photo:
+        return None
+    from pathlib import Path
+
+    return f"/api/vehicles/{vehicle.vin}/photos/{Path(vehicle.main_photo).name}"
+
+
+async def _check_driver(db: AsyncSession, user_id: int | None) -> None:
+    if user_id is None:
+        return
+    user = await db.get(User, user_id)
+    if user is None or not user.is_active:
+        raise HTTPException(status_code=422, detail="That person doesn't have an active account")
 
 
 def _visible(query: Select[tuple[Vehicle]]) -> Select[tuple[Vehicle]]:
@@ -170,6 +226,14 @@ async def get_live_positions(
     """Latest known position of every vehicle the caller can see."""
     vehicles = await _visible_vehicles(db, current_user)
     service = LocationService(db)
+    profiles = DriverProfileService(db)
+    last = await profiles.last_drivers([v.vin for v, _ in vehicles])
+    infos = await profiles.driver_infos({row.user_id for row in last.values()})
+    drivers = {
+        vin: Driver.from_info(infos[row.user_id], row.seen_at)
+        for vin, row in last.items()
+        if row.user_id in infos
+    }
     positions: list[LivePosition] = []
     missing = 0
     for vehicle, is_shared in vehicles:
@@ -194,10 +258,15 @@ async def get_live_positions(
                 heading=float(point.heading) if point.heading is not None else None,
                 source=point.source,
                 is_shared=is_shared,
+                vehicle_photo_url=_photo_url(vehicle),
+                driver=drivers.get(vehicle.vin),
             )
         )
     return LivePositionsResponse(
-        positions=positions, vehicles_without_location=missing, server_time=utc_now()
+        positions=positions,
+        vehicles_without_location=missing,
+        server_time=utc_now(),
+        drivers=drivers,
     )
 
 
@@ -229,6 +298,8 @@ async def browser_ping(
         altitude=Decimal(str(round(payload.altitude, 1))) if payload.altitude is not None else None,
         source="browser",
     )
+    if current_user is not None:
+        await DriverProfileService(db).record_last_driver(vehicle.vin, current_user.id)
     await db.commit()
 
 
@@ -257,10 +328,22 @@ async def list_phone_trackers(
         .scalars()
         .all()
     )
+    profiles = DriverProfileService(db)
+    driver_ids = await profiles.tracker_drivers([d.device_id for d in devices])
+    infos = await profiles.driver_infos(set(driver_ids.values()))
     return PhoneTrackerListResponse(
         trackers=[
             PhoneTracker(
-                device_id=d.device_id, label=d.label, last_seen=d.last_seen, created_at=d.created_at
+                device_id=d.device_id,
+                label=d.label,
+                driver_user_id=driver_ids.get(d.device_id),
+                driver_name=(
+                    infos[driver_ids[d.device_id]].name
+                    if driver_ids.get(d.device_id) in infos
+                    else None
+                ),
+                last_seen=d.last_seen,
+                created_at=d.created_at,
             )
             for d in devices
         ],
@@ -279,7 +362,12 @@ async def create_phone_tracker(
 ) -> PhoneTrackerCreateResponse:
     vin = vin.upper().strip()
     await get_vehicle_for_owner_or_403(vin, current_user, db)
+    driver_id = payload.driver_user_id
+    if driver_id is None and current_user is not None:
+        driver_id = current_user.id
+    await _check_driver(db, driver_id)
     device, identifier = await TraccarService(db).create_source(vin, payload.label)
+    await DriverProfileService(db).set_tracker_driver(device.device_id, driver_id)
     await _ensure_livelink_enabled(db)
     await db.commit()
     return PhoneTrackerCreateResponse(
@@ -303,4 +391,23 @@ async def delete_phone_tracker(
     if device is None or device.vin != vin or device.kind != "traccar":
         raise HTTPException(status_code=404, detail="Phone tracker not found")
     await db.delete(device)
+    await db.commit()
+
+
+@router.patch("/api/vehicles/{vin}/phone-trackers/{device_id}", status_code=204)
+async def update_phone_tracker_driver(
+    vin: str,
+    device_id: str,
+    payload: PhoneTrackerDriverUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> None:
+    """Change who carries a phone tracker."""
+    vin = vin.upper().strip()
+    await get_vehicle_for_owner_or_403(vin, current_user, db)
+    device = await LiveLinkService(db).get_device_by_id(device_id)
+    if device is None or device.vin != vin or device.kind != "traccar":
+        raise HTTPException(status_code=404, detail="Phone tracker not found")
+    await _check_driver(db, payload.driver_user_id)
+    await DriverProfileService(db).set_tracker_driver(device.device_id, payload.driver_user_id)
     await db.commit()

@@ -1,6 +1,6 @@
 <div align="center">
 
-# My Garage Tracker
+# GarageTracker
 
 Self-hosted vehicle maintenance **plus live GPS tracking** for the whole household.
 Vehicle tiles, service history, reminders, fuel, tires and documents, with a live map
@@ -16,7 +16,7 @@ at the top of the dashboard showing where every vehicle is right now.
 ## What it does
 
 - **Live map** on the dashboard: one marker per vehicle, refreshed every 15 seconds, showing speed while driving and "parked" or last-seen time otherwise.
-- **Phone trackers**: any phone running the free **Traccar Client** app (iPhone or Android) can report its location for a vehicle. The My Garage Tracker phone app (coming later) will use the same connection and add live OBD2 data from a Bluetooth dongle.
+- **Phone trackers**: any phone running the free **Traccar Client** app (iPhone or Android) can report its location for a vehicle. The GarageTracker phone app (coming later) will use the same connection and add live OBD2 data from a Bluetooth dongle.
 - **Share Location** test page: share a browser's location for a vehicle while the page is open, to try the map without installing anything.
 - Everything from MyGarage: VIN decoding, service visits, reminders, fuel and receipts, tires, recalls, insurance, documents, multi-user households, LiveLink OBD2 devices and more.
 
@@ -25,7 +25,7 @@ Your data stays on your server. Nothing is sent to anyone else.
 ## Install on Unraid
 
 1. Copy `unraid/my-garage-tracker.xml` to `/boot/config/plugins/dockerMan/templates-user/` on your Unraid flash drive.
-2. In Unraid, go to **Docker → Add Container**, choose **MyGarageTracker** from the template list, and click **Apply**.
+2. In Unraid, go to **Docker → Add Container**, choose **GarageTracker** from the template list, and click **Apply**.
 3. Open `http://<your-unraid-ip>:8686` and create your account.
 
 Or with Docker Compose, see `compose.example.yml`.
@@ -44,4 +44,4 @@ Your server has to be reachable from the phone when you're away from home, for e
 
 ## Credits
 
-My Garage Tracker is built on [MyGarage](https://github.com/homelabforge/mygarage) by HomelabForge (MIT license); the original license notice is kept in [LICENSE](LICENSE). Phone tracking speaks the open protocol used by [Traccar](https://www.traccar.org/) (Apache 2.0) so Traccar Client works with it. See [NOTICE.md](NOTICE.md).
+GarageTracker is built on [MyGarage](https://github.com/homelabforge/mygarage) by HomelabForge (MIT license); the original license notice is kept in [LICENSE](LICENSE). Phone tracking speaks the open protocol used by [Traccar](https://www.traccar.org/) (Apache 2.0) so Traccar Client works with it. See [NOTICE.md](NOTICE.md).

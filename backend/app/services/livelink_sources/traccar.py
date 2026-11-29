@@ -1,6 +1,6 @@
 """Phone GPS trackers that speak the Traccar / OsmAnd protocol.
 
-My Garage Tracker addition. This lets the free Traccar Client app (iOS and
+GarageTracker addition. This lets the free Traccar Client app (iOS and
 Android), or any app that speaks the same simple protocol, report a phone's
 location for a vehicle. Our own phone app will use the same protocol, adding
 OBD readings as extra parameters.
@@ -234,7 +234,7 @@ def _dec(value: float | None, places: int) -> Decimal | None:
 
 
 class TraccarModule(BaseSourceModule):
-    """A phone running Traccar Client, or the My Garage Tracker app."""
+    """A phone running Traccar Client, or the GarageTracker app."""
 
     kind = "traccar"
     capabilities = frozenset({Capability.TELEMETRY, Capability.LOCATION})

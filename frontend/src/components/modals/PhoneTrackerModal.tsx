@@ -1,8 +1,8 @@
 /**
- * Phone trackers for one vehicle (My Garage Tracker addition).
+ * Phone trackers for one vehicle (GarageTracker addition).
  *
  * A phone tracker lets the free Traccar Client app (iOS / Android), and later
- * the My Garage Tracker app, report a phone's location for this vehicle. The
+ * the GarageTracker app, report a phone's location for this vehicle. The
  * owner creates one here and copies two values into the app: the Server URL
  * and the one-time Device identifier.
  */
@@ -15,6 +15,8 @@ import {
   type PhoneTracker,
   type PhoneTrackerCreateResponse,
 } from '@/services/trackingService'
+import { profileService, type Person } from '@/services/profileService'
+import { useAuth } from '@/contexts/AuthContext'
 import { useTimeFormat } from '@/hooks/useTimeFormat'
 import { formatDateTime } from '@/utils/parseAPITimestamp'
 
@@ -35,6 +37,9 @@ export default function PhoneTrackerModal({ vin, isOpen, onClose }: Props): Reac
   const [creating, setCreating] = useState(false)
   const [revealed, setRevealed] = useState<PhoneTrackerCreateResponse | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
+  const { user: me, authMode } = useAuth()
+  const [people, setPeople] = useState<Person[]>([])
+  const [driverId, setDriverId] = useState<number | null>(null)
 
   const load = useCallback(async (): Promise<void> => {
     setLoading(true)
@@ -42,12 +47,20 @@ export default function PhoneTrackerModal({ vin, isOpen, onClose }: Props): Reac
       const data = await trackingService.listPhoneTrackers(vin)
       setTrackers(data.trackers)
       setServerUrl(data.server_url)
+      if (authMode !== 'none') {
+        const list = await profileService.listPeople().catch(() => [])
+        setPeople(list)
+      }
     } catch {
       toast.error('Could not load phone trackers')
     } finally {
       setLoading(false)
     }
-  }, [vin])
+  }, [vin, authMode])
+
+  useEffect(() => {
+    if (me?.id) setDriverId((current) => current ?? me.id)
+  }, [me?.id])
 
   useEffect(() => {
     if (isOpen) void load()
@@ -69,7 +82,7 @@ export default function PhoneTrackerModal({ vin, isOpen, onClose }: Props): Reac
   const create = async (): Promise<void> => {
     setCreating(true)
     try {
-      const created = await trackingService.createPhoneTracker(vin, label.trim() || undefined)
+      const created = await trackingService.createPhoneTracker(vin, label.trim() || undefined, driverId)
       setRevealed(created)
       setLabel('')
       await load()
@@ -77,6 +90,22 @@ export default function PhoneTrackerModal({ vin, isOpen, onClose }: Props): Reac
       toast.error('Could not create the phone tracker')
     } finally {
       setCreating(false)
+    }
+  }
+
+  const changeDriver = async (tracker: PhoneTracker, value: string): Promise<void> => {
+    const next = value === '' ? null : Number(value)
+    try {
+      await trackingService.setPhoneTrackerDriver(vin, tracker.device_id, next)
+      setTrackers((prev) =>
+        prev.map((t) =>
+          t.device_id === tracker.device_id
+            ? { ...t, driver_user_id: next, driver_name: people.find((p) => p.user_id === next)?.name ?? null }
+            : t,
+        ),
+      )
+    } catch {
+      toast.error('Could not change who carries this phone')
     }
   }
 
@@ -191,6 +220,21 @@ export default function PhoneTrackerModal({ vin, isOpen, onClose }: Props): Reac
                     <p className="text-xs text-garage-text-muted">
                       {t.last_seen ? `Last update: ${formatDateTime(t.last_seen, timeFormat)}` : 'Waiting for its first update'}
                     </p>
+                    {people.length > 0 && (
+                      <select
+                        aria-label={`Who carries ${t.label || t.device_id}`}
+                        value={t.driver_user_id ?? ''}
+                        onChange={(e) => void changeDriver(t, e.target.value)}
+                        className="mt-1 rounded border border-garage-border bg-garage-bg px-2 py-1 text-xs text-garage-text"
+                      >
+                        <option value="">Nobody set</option>
+                        {people.map((p) => (
+                          <option key={p.user_id} value={p.user_id}>
+                            Carried by {p.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -222,6 +266,26 @@ export default function PhoneTrackerModal({ vin, isOpen, onClose }: Props): Reac
             onChange={(e) => setLabel(e.target.value)}
             className="w-full rounded-lg border border-garage-border bg-garage-bg px-3 py-2 text-garage-text focus:outline-none focus:ring-2 focus:ring-primary"
           />
+          {people.length > 0 && (
+            <>
+              <label htmlFor={`${idBase}-driver`} className="block text-sm text-garage-text-muted">
+                Whose phone is it?
+              </label>
+              <select
+                id={`${idBase}-driver`}
+                value={driverId ?? ''}
+                onChange={(e) => setDriverId(e.target.value === '' ? null : Number(e.target.value))}
+                className="w-full rounded-lg border border-garage-border bg-garage-bg px-3 py-2 text-garage-text"
+              >
+                <option value="">Nobody set</option>
+                {people.map((p) => (
+                  <option key={p.user_id} value={p.user_id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
           <button
             type="button"
             onClick={() => void create()}

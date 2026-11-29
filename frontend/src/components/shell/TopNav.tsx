@@ -6,7 +6,7 @@ import Logo from './Logo'
 import TopNavLink from './TopNavLink'
 import RightCluster from './RightCluster'
 import HamburgerPanel from './HamburgerPanel'
-import { DESKTOP_NAV_ITEMS } from './navItems'
+import { useNavItems } from './useNavItems'
 
 /**
  * The 62px sticky top bar (prototype dc.html:38-39). One nav affordance per
@@ -18,6 +18,7 @@ import { DESKTOP_NAV_ITEMS } from './navItems'
  * DOM stays clean.
  */
 export default function TopNav() {
+  const { desktop: navDesktop } = useNavItems()
   const { t } = useTranslation('nav')
   const [menuOpen, setMenuOpen] = useState(false)
   const rowRef = useRef<HTMLDivElement>(null)
@@ -62,7 +63,7 @@ export default function TopNav() {
           aria-hidden={linksDontFit || undefined}
           className={`hidden items-center gap-0.5 nav:flex ${linksDontFit ? 'invisible absolute left-0 max-w-full overflow-hidden' : ''}`}
         >
-          {DESKTOP_NAV_ITEMS.map((item) => (
+          {navDesktop.map((item) => (
             <TopNavLink key={item.to} to={item.to} label={t(item.labelKey)} variant="inline" />
           ))}
         </nav>

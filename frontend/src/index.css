@@ -161,7 +161,7 @@
   /* Fonts — v4 token names. The old --font-family-* names were inert, which is
    * why font-mono fell through to Tailwind's default ui-monospace stack. */
   --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
-  /* My Garage Tracker: numbers use Inter, not a coding font. Tabular figures
+  /* GarageTracker: numbers use Inter, not a coding font. Tabular figures
    * (below) keep columns of numbers lined up the way monospace did. */
   --font-mono: 'Inter Variable', Inter, system-ui, sans-serif;
 
@@ -640,7 +640,7 @@
   }
 }
 
-/* My Garage Tracker: "font-mono" text (odometers, prices, MPG, VINs) is set in
+/* GarageTracker: "font-mono" text (odometers, prices, MPG, VINs) is set in
  * Inter with equal-width digits, so figures still line up in tables without
  * looking like a calculator display. */
 .font-mono {

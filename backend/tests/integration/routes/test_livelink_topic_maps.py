@@ -211,7 +211,7 @@ async def test_deleting_a_device_resubscribes(client, auth_headers, no_reload):
 async def test_sources_endpoint_reports_the_registry(client, auth_headers):
     resp = await client.get("/api/livelink/sources", headers=auth_headers)
     kinds = {s["kind"]: s for s in resp.json()}
-    assert set(kinds) == {"wican", "torque", "generic_mqtt"}
+    assert set(kinds) == {"wican", "torque", "generic_mqtt", "traccar"}
     assert "drive_session" not in kinds["generic_mqtt"]["capabilities"]
     assert "drive_session" in kinds["wican"]["capabilities"]
 
