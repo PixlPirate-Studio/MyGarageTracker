@@ -646,3 +646,10 @@
 .font-mono {
   font-variant-numeric: tabular-nums;
 }
+
+/* GarageTracker: Leaflet gives its map panes and controls z-indexes of 400
+   to 1000, which put a map above drawers and menus. Keep them inside the map. */
+.leaflet-container {
+  isolation: isolate;
+  z-index: 0;
+}

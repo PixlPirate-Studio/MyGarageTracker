@@ -59,6 +59,25 @@ async function fetchRecommendations(): Promise<POIRecommendation[] | null> {
   }
 }
 
+const POI_CHOICE_KEY = 'gt-poi-'
+
+function savedPoiChoice<T>(name: string): T | null {
+  try {
+    const raw = window.localStorage.getItem(POI_CHOICE_KEY + name)
+    return raw ? (JSON.parse(raw) as T) : null
+  } catch {
+    return null
+  }
+}
+
+function savePoiChoice(name: string, value: unknown): void {
+  try {
+    window.localStorage.setItem(POI_CHOICE_KEY + name, JSON.stringify(value))
+  } catch {
+    // Storage blocked: the choice just isn't remembered.
+  }
+}
+
 export default function POIFinder() {
   const { t } = useTranslation('common')
   // Both hooks: `useUnitFormat` composes the label, and the resolved set itself
@@ -81,20 +100,33 @@ export default function POIFinder() {
 
   // Phase 3.10 — radius is in the user's display unit (miles or km),
   // converted to meters at request time. rc1 was miles-only.
-  const [searchRadius, setSearchRadius] = useState<number>(DEFAULT_RADIUS[units.distance])
+  // GarageTracker: the radius and categories you pick are kept in this
+  // browser, so they're still set next time you open the page.
+  const [searchRadius, setSearchRadius] = useState<number>(
+    () => savedPoiChoice<number>(`radius-${units.distance}`) ?? DEFAULT_RADIUS[units.distance],
+  )
   // ★ ONE radius in metres, used by BOTH the search request and the map circle.
   // The map used to be handed `searchRadius` raw and multiply it by a hardcoded
   // 1609.34 unconditionally, so a metric client searching 10 km was drawn a
   // 16.1 km circle. A map cannot know the client's distance unit, so it is given
   // metres and does no arithmetic.
   const radiusMeters = radiusToMeters(units, searchRadius) ?? 0
-  const [categories, setCategories] = useState<Record<POICategory, boolean>>({
+  const [categories, setCategories] = useState<Record<POICategory, boolean>>(() => ({
     auto_shop: true,
     rv_shop: false,
     ev_charging: false,
     gas_station: false,
     propane: false,
-  })
+    ...(savedPoiChoice<Partial<Record<POICategory, boolean>>>('categories') ?? {}),
+  }))
+
+  useEffect(() => {
+    savePoiChoice('categories', categories)
+  }, [categories])
+
+  useEffect(() => {
+    savePoiChoice(`radius-${units.distance}`, searchRadius)
+  }, [searchRadius, units.distance])
 
   // Load recommendations on mount. The set sits in a then, so it's plainly after the fetch.
   useEffect(() => {
