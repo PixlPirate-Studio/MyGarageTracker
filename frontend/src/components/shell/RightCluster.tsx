@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { LogOut, Moon, Sun, User } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -8,6 +9,8 @@ import NotificationBell from './NotificationBell'
 import QuickSettingsDrawer from './QuickSettingsDrawer'
 import { useThemePreference } from '../../hooks/useThemePreference'
 import { useAuth } from '../../contexts/AuthContext'
+import { profileService, PROFILE_UPDATED_EVENT } from '../../services/profileService'
+import { withBase } from '../../utils/basePath'
 
 /**
  * The nav right cluster (LOCKED responsive model). Search collapses below 900px
@@ -26,6 +29,27 @@ export default function RightCluster() {
   const { theme, toggleTheme } = useThemePreference()
   const { user, isAuthenticated, isAdmin, logout, authMode } = useAuth()
   const navigate = useNavigate()
+  // GarageTracker: show the driver photo in the account circle when there is one.
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null)
+  const signedIn = authMode !== 'none' && isAuthenticated && !!user
+  useEffect(() => {
+    if (!signedIn) return
+    let cancelled = false
+    const load = (): void => {
+      profileService
+        .getMine()
+        .then((p) => {
+          if (!cancelled) setPhotoUrl(p?.avatar_url ?? null)
+        })
+        .catch(() => undefined)
+    }
+    load()
+    window.addEventListener(PROFILE_UPDATED_EVENT, load)
+    return () => {
+      cancelled = true
+      window.removeEventListener(PROFILE_UPDATED_EVENT, load)
+    }
+  }, [signedIn])
 
   // Only leave once the server's cleared the session, or the login page would
   // look signed out while the cookie still works.
@@ -48,7 +72,15 @@ export default function RightCluster() {
       {authMode !== 'none' &&
         (isAuthenticated && user ? (
           <div className="flex items-center gap-2 border-l border-border pl-2">
-            <Avatar name={user.username} size="sm" />
+            {/* GarageTracker: the account circle opens My driver profile. */}
+            <Link
+              to="/profile"
+              aria-label="My driver profile"
+              title="My driver profile"
+              className="ui-focus-ring flex h-11 w-11 items-center justify-center rounded-full"
+            >
+              <Avatar name={user.username} src={photoUrl ? withBase(photoUrl) : undefined} size="md" />
+            </Link>
             {/* Tablet band only. On a phone it pushed the bar past the screen
                 edge (#298), and from 900 up its 61px kept the English top links
                 from fitting at 1280. */}

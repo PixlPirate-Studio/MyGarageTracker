@@ -4,6 +4,14 @@
 import api from './api'
 import type { MarkerIcon, MarkerStyle } from '../components/maps/markerAppearance'
 
+/** Fired on window after your photo or marker changes, so the header refreshes. */
+export const PROFILE_UPDATED_EVENT = 'garagetracker:profile-updated'
+
+function announce<T>(value: T): T {
+  window.dispatchEvent(new Event(PROFILE_UPDATED_EVENT))
+  return value
+}
+
 export interface DriverProfile {
   user_id: number
   name: string
@@ -25,27 +33,31 @@ export const profileService = {
   },
 
   async updateMarker(style: MarkerStyle, icon: MarkerIcon, color: string | null): Promise<DriverProfile> {
-    return (
-      await api.put<DriverProfile>('/profile/me/marker', {
-        marker_style: style,
-        marker_icon: icon,
-        marker_color: color,
-      })
-    ).data
+    return announce(
+      (
+        await api.put<DriverProfile>('/profile/me/marker', {
+          marker_style: style,
+          marker_icon: icon,
+          marker_color: color,
+        })
+      ).data,
+    )
   },
 
   async uploadAvatar(file: File): Promise<DriverProfile> {
     const form = new FormData()
     form.append('file', file)
-    return (
-      await api.post<DriverProfile>('/profile/me/avatar', form, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
-    ).data
+    return announce(
+      (
+        await api.post<DriverProfile>('/profile/me/avatar', form, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        })
+      ).data,
+    )
   },
 
   async removeAvatar(): Promise<DriverProfile> {
-    return (await api.delete<DriverProfile>('/profile/me/avatar')).data
+    return announce((await api.delete<DriverProfile>('/profile/me/avatar')).data)
   },
 
   async listPeople(): Promise<Person[]> {
