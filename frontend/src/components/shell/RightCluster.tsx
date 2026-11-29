@@ -31,6 +31,7 @@ export default function RightCluster() {
   const navigate = useNavigate()
   // GarageTracker: show the driver photo in the account circle when there is one.
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
+  const [shownName, setShownName] = useState<string | null>(null)
   const signedIn = authMode !== 'none' && isAuthenticated && !!user
   useEffect(() => {
     if (!signedIn) return
@@ -39,7 +40,9 @@ export default function RightCluster() {
       profileService
         .getMine()
         .then((p) => {
-          if (!cancelled) setPhotoUrl(p?.avatar_url ?? null)
+          if (cancelled) return
+          setPhotoUrl(p?.avatar_url ?? null)
+          setShownName(p?.name ?? null)
         })
         .catch(() => undefined)
     }
@@ -79,7 +82,7 @@ export default function RightCluster() {
               title="My driver profile"
               className="ui-focus-ring flex h-11 w-11 items-center justify-center rounded-full"
             >
-              <Avatar name={user.username} src={photoUrl ? withBase(photoUrl) : undefined} size="md" />
+              <Avatar name={shownName ?? user.username} src={photoUrl ? withBase(photoUrl) : undefined} size="md" />
             </Link>
             {/* Tablet band only. On a phone it pushed the bar past the screen
                 edge (#298), and from 900 up its 61px kept the English top links

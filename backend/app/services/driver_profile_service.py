@@ -48,8 +48,19 @@ class DriverInfo:
     share_location: bool = True
 
 
-def display_name(user: User) -> str:
+def account_name(user: User) -> str:
+    """The account's own name: its full name, else its login."""
     return (user.full_name or "").strip() or user.username
+
+
+def display_name(user: User, profile: UserMapProfile | None = None) -> str:
+    """The name to show: the person's chosen display name, else the account name."""
+    chosen = (profile.display_name or "").strip() if profile else ""
+    return chosen or account_name(user)
+
+
+async def shown_name(db: AsyncSession, user: User) -> str:
+    return display_name(user, await db.get(UserMapProfile, user.id))
 
 
 def avatar_url(user_id: int, filename: str | None) -> str | None:
@@ -62,7 +73,7 @@ def avatar_url(user_id: int, filename: str | None) -> str | None:
 def to_driver_info(user: User, profile: UserMapProfile | None) -> DriverInfo:
     return DriverInfo(
         user_id=user.id,
-        name=display_name(user),
+        name=display_name(user, profile),
         avatar_url=avatar_url(user.id, profile.avatar_filename if profile else None),
         marker_style=profile.marker_style if profile else "icon",
         marker_icon=profile.marker_icon if profile else "auto",

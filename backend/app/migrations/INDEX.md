@@ -178,3 +178,4 @@ migrations must swallow their own operational errors.
 | `900_garagetracker_driver_profiles` | GarageTracker: driver profiles, phone tracker drivers and last drivers. |
 | `901_garagetracker_places` | GarageTracker: places (geofences), presence and arrive/leave events. |
 | `902_garagetracker_people` | **FATAL**: GarageTracker: people tracking (Life360-style location history). |
+| `903_garagetracker_display_name` | **FATAL**: GarageTracker: a display name separate from the login. |

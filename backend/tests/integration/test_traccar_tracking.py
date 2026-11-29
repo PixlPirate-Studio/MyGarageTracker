@@ -583,3 +583,31 @@ async def test_tile_shows_the_owner_before_anyone_drives(
     live = (await client.get("/api/tracking/live", headers=auth_headers)).json()
     assert live["drivers"][vin]["user_id"] == test_user["id"]
     assert live["drivers"][vin]["seen_at"] is None
+
+
+@pytest.mark.asyncio
+async def test_display_name_changes_without_touching_the_login(
+    client, auth_headers, test_user, db_session
+):
+    """Your shown name changes everywhere; your username (login) does not."""
+    from app.models.user import User
+
+    before = await db_session.get(User, test_user["id"])
+    login = before.username
+    resp = await client.put(
+        "/api/profile/me/name", json={"display_name": "  Big   Dave "}, headers=auth_headers
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["name"] == "Big Dave"
+    assert body["display_name"] == "Big Dave"
+    people = (await client.get("/api/profile/people", headers=auth_headers)).json()["people"]
+    assert any(p["name"] == "Big Dave" for p in people)
+    await db_session.refresh(before)
+    assert before.username == login
+
+    cleared = await client.put(
+        "/api/profile/me/name", json={"display_name": ""}, headers=auth_headers
+    )
+    assert cleared.json()["display_name"] is None
+    assert cleared.json()["name"] == cleared.json()["account_name"]

@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.garagetracker import Place, PlaceEvent, PlacePresence, VehicleLastDriver
 from app.models.user import User
 from app.models.vehicle import Vehicle
+from app.services.driver_profile_service import shown_name
 from app.services.post_commit import after_commit
 
 logger = logging.getLogger(__name__)
@@ -104,7 +105,7 @@ class PlacesService:
         if driver_id is not None:
             user = await self.db.get(User, driver_id)
             if user is not None:
-                who = (user.full_name or "").strip() or user.username
+                who = await shown_name(self.db, user)
         messages = []
         for c in crossings:
             subject = f"{who} ({vehicle_name})" if who else vehicle_name
@@ -173,7 +174,7 @@ class PersonPlacesService:
         to_send = [c for c in crossings if c.notify] if vin is None else []
         if to_send:
             user = await self.db.get(User, user_id)
-            name = ((user.full_name or "").strip() or user.username) if user else "Someone"
+            name = await shown_name(self.db, user) if user else "Someone"
             messages = [
                 (
                     f"{name} {'arrived at' if c.kind == 'arrived' else 'left'} {c.place_name}",

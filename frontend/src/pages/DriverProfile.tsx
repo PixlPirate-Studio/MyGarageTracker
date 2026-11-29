@@ -4,7 +4,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { toast } from 'sonner'
-import { Camera, Check, Loader2, Trash2 } from 'lucide-react'
+import { Camera, Check, Loader2, Pencil, Trash2, X } from 'lucide-react'
 import { PageHeader, Card, Button } from '../components/ui'
 import { useAuth } from '../contexts/AuthContext'
 import { profileService, type DriverProfile as Profile } from '../services/profileService'
@@ -40,6 +40,9 @@ export default function DriverProfile(): ReactElement {
   const [color, setColor] = useState<string | null>(null)
   const [sample, setSample] = useState<SampleVehicle>({ make: null, type: null, photoUrl: null })
   const fileRef = useRef<HTMLInputElement | null>(null)
+  const [editingName, setEditingName] = useState(false)
+  const [nameDraft, setNameDraft] = useState('')
+  const [savingName, setSavingName] = useState(false)
 
   const signedIn = authMode !== 'none' && isAuthenticated
 
@@ -122,6 +125,19 @@ export default function DriverProfile(): ReactElement {
     }
   }
 
+  const saveName = async (): Promise<void> => {
+    setSavingName(true)
+    try {
+      setProfile(await profileService.setDisplayName(nameDraft))
+      setEditingName(false)
+      toast.success('Name saved')
+    } catch {
+      toast.error('Could not save your name')
+    } finally {
+      setSavingName(false)
+    }
+  }
+
   const save = async (): Promise<void> => {
     setSaving(true)
     try {
@@ -174,9 +190,54 @@ export default function DriverProfile(): ReactElement {
             </div>
             <div className="flex-1 space-y-3 text-center sm:text-left">
               <div>
-                <h2 className="text-lg font-semibold text-garage-text">{profile.name}</h2>
+                {editingName ? (
+                  <form
+                    className="flex flex-wrap items-center justify-center gap-2 sm:justify-start"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      void saveName()
+                    }}
+                  >
+                    <label htmlFor="display-name" className="sr-only">
+                      Display name
+                    </label>
+                    <input
+                      id="display-name"
+                      value={nameDraft}
+                      maxLength={60}
+                      autoFocus
+                      placeholder={profile.account_name}
+                      onChange={(e) => setNameDraft(e.target.value)}
+                      className="min-h-11 flex-1 rounded-lg border border-garage-border bg-garage-bg px-3 text-garage-text focus:outline-none focus:ring-2 focus:ring-primary"
+                    />
+                    <Button type="submit" variant="primary" icon={Check} loading={savingName}>
+                      Save
+                    </Button>
+                    <Button type="button" variant="secondary" icon={X} onClick={() => setEditingName(false)}>
+                      Cancel
+                    </Button>
+                  </form>
+                ) : (
+                  <div className="flex items-center justify-center gap-2 sm:justify-start">
+                    <h2 className="text-lg font-semibold text-garage-text">{profile.name}</h2>
+                    <button
+                      type="button"
+                      aria-label="Change your display name"
+                      title="Change your display name"
+                      onClick={() => {
+                        setNameDraft(profile.display_name ?? '')
+                        setEditingName(true)
+                      }}
+                      className="flex h-9 w-9 items-center justify-center rounded-lg text-garage-text-muted hover:bg-garage-bg hover:text-garage-text"
+                    >
+                      <Pencil aria-hidden="true" className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
                 <p className="text-sm text-garage-text-muted">
-                  Your photo shows on the vehicle you're driving and, if you choose, on the map.
+                  {editingName
+                    ? 'This is the name others see on the map, tiles and alerts. Your login stays the same. Leave it blank to use your account name.'
+                    : "Your photo shows on the vehicle you're driving and, if you choose, on the map."}
                 </p>
               </div>
               <div className="flex flex-wrap justify-center gap-2 sm:justify-start">

@@ -20,6 +20,10 @@ export interface DriverProfile {
   marker_icon: MarkerIcon
   marker_color: string | null
   share_location: boolean
+  /** Your chosen display name, or null when the account name is used. */
+  display_name: string | null
+  /** The account's own name (full name, else login). */
+  account_name: string
 }
 
 export interface MyTracker {
@@ -73,6 +77,11 @@ export const profileService = {
 
   async removeAvatar(): Promise<DriverProfile> {
     return announce((await api.delete<DriverProfile>('/profile/me/avatar')).data)
+  },
+
+  /** Change the name others see. Blank goes back to the account name. Never touches the login. */
+  async setDisplayName(name: string): Promise<DriverProfile> {
+    return announce((await api.put<DriverProfile>('/profile/me/name', { display_name: name.trim() || null })).data)
   },
 
   async setSharing(share: boolean): Promise<DriverProfile> {

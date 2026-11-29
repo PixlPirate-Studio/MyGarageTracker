@@ -29,6 +29,10 @@ class UserMapProfile(Base):
     user_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
+    #: The name shown on the map, tiles and alerts, or None to use the
+    #: account's full name. Separate from the login, so changing it never
+    #: affects signing in, and an OIDC login doesn't overwrite it.
+    display_name: Mapped[str | None] = mapped_column(String(60))
     #: File name under <data>/avatars, or None for no photo.
     avatar_filename: Mapped[str | None] = mapped_column(String(100))
     marker_style: Mapped[str] = mapped_column(String(16), nullable=False, default="icon")

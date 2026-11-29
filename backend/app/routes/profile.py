@@ -25,6 +25,7 @@ from app.services.auth import require_auth
 from app.services.driver_profile_service import (
     DriverInfo,
     DriverProfileService,
+    account_name,
     avatar_dir,
     to_driver_info,
 )
@@ -46,6 +47,10 @@ class DriverProfile(BaseModel):
     marker_icon: str
     marker_color: str | None = None
     share_location: bool = True
+    #: Your chosen display name, or null when the account name is used.
+    display_name: str | None = None
+    #: The account's own name (full name, else login), shown as the default.
+    account_name: str = ""
 
     @classmethod
     def from_info(cls, info: DriverInfo) -> DriverProfile:
@@ -73,6 +78,12 @@ class MarkerUpdate(BaseModel):
         if not _HEX.match(value):
             raise ValueError("Colour must look like #1a2b3c")
         return value.lower()
+
+
+class NameUpdate(BaseModel):
+    display_name: str | None = Field(
+        default=None, max_length=60, description="Blank or null to use the account name"
+    )
 
 
 class SharingUpdate(BaseModel):
@@ -118,7 +129,10 @@ def _signed_in(user: User | None) -> User:
 
 async def _profile_response(db: AsyncSession, user: User) -> DriverProfile:
     profile = await DriverProfileService(db).get_profile(user.id)
-    return DriverProfile.from_info(to_driver_info(user, profile))
+    response = DriverProfile.from_info(to_driver_info(user, profile))
+    response.display_name = (profile.display_name or None) if profile else None
+    response.account_name = account_name(user)
+    return response
 
 
 @router.get("/me", response_model=DriverProfile)
@@ -203,6 +217,20 @@ async def list_people(
             for i in sorted(infos.values(), key=lambda i: i.name.lower())
         ]
     )
+
+
+@router.put("/me/name", response_model=DriverProfile)
+async def update_my_name(
+    payload: NameUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> DriverProfile:
+    """Change the name others see. Your login (username) is not touched."""
+    user = _signed_in(current_user)
+    profile = await DriverProfileService(db).get_or_create_profile(user.id)
+    profile.display_name = " ".join((payload.display_name or "").split()) or None
+    await db.commit()
+    return await _profile_response(db, user)
 
 
 @router.put("/me/sharing", response_model=DriverProfile)
