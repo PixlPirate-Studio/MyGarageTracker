@@ -230,7 +230,9 @@ function PhotoGallery({ vin, onAddClick }: PhotoGalleryProps) {
                     }}
                   />
 
-                  <div className="absolute inset-0 bg-black/0 group-hover:bg-black/50 transition-all flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100">
+                  {/* My Garage Tracker: on touch screens (no hover) the buttons stay visible
+                      in the corner; with a mouse they appear over the photo on hover. */}
+                  <div className="absolute inset-0 flex items-start justify-end gap-2 p-2 transition-all [@media(hover:hover)]:items-center [@media(hover:hover)]:justify-center [@media(hover:hover)]:p-0 [@media(hover:hover)]:bg-black/0 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:bg-black/50 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100">
                     {!photo.is_main && (
                       <IconButton
                         icon={Star}
