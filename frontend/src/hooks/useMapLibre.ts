@@ -1,16 +1,14 @@
 /**
  * A MapLibre street map in a div (GarageTracker): OpenFreeMap's free vector
- * map, Liberty in light mode and Dark in dark mode. Loaded on demand, so pages
+ * map (or aerial photos), in the look picked under any map. Loaded on demand, so pages
  * without a map never download it. Used by the Places and Timeline pages.
  */
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import { foldAttribution, styleFor, useMapLook } from '../components/maps/mapStyles'
 
 export type MapLib = typeof import('maplibre-gl')
-
-export const STYLE_LIGHT = 'https://tiles.openfreemap.org/styles/liberty'
-export const STYLE_DARK = 'https://tiles.openfreemap.org/styles/dark'
 
 /** Follows the app theme (the `light` class on <html>), dark by default. */
 export function useDarkMode(): boolean {
@@ -37,9 +35,10 @@ export function useMapLibre(
   options: { center?: [number, number]; zoom?: number } = {},
 ): MapHandle {
   const dark = useDarkMode()
+  const [look] = useMapLook()
   const [handle, setHandle] = useState<MapHandle>({ map: null, lib: null, styleVersion: 0, error: null })
   const mapRef = useRef<MapLibreMap | null>(null)
-  const darkRef = useRef(dark)
+  const styleRef = useRef(styleFor(look, dark))
   const optionsRef = useRef(options)
 
   useEffect(() => {
@@ -53,13 +52,14 @@ export function useMapLibre(
         lib.setWorkerUrl(maplibreWorkerUrl)
         const map = new lib.Map({
           container: el,
-          style: darkRef.current ? STYLE_DARK : STYLE_LIGHT,
+          style: styleRef.current,
           center: optionsRef.current.center ?? [-86.15, 39.77],
           zoom: optionsRef.current.zoom ?? 10,
           attributionControl: { compact: true },
         })
         map.addControl(new lib.NavigationControl({ showCompass: false }), 'bottom-right')
         mapRef.current = map
+        map.once('load', () => foldAttribution(el))
         map.on('style.load', () => {
           if (!cancelled) setHandle((h) => ({ ...h, map, lib, styleVersion: h.styleVersion + 1 }))
         })
@@ -78,10 +78,14 @@ export function useMapLibre(
   }, [container])
 
   useEffect(() => {
-    if (darkRef.current === dark) return
-    darkRef.current = dark
-    mapRef.current?.setStyle(dark ? STYLE_DARK : STYLE_LIGHT)
-  }, [dark])
+    const next = styleFor(look, dark)
+    if (JSON.stringify(next) === JSON.stringify(styleRef.current)) return
+    styleRef.current = next
+    const map = mapRef.current
+    if (!map) return
+    map.setStyle(next)
+    map.once('idle', () => foldAttribution(map.getContainer()))
+  }, [look, dark])
 
   return handle
 }

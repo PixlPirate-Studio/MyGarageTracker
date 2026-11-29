@@ -49,11 +49,11 @@ def _content_security_policy(script_hashes: Sequence[str]) -> str:
         f"script-src {script_src}; "
         "style-src 'self' 'unsafe-inline'; "
         "img-src 'self' data: blob: "
-        "https://tile.openstreetmap.org https://tiles.openfreemap.org; "
+        "https://tile.openstreetmap.org https://tiles.openfreemap.org https://server.arcgisonline.com; "
         "font-src 'self'; "
         # The live map (MapLibre) fetches its style, tiles, fonts and icons
         # from OpenFreeMap, and runs its tile decoder in a blob: worker.
-        "connect-src 'self' https://tiles.openfreemap.org; "
+        "connect-src 'self' https://tiles.openfreemap.org https://server.arcgisonline.com; "
         "worker-src 'self' blob:; "
         "frame-src 'self' blob:; "
         "frame-ancestors 'self'; "

@@ -152,6 +152,8 @@ class TestSecurityHeadersMiddleware:
             "https://tile.openstreetmap.org",
             # GarageTracker: the live map's street map.
             "https://tiles.openfreemap.org",
+            # GarageTracker: satellite and hybrid aerial photos.
+            "https://server.arcgisonline.com",
         ]
 
     @pytest.mark.asyncio

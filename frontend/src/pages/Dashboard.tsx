@@ -194,7 +194,9 @@ export default function Dashboard() {
               {showSort && (
                 <Dropdown
                   label={t('dashboard.sortVehicles')}
-                  align="right"
+                  // GarageTracker: open rightwards. On a phone the button sits at
+                  // the left edge, and a right-aligned menu ran off the screen.
+                  align="left"
                   items={sortItems}
                   trigger={
                     <>

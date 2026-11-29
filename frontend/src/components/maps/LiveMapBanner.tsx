@@ -6,15 +6,15 @@
  * the GarageTracker app), LiveLink devices with GPS, or the browser
  * "Share location" test page.
  *
- * The map is MapLibre GL drawing OpenFreeMap's vector street map: free, no
- * API key, no usage limits. "Liberty" in light mode, "Dark" in dark mode.
+ * The map is MapLibre GL drawing OpenFreeMap's vector street map (free, no
+ * API key) or Esri aerial photos, picked with the buttons under the map.
  * MapLibre is loaded on demand, so it stays out of the main bundle and a
  * browser without WebGL gets a message instead of a broken page.
  */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { Map as MapLibreMap, Marker as MapLibreMarker } from 'maplibre-gl'
-import { Maximize2, Navigation, Radio } from 'lucide-react'
+import { Focus, Maximize2, Minimize2, Navigation, Radio } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import type { LivePerson, LivePosition } from '../../services/trackingService'
 import { liveTrackingQuery } from '../../hooks/queries/useLiveTracking'
@@ -25,14 +25,14 @@ import { UnitConverter } from '../../utils/units'
 // MapLibre runs its tile decoder in a Web Worker. Point it at the bundled
 // worker file, or it looks for one next to the main chunk that isn't there.
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import { foldAttribution, styleFor, useMapLook } from './mapStyles'
+import MapLookPicker from './MapLookPicker'
 
 /** A point newer than this counts as "live". */
 const LIVE_WINDOW_MS = 5 * 60_000
 /** Moving faster than this (km/h) counts as driving. */
 const DRIVING_KMH = 5
 
-const STYLE_LIGHT = 'https://tiles.openfreemap.org/styles/liberty'
-const STYLE_DARK = 'https://tiles.openfreemap.org/styles/dark'
 
 function parseUtc(ts: string): number {
   // The API sends naive UTC timestamps.
@@ -184,6 +184,8 @@ export default function LiveMapBanner(): ReactElement {
   const { system } = useAccountUnitPreference()
   const metric = system === 'metric'
   const dark = useDarkMode()
+  const [look] = useMapLook()
+  const [expanded, setExpanded] = useState(false)
   const liveQuery = useQuery(liveTrackingQuery)
   const positions = useMemo<LivePosition[]>(
     () => (Array.isArray(liveQuery.data?.positions) ? liveQuery.data.positions : []),
@@ -217,7 +219,7 @@ export default function LiveMapBanner(): ReactElement {
   const libRef = useRef<typeof import('maplibre-gl') | null>(null)
   const markersRef = useRef(new Map<string, { marker: MapLibreMarker; update: MarkerUpdate }>())
   const fittedRef = useRef(-1)
-  const darkRef = useRef(dark)
+  const styleRef = useRef(styleFor(look, dark))
   const navigateRef = useRef(navigate)
   useEffect(() => {
     navigateRef.current = navigate
@@ -250,7 +252,7 @@ export default function LiveMapBanner(): ReactElement {
         libRef.current = lib
         const map = new lib.Map({
           container,
-          style: darkRef.current ? STYLE_DARK : STYLE_LIGHT,
+          style: styleRef.current,
           center: [-98.6, 39.8],
           zoom: 3,
           attributionControl: { compact: true },
@@ -259,6 +261,7 @@ export default function LiveMapBanner(): ReactElement {
         map.addControl(new lib.NavigationControl({ showCompass: false }), 'bottom-right')
         mapRef.current = map
         map.on('load', () => {
+          foldAttribution(container)
           if (!cancelled) setMapReady(true)
         })
       } catch (err) {
@@ -282,12 +285,34 @@ export default function LiveMapBanner(): ReactElement {
     }
   }, [])
 
-  // Swap the light/dark street style when the theme changes.
+  // Swap the map's look when it's changed, or when the theme flips under "Follow theme".
   useEffect(() => {
-    if (darkRef.current === dark) return
-    darkRef.current = dark
-    mapRef.current?.setStyle(dark ? STYLE_DARK : STYLE_LIGHT)
-  }, [dark])
+    const next = styleFor(look, dark)
+    if (JSON.stringify(next) === JSON.stringify(styleRef.current)) return
+    styleRef.current = next
+    const map = mapRef.current
+    if (!map) return
+    map.setStyle(next)
+    map.once('idle', () => foldAttribution(map.getContainer()))
+  }, [look, dark])
+
+  // Full screen: the map fills the window (works on iPhone, where the
+  // browser's own full-screen mode isn't offered for maps). Esc closes it.
+  useEffect(() => {
+    const map = mapRef.current
+    if (map) window.requestAnimationFrame(() => map.resize())
+    if (!expanded) return
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') setExpanded(false)
+    }
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = previous
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [expanded])
 
   const colors = useMemo(() => {
     const map = new Map<string, string>()
@@ -417,11 +442,14 @@ export default function LiveMapBanner(): ReactElement {
   }
 
   return (
+    <div className={expanded ? 'fixed inset-0 z-[60] flex flex-col bg-garage-bg' : 'space-y-2'}>
     <section
       aria-label="Live map"
-      className="relative overflow-hidden rounded-xl border border-garage-border bg-garage-surface"
+      className={`relative overflow-hidden bg-garage-surface ${
+        expanded ? 'flex-1' : 'rounded-xl border border-garage-border'
+      }`}
     >
-      <div ref={containerRef} style={{ height: '380px', width: '100%' }} />
+      <div ref={containerRef} style={{ height: expanded ? '100%' : '380px', width: '100%' }} />
 
       {mapError && (
         <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-garage-text-muted">
@@ -445,12 +473,25 @@ export default function LiveMapBanner(): ReactElement {
       <div className="absolute right-3 top-3 z-10 flex flex-col gap-2">
         <button
           type="button"
-          onClick={() => setFitKey((k) => k + 1)}
-          aria-label="Fit everyone on the map"
-          title="Fit everyone on the map"
+          onClick={() => setExpanded((v) => !v)}
+          aria-label={expanded ? 'Exit full screen' : 'Full screen map'}
+          title={expanded ? 'Exit full screen' : 'Full screen map'}
           className="flex h-9 w-9 items-center justify-center rounded-lg border border-garage-border bg-garage-bg/90 text-garage-text hover:bg-garage-surface"
         >
-          <Maximize2 aria-hidden="true" className="h-4 w-4" />
+          {expanded ? (
+            <Minimize2 aria-hidden="true" className="h-4 w-4" />
+          ) : (
+            <Maximize2 aria-hidden="true" className="h-4 w-4" />
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => setFitKey((k) => k + 1)}
+          aria-label="Show everyone"
+          title="Show everyone"
+          className="flex h-9 w-9 items-center justify-center rounded-lg border border-garage-border bg-garage-bg/90 text-garage-text hover:bg-garage-surface"
+        >
+          <Focus aria-hidden="true" className="h-4 w-4" />
         </button>
         <Link
           to="/track"
@@ -462,5 +503,7 @@ export default function LiveMapBanner(): ReactElement {
         </Link>
       </div>
     </section>
+    <MapLookPicker className={expanded ? 'justify-center p-3' : ''} />
+    </div>
   )
 }

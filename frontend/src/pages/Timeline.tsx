@@ -12,6 +12,7 @@ import { vehicleService } from '../services/vehicleService'
 import { profileService, type Person } from '../services/profileService'
 import { placesService, parseUtc, type HistoryResponse } from '../services/placesService'
 import { useMapLibre } from '../hooks/useMapLibre'
+import MapLookPicker from '../components/maps/MapLookPicker'
 import { useAccountUnitPreference } from '../hooks/useUnitPreference'
 import { UnitConverter } from '../utils/units'
 
@@ -287,6 +288,7 @@ export default function Timeline(): ReactElement {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="space-y-2">
         <div className="relative overflow-hidden rounded-xl border border-garage-border">
           <div ref={containerRef} style={{ height: '460px', width: '100%' }} />
           {error && (
@@ -299,6 +301,8 @@ export default function Timeline(): ReactElement {
               {userId !== null ? 'No locations on this day' : 'No trips on this day'}
             </p>
           )}
+        </div>
+        <MapLookPicker />
         </div>
 
         <div className="space-y-6">

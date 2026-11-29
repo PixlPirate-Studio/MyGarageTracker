@@ -9,6 +9,7 @@ import type { FillLayerSpecification, GeoJSONSource, MapMouseEvent, Marker } fro
 import { PageHeader, Card, Button, useConfirm } from '../components/ui'
 import { UnitConverter } from '../utils/units'
 import { eventSubject, placesService, parseUtc, type Place, type PlaceEvent } from '../services/placesService'
+import MapLookPicker from '../components/maps/MapLookPicker'
 import { useMapLibre, circlePolygon } from '../hooks/useMapLibre'
 import { useAccountUnitPreference } from '../hooks/useUnitPreference'
 
@@ -214,6 +215,7 @@ export default function Places(): ReactElement {
               </p>
             )}
           </div>
+          <MapLookPicker />
 
           <Card>
             <div className="space-y-4 p-5">
