@@ -1,0 +1,639 @@
+@import "tailwindcss";
+
+@theme {
+  /* ---------------------------------------------------------------------
+   * Semantic palette — the prototype's vocabulary. Dark is the default;
+   * html.light overrides these same names further down.
+   * ------------------------------------------------------------------- */
+  --color-bg:          #07090c;
+  --color-nav:         rgba(11, 14, 19, .9);
+  --color-surface:     #0f1319;
+  --color-surface-2:   #141922;
+  --color-surface-3:   #12161d;
+  --color-border:      rgba(255, 255, 255, .08);
+  --color-border-soft: rgba(255, 255, 255, .06);
+  --color-hair:        rgba(255, 255, 255, .07);
+  --color-text:        #e8eaed;
+  --color-text-dim:    #cbd0d8;
+  --color-text-mid:    #aeb4be;
+  --color-text-mute:   #8b93a0;
+  --color-text-faint:  #7b828e;
+
+  /* ---------------------------------------------------------------------
+   * Back-compat aliases. `bg-garage-surface` alone is 385 occurrences across
+   * 94 files; aliasing re-points every one of them with zero edits. Removed
+   * in P12 only if every consumer has migrated.
+   * ------------------------------------------------------------------- */
+  --color-garage-bg:            var(--color-bg);
+  --color-garage-surface:       var(--color-surface);
+  --color-garage-surface-light: var(--color-surface-2);
+  --color-garage-border:        var(--color-border);
+  --color-garage-text:          var(--color-text);
+  --color-garage-text-muted:    var(--color-text-mute);
+
+  /* ---------------------------------------------------------------------
+   * Accent. --accent/-soft/-line are written to documentElement at runtime by
+   * AccentContext (see src/contexts/AccentContext.tsx). Pointing the primary
+   * ramp at them makes the bg-primary and border-primary sites follow the
+   * accent. Accent text doesn't use the ramp: it's text-(--accent-fg), which
+   * stays readable in light mode, and a guard test refuses the old class.
+   *
+   * Do NOT declare --color-accent-soft here: it would generate an *opaque*
+   * bg-accent-soft, the opposite of every consumer. --accent-soft and
+   * --accent-line are consumed as raw vars.
+   * ------------------------------------------------------------------- */
+  --color-primary:     var(--accent);
+  --color-primary-50:  color-mix(in oklab, var(--accent) 10%, white);
+  --color-primary-100: color-mix(in oklab, var(--accent) 20%, white);
+  --color-primary-200: color-mix(in oklab, var(--accent) 40%, white);
+  --color-primary-300: color-mix(in oklab, var(--accent) 60%, white);
+  --color-primary-400: color-mix(in oklab, var(--accent) 78%, white);
+  --color-primary-500: var(--accent);
+  --color-primary-600: color-mix(in oklab, var(--accent) 85%, black);
+  --color-primary-700: color-mix(in oklab, var(--accent) 70%, black);
+  --color-primary-800: color-mix(in oklab, var(--accent) 55%, black);
+  --color-primary-900: color-mix(in oklab, var(--accent) 40%, black);
+
+  /* These two are live in 6 places. Omitting them makes those utilities vanish;
+   * pinning them to literal blue breaks accent switching. */
+  --color-garage-primary:      var(--accent);
+  --color-garage-primary-dark: color-mix(in oklab, var(--accent) 85%, black);
+
+  /* ---------------------------------------------------------------------
+   * Status — fixed, never themed, never accent-derived. 607 utility uses.
+   * Without re-pointing these the app is a two-palette hybrid after P0,
+   * worst on overdue badges, alerts and delete buttons.
+   * ------------------------------------------------------------------- */
+  --color-success-500: #34d399;
+  --color-success-600: #2bb98a;
+  --color-success-700: #229a72;
+  --color-success:     #34d399;
+
+  --color-warning-500: #f0a53a;
+  --color-warning-600: #d98d24;
+  --color-warning-700: #b8741b;
+  /* Bare alias. Its absence made `bg-warning`/`text-warning` — 103 sites across
+   * 29 files — silent no-ops on main. Task 2 restored it; keep it. */
+  --color-warning:     #f0a53a;
+
+  --color-danger-500:  #f0503a;
+  --color-danger-600:  #d63d29;
+  --color-danger-700:  #b32f1e;
+  --color-danger:      #f0503a;
+
+  /* Bare alias, same omission as --color-warning: `bg-info`/`text-info` is live
+   * at 12 sites across 5 files and was a silent no-op on main. Task 2 restored it. */
+  --color-info:        #22d3ee;
+
+  /* Foreground for the FIXED status fills (success/warning/danger/info).
+     Deliberately not theme-dependent: those fills do not change between
+     themes, so a foreground that did would invert against them. Not white —
+     white on --color-danger #f0503a is 3.55:1, below AA for small text.
+     Measured against this near-black: danger 5.9:1, success 10.9:1,
+     warning 10.1:1, info 11.6:1. */
+  --color-on-status: #0b0e13;
+
+  /* ---------------------------------------------------------------------
+   * Photo placeholder + scrim + neutral badge (prototype vocabulary)
+   * ------------------------------------------------------------------- */
+  --color-photo-a: #1a1f27;
+  --color-photo-b: #161a21;
+  --color-badge-bg: rgba(255, 255, 255, .1);
+  --color-badge-tx: #c3c9d2;
+
+  /* ---------------------------------------------------------------------
+   * Radii — one value per role. The prototype drifts 1-2px on identical
+   * components; these are the dominant values.
+   * ------------------------------------------------------------------- */
+  --radius-card:    16px;
+  --radius-panel:   14px;
+  --radius-row:     12px;
+  --radius-tile:    11px;
+  --radius-control: 10px;
+  --radius-icon:     9px;
+  --radius-chip:     8px;
+  --radius-pill:   999px;
+
+  /* Shadows — the only elevation anything gets. */
+  --shadow-accent:     0 6px 18px -6px var(--accent-line);
+  --shadow-card-hover: 0 14px 34px -18px rgba(0, 0, 0, .65);
+  --shadow-menu:       0 20px 44px -18px rgba(0, 0, 0, .6);
+  --shadow-drawer:     -24px 0 60px -24px rgba(0, 0, 0, .7);
+
+  /* Control heights — design §4.9. The --height-* namespace generates h-*
+     utilities (h-btn-md). Verified by probe build 2026-07-21: the --h-*
+     naming the design doc uses generates NOTHING. */
+  --height-btn-sm:   34px;
+  --height-btn-md:   38px;
+  --height-btn-lg:   42px;
+  --height-input-sm: 36px;
+  --height-input-md: 42px;
+  --height-input-lg: 46px;
+  --height-icon-sm:  30px;
+  --height-icon-md:  34px;
+  --height-icon-lg:  38px;
+
+  /* z-index ladder — design §4.9, matching the prototype exactly
+     (40/44/45/55/60 are the only z values it uses). --z-index-* generates
+     z-* utilities; --z-* does not. Nested overlays add +10 per level at the
+     call site (§4.6). Toasts sit at sonner's default 999999 and are
+     deliberately above everything (§4.10). */
+  --z-index-nav:              40;
+  --z-index-dropdown-catcher: 44;
+  --z-index-dropdown:         45;
+  --z-index-drawer-backdrop:  55;
+  --z-index-drawer:           60;
+  --z-index-drawer-nested-backdrop: 65;
+  --z-index-drawer-nested:          70;
+  /* Dialogs sit above drawer-nested (65/70), so a confirm from a nested
+     drawer is on top. Toasts still beat everything. */
+  --z-index-dialog-backdrop: 75;
+  --z-index-dialog:          80;
+
+  /* Motion — design §4.8. --ease-* generates ease-standard. --duration-*
+     does NOT generate a named utility despite being a documented namespace
+     (probe build 2026-07-21), so callers write duration-(--duration-fast). */
+  --ease-standard:   cubic-bezier(0, 0, .2, 1);
+  --duration-fast:   .15s;
+  --duration-toggle: .18s;
+  --duration-drawer: .2s;
+
+  /* Fonts — v4 token names. The old --font-family-* names were inert, which is
+   * why font-mono fell through to Tailwind's default ui-monospace stack. */
+  --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Toggle switch. The knob is a fixed near-white in both themes; the OFF
+     track needs its own token rather than reusing --color-border, because in
+     light theme that is rgba(15, 23, 42, .12) — about #dfe2e6 over the
+     surface — and a white knob on it is very nearly invisible. */
+  --color-toggle-knob:      #ffffff;
+  --color-toggle-track-off: #3f4650;
+
+  --breakpoint-xs: 475px;
+
+  /* Nav collapse threshold — design §590-597 / LOCKED responsive model. Tailwind
+     v4 generates `nav:` (min-width) and `max-nav:` (max-width) variants from a
+     --breakpoint-* token. Verified by probe build 2026-07-22: without this token
+     `nav:flex` / `md:max-nav:inline-flex` emit NO css, silently. */
+  --breakpoint-nav: 56.25rem;
+
+  --spacing-safe-top:    env(safe-area-inset-top);
+  --spacing-safe-bottom: env(safe-area-inset-bottom);
+  --spacing-safe-left:   env(safe-area-inset-left);
+  --spacing-safe-right:  env(safe-area-inset-right);
+
+  --animate-slide-up: slideUp 0.3s ease-out;
+}
+
+/* Static on purpose: nothing but var() strings built at runtime and arbitrary
+ * bg-(--color-cal-...) classes read these, and plain @theme drops a var no
+ * utility uses. Dark steps here, light steps in html.light. */
+@theme static {
+  /* dataviz reference categorical palette, checked 2026-11-24 with
+   *   node validate_palette.js "<8 hex>" --mode dark|light --surface <hex>
+   * (plans/2026-11-24-ui-primitives-assets/validate_palette.js):
+   *   dark on #0f1319 and #141922: all PASS.
+   *   light on #ffffff and #f6f8fb: all PASS, contrast WARN on slots 3-5
+   *   (2.82/2.17/2.69 on white), so those need relief: keep the legends.
+   * chart-other is a neutral grey for the fold, not a hue: dark 5.02 on
+   * #0f1319, light 3.87 on #ffffff. */
+  --color-chart-1: #3987e5;
+  --color-chart-2: #d95926;
+  --color-chart-3: #199e70;
+  --color-chart-4: #c98500;
+  --color-chart-5: #d55181;
+  --color-chart-6: #0ca30c;
+  --color-chart-7: #9085e9;
+  --color-chart-8: #e66767;
+  --color-chart-other: #7d8594;
+
+  /* Calendar event colours, off chart slots 1, 8 and 4 plus the grey. They
+   * resolve on <html>, so they follow html.light through the chart and
+   * surface tokens without overrides of their own. --color-text on every
+   * container is 12.4:1 or better dark, 14.2:1 or better light. */
+  --color-cal-maintenance:           var(--color-chart-1);
+  --color-cal-maintenance-container: color-mix(in oklab, var(--color-cal-maintenance) 18%, var(--color-surface));
+  --color-cal-maintenance-on:        var(--color-text);
+  --color-cal-insurance:             var(--color-chart-8);
+  --color-cal-insurance-container:   color-mix(in oklab, var(--color-cal-insurance) 18%, var(--color-surface));
+  --color-cal-insurance-on:          var(--color-text);
+  --color-cal-warranty:              var(--color-chart-4);
+  --color-cal-warranty-container:    color-mix(in oklab, var(--color-cal-warranty) 18%, var(--color-surface));
+  --color-cal-warranty-on:           var(--color-text);
+  --color-cal-service:               var(--color-chart-other);
+  --color-cal-service-container:     color-mix(in oklab, var(--color-cal-service) 18%, var(--color-surface));
+  --color-cal-service-on:            var(--color-text);
+}
+
+@keyframes slideUp {
+  0% {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@layer base {
+  :root {
+    --radius: 0.5rem;
+    /* Lifts toasts over the phone tab bar (MobileTabBar: h-16 + hairline +
+       home-indicator inset, md:hidden). AppToaster adds it to sonner's bottom
+       offsets. Keyed on the bar itself, so login and the other Layout-less
+       pages don't get it. */
+    --toast-lift: 0px;
+  }
+  @media (width < 48rem) {
+    :root:has([data-tab-bar]) {
+      --toast-lift: calc(65px + var(--spacing-safe-bottom));
+    }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-garage-border;
+  }
+  body {
+    @apply bg-garage-bg text-garage-text;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  /* Default accent. AccentContext overwrites these on documentElement at
+   * runtime; this is the value used before React mounts and the fallback when
+   * localStorage is empty. Kept in sync with DEFAULT_ACCENT in
+   * src/constants/accents.ts by src/__tests__/accent-contrast.test.ts. */
+  :root {
+    --accent:          #4f8cff;
+    --accent-solid:    #2f6fe4;
+    --accent-on-solid: #ffffff;
+    --accent-fg:       #7aa8ff;
+    --accent-soft:     rgba(79, 140, 255, .15);
+    --accent-line:     rgba(79, 140, 255, .45);
+  }
+
+  /* An input affix's width until useAffixWidth measures it: one symbol. Set
+   * inline on the <input> itself, which has no descendants to inherit it. */
+  :root {
+    --affix-start: 1rem;
+    --affix-end:   1rem;
+  }
+
+  /* A drawer panel's width, md (the Drawer default) until the panel sets its
+   * own from Drawer.tsx WIDTH. w-(--drawer-w) and pl-drawer-safe read it. */
+  :root {
+    --drawer-w: min(600px, 96vw);
+  }
+
+  /* Light theme — overrides the semantic tokens on documentElement, which is
+   * the same element AccentContext writes the accent vars to. Nothing may
+   * declare these on a descendant: an inline custom property on a child beats
+   * this rule for its whole subtree and would kill light mode. */
+  html.light {
+    --color-bg:          #eef1f6;
+    --color-nav:         rgba(255, 255, 255, .92);
+    --color-surface:     #ffffff;
+    --color-surface-2:   #f6f8fb;
+    --color-surface-3:   #f1f4f9;
+    --color-border:      rgba(15, 23, 42, .12);
+    --color-border-soft: rgba(15, 23, 42, .08);
+    --color-hair:        rgba(15, 23, 42, .09);
+    --color-text:        #0f172a;
+    --color-text-dim:    #334155;
+    --color-text-mid:    #475569;
+    --color-text-mute:   #64748b;
+    --color-text-faint:  #94a3b8;
+    --color-photo-a:     #dbe1ea;
+    --color-photo-b:     #e6ebf2;
+    --color-badge-bg:    rgba(15, 23, 42, .06);
+    --color-badge-tx:    #475569;
+
+    /* Accent foreground only — the base hue is identical across themes, only
+     * the text-on-surface role needs a darker variant for AA on white. Kept
+     * in sync with DEFAULT_ACCENT.fgLight by accent-contrast.test.ts. */
+    --accent-fg:         #1d4ed8;
+
+    /* White knob on this measures 4.8:1 — comfortably past the 3:1 a
+       non-text UI boundary needs. On the dark-theme track it is 9.5:1. */
+    --color-toggle-track-off: #64748b;
+
+    /* Light steps of the chart palette (validator notes on @theme static). */
+    --color-chart-1:     #2a78d6;
+    --color-chart-2:     #eb6834;
+    --color-chart-3:     #1baf7a;
+    --color-chart-4:     #eda100;
+    --color-chart-5:     #e87ba4;
+    --color-chart-6:     #008300;
+    --color-chart-7:     #6250d6;
+    --color-chart-8:     #e34948;
+    --color-chart-other: #7a8291;
+  }
+
+  /* Better touch targets for mobile */
+  button, a, input, select, textarea {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply px-4 py-2 font-medium transition-colors duration-200;
+    border-radius: var(--radius-control);
+  }
+
+  /* Live in 47 files / 114 call sites. Re-pointed onto the accent here; the
+   * call sites migrate to <Button> per phase and this rule is deleted in P12. */
+  .btn-primary {
+    background: var(--accent-solid);
+    color: var(--accent-on-solid);
+    border: 1px solid transparent;
+    box-shadow: var(--shadow-accent);
+  }
+
+  .btn-primary:hover {
+    background: color-mix(in oklab, var(--accent-solid) 88%, black);
+  }
+
+  .btn-secondary {
+    @apply bg-garage-surface hover:bg-garage-surface-light text-garage-text border border-garage-border;
+  }
+
+  .input {
+    @apply w-full px-3 py-2 bg-surface border border-garage-border text-garage-text placeholder-garage-text-muted focus:outline-none;
+    border-radius: var(--radius-control);
+  }
+
+  .input:focus {
+    border-color: var(--accent-line);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  /* Modal overlay - theme aware */
+  .modal-overlay {
+    @apply bg-black/50 backdrop-blur-sm;
+  }
+
+  /* Light theme component overrides */
+  html.light .modal-overlay {
+    @apply bg-black/30 backdrop-blur-sm;
+  }
+
+  /* Primary button with theme-aware text color */
+  .btn-primary-auth {
+    background-color: var(--color-garage-surface-light);
+    color: var(--color-garage-text);
+    border: 1px solid var(--color-garage-border);
+    box-shadow: none;
+  }
+
+  .btn-primary-auth:hover {
+    background-color: color-mix(in srgb, var(--color-garage-surface-light) 85%, transparent);
+    border-color: color-mix(in srgb, var(--color-garage-border) 90%, transparent);
+  }
+
+  .btn-primary-auth:focus {
+    outline: 2px solid color-mix(in srgb, var(--color-garage-text) 35%, transparent);
+    outline-offset: 3px;
+    box-shadow: none;
+  }
+
+  .btn-primary-auth:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--color-garage-text) 35%, transparent);
+    outline-offset: 3px;
+    box-shadow: none;
+  }
+
+  html.light .btn-primary-auth {
+    background-color: var(--color-garage-surface-light);
+    color: var(--color-garage-text);
+    border-color: var(--color-garage-border);
+  }
+
+  html.light .btn-primary-auth:hover {
+    background-color: color-mix(in srgb, var(--color-garage-surface-light) 85%, transparent);
+    border-color: color-mix(in srgb, var(--color-garage-border) 90%, transparent);
+  }
+}
+
+@layer utilities {
+  /* Hide scrollbar but keep functionality */
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+/* Schedule-X Calendar — fill container height */
+.sx-calendar-wrapper {
+  font-family: var(--font-sans);
+  /* Schedule-X's sticky week header is z-index 100. Keep it in here, or it
+     paints over the drawer backdrop and the sticky nav. */
+  isolation: isolate;
+}
+
+.sx-calendar-wrapper .sx-react-calendar-wrapper {
+  height: 100%;
+}
+
+/* Schedule-X's palette pointed at ours, so the calendar follows the theme.
+ * Its .is-dark sits on an inner element, hence the second selector.
+ * design-tokens.test.ts checks every --sx colour is here or skipped. */
+.sx-calendar-wrapper,
+.sx-calendar-wrapper .is-dark {
+  --sx-color-primary: var(--accent-solid);
+  --sx-color-on-primary: var(--accent-on-solid);
+  --sx-color-primary-container: var(--accent-soft);
+  --sx-color-on-primary-container: var(--accent-fg);
+  --sx-color-surface: var(--color-surface);
+  --sx-color-background: var(--color-surface);
+  --sx-color-on-surface: var(--color-text);
+  --sx-color-on-background: var(--color-text);
+  --sx-color-surface-container: var(--color-surface-2);
+  --sx-color-surface-container-low: var(--color-surface-2);
+  --sx-color-surface-container-high: var(--color-surface-3);
+  --sx-color-surface-dim: var(--color-surface-2);
+  --sx-color-surface-bright: var(--color-surface-3);
+  --sx-color-outline: var(--color-text-mute);
+  --sx-color-outline-variant: var(--color-border);
+  --sx-color-neutral: var(--color-text-mute);
+  --sx-color-neutral-variant: var(--color-border);
+  --sx-internal-color-text: var(--color-text);
+  --sx-internal-color-light-gray: var(--color-surface-2);
+  --sx-internal-color-gray-ripple-background: var(--color-surface-3);
+  --sx-border: 1px solid var(--color-border);
+}
+
+/* --- Interaction layer (design §4.8) ---------------------------------
+   The prototype supplies no focus, hover or disabled states. These are
+   invented once here; primitives compose them rather than re-deriving a
+   focus ring 26 times. Every colour routes through --accent so all six
+   accents get correct affordances for free.
+
+   Declared with @utility, NOT @layer components. Tailwind v4's layer order
+   is theme, base, components, utilities, so a rule in `components` is
+   outranked by every competing utility on the same element. That failure is
+   silent and partial: on a focused input .ui-focus-input's box-shadow lands
+   (nothing competes with it) while its border-color is discarded by
+   border-border, and the result reads as "the focus ring looks weak" rather
+   than as a broken rule. @utility emits these in the utilities layer, where
+   .ui-hover-line:hover (0,2,0) correctly outranks .border-border (0,1,0). */
+
+/* Buttons, tabs, chips, links: a ring outside the box. */
+@utility ui-focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Inputs: the border itself moves, plus a soft halo. Distinct from
+   ui-focus-ring because an outline-offset ring around a 42px input collides
+   with adjacent fields in a two-column form. */
+@utility ui-focus-input {
+  &:focus-visible,
+  &:focus-within {
+    border-color: var(--accent-line);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+    outline: none;
+  }
+}
+
+/* Room for an input's prefix or suffix, at the width it is drawn. The affix
+   sits 0.75rem in (left-3 / right-3); --affix-start / --affix-end are its
+   measured width (useAffixWidth), defaulting on :root to a one-symbol 1rem.
+   A fixed pl-7 fitted "$" and hid the digits behind "PLN". */
+@utility pl-affix {
+  padding-left: calc(0.75rem + var(--affix-start) + 0.375rem);
+}
+
+@utility pr-affix {
+  padding-right: calc(0.75rem + var(--affix-end) + 0.375rem);
+}
+
+/* The old centred modals' overlay (#305): their p-4 plus the iPhone safe-area
+   insets, so the box centres inside the safe area instead of under the status
+   bar. Cap the box at max-h-[min(90vh,100%)] so desktop keeps 90vh and a phone
+   stays inside the padding. */
+@utility modal-safe-pad {
+  padding: calc(1rem + var(--spacing-safe-top)) calc(1rem + var(--spacing-safe-right))
+    calc(1rem + var(--spacing-safe-bottom)) calc(1rem + var(--spacing-safe-left));
+}
+
+/* Same thing for an overlay that had no padding: just the insets, so desktop
+   and Android (inset 0) don't move. */
+@utility modal-safe-inset {
+  padding: var(--spacing-safe-top) var(--spacing-safe-right) var(--spacing-safe-bottom)
+    var(--spacing-safe-left);
+}
+
+/* A right-anchored drawer's share of the left inset: only the part the panel
+   overlaps. It starts 100vw - --drawer-w (Drawer.tsx WIDTH) from the left edge,
+   so a landscape iPhone's ~47px notch inset pads an xl (97vw) drawer by ~22px
+   and an md one, which starts hundreds of px in, by nothing. */
+@utility pl-drawer-safe {
+  padding-left: max(0px, calc(var(--spacing-safe-left) - (100vw - var(--drawer-w))));
+}
+
+@utility ui-disabled {
+  &:disabled,
+  &[aria-disabled='true'] {
+    opacity: .45;
+    cursor: not-allowed;
+  }
+}
+
+@utility ui-hover-surface {
+  &:hover:not(:disabled) {
+    background: var(--color-surface-2);
+  }
+}
+
+/* Solid accent surfaces: the §4.8 "color-mix lift". Mixing toward white
+   brightens the solid in both themes without introducing a second token. */
+@utility ui-hover-solid {
+  &:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--accent-solid) 88%, white);
+  }
+}
+
+/* Rows and cards: the border picks up the accent on hover. */
+@utility ui-hover-line {
+  &:hover {
+    border-color: var(--accent-line);
+  }
+}
+
+/* WARNING: never pair ui-motion or ui-motion-toggle with a native Tailwind
+   transition-*, duration-*, or ease-* utility on the same element. Neither
+   motion utility is state-scoped, so each is a plain (0,1,0) rule in the
+   utilities layer — the same specificity as those native utilities. Two
+   equal-specificity rules writing the same `transition` shorthand have no
+   deterministic winner; which one wins is decided by Tailwind's internal
+   emission order, not by design intent. That's the same cascade-collision
+   bug class this whole section exists to eliminate, just for `transition`
+   instead of `border-color`. */
+@utility ui-motion {
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+@utility ui-motion-toggle {
+  transition:
+    background-color var(--duration-toggle) var(--ease-standard),
+    transform var(--duration-toggle) var(--ease-standard);
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* Small-caps group heading: a drawer's sections, a strip's stat labels. */
+@utility ui-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--color-text-faint);
+}
+
+/* iOS only (-webkit-touch-callout is WebKit-on-iOS). Two fixes for #298:
+   - iOS zooms the page in when you tap a field under 16px, which pushed a
+     drawer's Save button off-screen. Unlayered, so it beats text-sm/text-xs.
+   - An iOS date or time field ignores width:100% and pokes out of its box. */
+@supports (-webkit-touch-callout: none) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  input[type='date'],
+  input[type='time'],
+  input[type='datetime-local'] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+  }
+
+  input::-webkit-date-and-time-value {
+    text-align: left;
+  }
+}

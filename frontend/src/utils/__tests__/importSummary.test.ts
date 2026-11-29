@@ -1,0 +1,248 @@
+import { describe, expect, it } from 'vitest'
+import i18next, { type TFunction } from 'i18next'
+import vehiclesEn from '../../locales/en/vehicles.json'
+import { buildImportSummary, hasRowErrors, listMessages, SECTIONS, type ImportSectionResult } from '../importSummary'
+
+// Echoes the key, plus the count when one is passed, so a count that never
+// reaches its line still fails.
+const t = ((key: string, options?: { count?: number }): string =>
+  options?.count === undefined ? key : `${key}=${options.count}`) as unknown as TFunction
+
+// The shipped English bundle through a real i18next instance, bound to
+// 'common' like the app's default, so a key that isn't namespace-qualified
+// can't resolve by accident.
+const english = async (): Promise<TFunction> => {
+  const instance = i18next.createInstance()
+  await instance.init({
+    lng: 'en',
+    ns: ['common', 'vehicles'],
+    defaultNS: 'common',
+    resources: { en: { common: {}, vehicles: vehiclesEn } },
+    interpolation: { escapeValue: false },
+  })
+  return instance.t
+}
+
+const bucket = (success: number, skipped = 0, errors = 0): ImportSectionResult => ({
+  success_count: success,
+  skipped_count: skipped,
+  error_count: errors,
+})
+
+const FIVE_SECTIONS = {
+  service_records: bucket(2, 1),
+  fuel_records: bucket(3, 0, 1),
+  odometer_records: bucket(0),
+  reminders: bucket(1),
+  notes: bucket(4),
+}
+
+describe('buildImportSummary', () => {
+  it('lists DEF, hours and insurance when the result carries them', () => {
+    const summary = buildImportSummary(
+      {
+        ...FIVE_SECTIONS,
+        def_records: bucket(5),
+        hours_records: bucket(6, 2),
+        insurance_policies: bucket(1, 0, 1),
+      },
+      t,
+    )
+    const lines = summary.split('\n')
+    expect(lines.find((l) => l.includes('defList.title'))).toBe(
+      'vehicles:defList.title: ✓ vehicles:detail.misc.importedCount=5',
+    )
+    expect(lines.find((l) => l.includes('hoursList.title'))).toBe(
+      'vehicles:hoursList.title: ✓ vehicles:detail.misc.importedCount=6, ○ vehicles:detail.misc.skippedCount=2',
+    )
+    expect(lines.find((l) => l.includes('insuranceList.title'))).toBe(
+      'vehicles:insuranceList.title: ✓ vehicles:detail.misc.importedCount=1, ✗ vehicles:detail.misc.errorCount=1',
+    )
+  })
+
+  it('leaves the three out when the result has no bucket for them', () => {
+    const summary = buildImportSummary(FIVE_SECTIONS, t)
+    expect(summary).not.toContain('defList.title')
+    expect(summary).not.toContain('hoursList.title')
+    expect(summary).not.toContain('insuranceList.title')
+  })
+
+  it('renders the five existing sections in English', async () => {
+    expect(buildImportSummary(FIVE_SECTIONS, await english())).toBe(
+      'Import completed:\n' +
+        '\nService Records: ✓ 2 imported, ○ 1 skipped' +
+        '\nFuel Records: ✓ 3 imported, ✗ 1 error(s)' +
+        '\nOdometer Records: ✓ 0 imported' +
+        '\nReminders: ✓ 1 imported' +
+        '\nNotes: ✓ 4 imported',
+    )
+  })
+
+  it('lists every section in the order the backend imports them', async () => {
+    const summary = buildImportSummary(
+      {
+        ...FIVE_SECTIONS,
+        def_records: bucket(5),
+        hours_records: bucket(6, 2),
+        insurance_policies: bucket(1, 0, 1),
+      },
+      await english(),
+    )
+    expect(summary).toBe(
+      'Import completed:\n' +
+        '\nService Records: ✓ 2 imported, ○ 1 skipped' +
+        '\nFuel Records: ✓ 3 imported, ✗ 1 error(s)' +
+        '\nDEF Records: ✓ 5 imported' +
+        '\nOdometer Records: ✓ 0 imported' +
+        '\nEngine Hours Readings: ✓ 6 imported, ○ 2 skipped' +
+        '\nReminders: ✓ 1 imported' +
+        '\nNotes: ✓ 4 imported' +
+        '\nInsurance Policies: ✓ 1 imported, ✗ 1 error(s)',
+    )
+  })
+})
+
+describe('buildImportSummary: the errors and warnings behind the counts (J2, N-3)', () => {
+  const SEVEN_ERRORS = ['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7']
+
+  it('lists the first five errors, how many more there are, then the warnings', () => {
+    const summary = buildImportSummary(
+      { ...FIVE_SECTIONS, errors: SEVEN_ERRORS, warnings: ['w1'] },
+      t,
+    )
+    // main: the counts only, so neither list is in the toast
+    expect(summary.endsWith(
+      '\n\nvehicles:detail.misc.importErrorsHeading' +
+        '\ne1\ne2\ne3\ne4\ne5' +
+        '\nvehicles:detail.misc.importMoreCount=2' +
+        '\n\nvehicles:detail.misc.importWarningsHeading' +
+        '\nw1',
+    )).toBe(true)
+  })
+
+  it('renders the lists and the new sections in English', async () => {
+    expect(
+      buildImportSummary(
+        {
+          service_records: bucket(1),
+          financing_records: bucket(2),
+          tax_records: bucket(1),
+          toll_tags: bucket(1),
+          toll_transactions: bucket(3, 1),
+          warranties: bucket(1),
+          spot_rentals: bucket(0, 0, 1),
+          errors: SEVEN_ERRORS,
+          warnings: ['Toll transaction 0: its toll tag was not imported, saved without one'],
+        },
+        await english(),
+      ),
+    ).toBe(
+      'Import completed:\n' +
+        '\nService Records: ✓ 1 imported' +
+        '\nFinancing: ✓ 2 imported' +
+        '\nTax & Registration Records: ✓ 1 imported' +
+        '\nToll Tags: ✓ 1 imported' +
+        '\nToll Transactions: ✓ 3 imported, ○ 1 skipped' +
+        '\nWarranties: ✓ 1 imported' +
+        '\nSpot Rentals: ✓ 0 imported, ✗ 1 error(s)' +
+        '\n\nErrors:\ne1\ne2\ne3\ne4\ne5\n+2 more' +
+        '\n\nWarnings:\nToll transaction 0: its toll tag was not imported, saved without one',
+    )
+  })
+})
+
+describe('importSummary: the section table and the CSV toast lists', () => {
+  // t(label) takes a variable, so the i18n usage gate can't see these keys.
+  // This walks the table instead: a row whose key isn't in the bundle fails here.
+  it('every section label resolves to its English title', async () => {
+    const en = await english()
+    for (const [, label] of SECTIONS) {
+      const path = label.replace(/^vehicles:/, '').split('.')
+      const value = path.reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], vehiclesEn)
+      expect(typeof value, label).toBe('string')
+      expect(en(label)).toBe(value)
+    }
+  })
+
+  it('a comma-joined list keeps the first five, then says how many more', async () => {
+    const seven = ['w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7']
+    expect(listMessages(seven, await english(), ', ')).toBe('w1, w2, w3, w4, w5, +2 more')
+    expect(listMessages(seven.slice(0, 5), await english(), ', ')).toBe('w1, w2, w3, w4, w5')
+  })
+})
+
+describe('importSummary: the batch 3b sections (S9, B3-10)', () => {
+  it('renders the nine new buckets in English, in import order', async () => {
+    expect(
+      buildImportSummary(
+        {
+          supplies: bucket(2),
+          service_records: bucket(1),
+          maintenance_rules: bucket(3),
+          recalls: bucket(1, 1),
+          dtcs: bucket(2),
+          tire_sets: bucket(1),
+          tires: bucket(4),
+          brake_axles: bucket(0, 2),
+          brake_jobs: bucket(0, 1),
+          brake_measurements: bucket(0, 0, 3),
+        },
+        await english(),
+      ),
+    ).toBe(
+      'Import completed:\n' +
+        '\nSupplies: ✓ 2 imported' +
+        '\nService Records: ✓ 1 imported' +
+        '\nMaintenance Rules: ✓ 3 imported' +
+        '\nSafety Recalls: ✓ 1 imported, ○ 1 skipped' +
+        '\nDiagnostic Trouble Codes: ✓ 2 imported' +
+        '\nTire Sets: ✓ 1 imported' +
+        '\nTires: ✓ 4 imported' +
+        '\nBrake Axles: ✓ 0 imported, ○ 2 skipped' +
+        '\nBrake Jobs: ✓ 0 imported, ○ 1 skipped' +
+        '\nBrake Measurements: ✓ 0 imported, ✗ 3 error(s)',
+    )
+  })
+
+  it('pins the SECTIONS order, which matches the backend import order by hand', () => {
+    // main: the fourteen 3a buckets only. Nothing reads vehicle_json.py here,
+    // so a backend reorder has to land in this list too.
+    expect(SECTIONS.map(([key]) => key)).toEqual([
+      'supplies',
+      'service_records',
+      'fuel_records',
+      'def_records',
+      'odometer_records',
+      'hours_records',
+      'reminders',
+      'notes',
+      'insurance_policies',
+      'financing_records',
+      'tax_records',
+      'toll_tags',
+      'toll_transactions',
+      'warranties',
+      'spot_rentals',
+      'maintenance_rules',
+      'recalls',
+      'dtcs',
+      'tire_sets',
+      'tires',
+      'brake_axles',
+      'brake_jobs',
+      'brake_measurements',
+    ])
+  })
+
+  it('hasRowErrors reads the errors list, so a bucket it has no row for still counts', () => {
+    // main: false, since no SECTIONS bucket carries an error_count
+    expect(hasRowErrors({ errors: ['Recall 0: component must be at most 200 characters'] })).toBe(true)
+  })
+
+  it('hasRowErrors is false with an empty or missing errors list, warnings or not', () => {
+    // main: true, from the bucket's error_count alone
+    expect(hasRowErrors({ fuel_records: bucket(0, 0, 1), errors: [] })).toBe(false)
+    expect(hasRowErrors({ warnings: ['Tires: this vehicle already has tires, so the file\'s tires weren\'t imported'] })).toBe(false)
+    expect(hasRowErrors({})).toBe(false)
+  })
+})

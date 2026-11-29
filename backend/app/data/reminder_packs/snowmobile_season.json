@@ -1,0 +1,24 @@
+{
+  "id": "snowmobile_season",
+  "name": "Snowmobile Season Prep",
+  "description": "Pre-season and mid-season checks for snowmobiles.",
+  "vehicle_types": [
+    "Snowmobile"
+  ],
+  "reminders": [
+    {
+      "key": "preseason",
+      "maintenance_type": "preseason_fluids_belt",
+      "title": "Pre-Season Fluids & Belt",
+      "interval_days": 14,
+      "notes": "Check oil, coolant, and drive belt before the first ride of the season."
+    },
+    {
+      "key": "track_ski_alignment",
+      "maintenance_type": "track_ski_alignment",
+      "title": "Track & Ski Alignment Check",
+      "interval_hours": 40,
+      "notes": "Inspect track tension, ski alignment, and carbide wear."
+    }
+  ]
+}

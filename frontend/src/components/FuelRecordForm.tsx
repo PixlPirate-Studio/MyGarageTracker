@@ -1,0 +1,1812 @@
+import { useMemo, useState, useEffect, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useForm, type Resolver } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { Save, ChevronDown, ChevronUp, Sparkles } from 'lucide-react'
+import FormModalWrapper from './FormModalWrapper'
+import AddressBookAutocomplete from './AddressBookAutocomplete'
+import AddressBookQuickAddModal from './AddressBookQuickAddModal'
+import type { FuelRecord, FuelRecordCreate, FuelRecordUpdate } from '../types/fuel'
+import type { Vehicle } from '../types/vehicle'
+import type { UnitSet } from '../types/units'
+import type { AddressBookEntry } from '../types/addressBook'
+import { isOctaneScale, makeFuelRecordSchema, type FuelRecordFormData } from '../schemas/fuel'
+import {
+  FUEL_TYPE_VALUES,
+  PAYMENT_METHOD_VALUES,
+  TRIP_TYPE_VALUES,
+  gradesForFuelType,
+  isDieselFuelType,
+  isFuelGrade,
+  isFuelType,
+  type FuelGrade,
+} from '../constants/fuel'
+import { useResolvedCountry } from '../hooks/useResolvedCountry'
+import { useCountryProfile } from '../hooks/queries/useCountryProfile'
+import { useFuelPrices, type FuelPrice } from '../hooks/queries/useFuelPrices'
+import FuelPriceHint from './FuelPriceHint'
+import { FormError } from './FormError'
+import api from '../services/api'
+import { isSettingOn } from '../utils/settingSwitch'
+import type { PublicSetting } from '../utils/publicUnitDefaults'
+import { usePublicSettingsQuery } from '../hooks/queries/usePublicSettings'
+import { useCreateFuelRecord, useUpdateFuelRecord, useParseFuelReceipt, type FuelReceiptDraft } from '../hooks/queries/useFuelRecords'
+import { useUnitPreference } from '../hooks/useUnitPreference'
+import { useAuth } from '../contexts/AuthContext'
+import { UnitFormatter } from '../utils/units'
+import {
+  canonicalFromPriceField,
+  readNumber,
+  seedPriceField,
+  toLitersWirePrecision,
+  type PriceFieldOrigin,
+} from '../utils/decimalSafe'
+import { useUnitFormat } from '../hooks/useUnitFormat'
+import {
+  canonicalFromTypedUnitField,
+  canonicalFromUnitField,
+  seedUnitField,
+  NOT_AVAILABLE,
+  type QuantityFormat,
+  type UnitFieldOrigin,
+} from '../utils/unitFormat'
+import { useOnUserEdit } from '../hooks/useOnUserEdit'
+import { getUsageTracking } from '../utils/usageTracking'
+import CurrencyInput from './common/CurrencyInput'
+import { Button, Field, Input, NumberInput, Select, Textarea, Checkbox, registerDecimal } from './ui'
+import { formatDateForInput } from '../utils/dateUtils'
+import TimeInput24, { normalizeTime, formatTimeForInput } from './common/TimeInput24'
+import { useTimeFormat } from '../hooks/useTimeFormat'
+import { useLanguageLocale } from '../hooks/useLanguageLocale'
+import { applyServerErrors } from '../utils/apiFormErrors'
+import { actionErrorMessage } from '../utils/httpErrorHandler'
+import { withUnitSession } from '../contexts/UnitSession'
+import { getActiveLocale } from '../constants/i18n'
+import { parseDecimalInput } from '../utils/decimalInput'
+import { INVALID_NUMBER } from '../schemas/shared'
+
+const MORE_DETAILS_KEY = 'fuel_form:more_details_expanded'
+
+/**
+ * The volume and price EXAMPLES each volume token gets, as ONE physical fill.
+ *
+ * ★ Keyed by the resolved token rather than branched on `units.volume === 'L'`,
+ * which is the correction ruling R4 hands this task along with the two fields'
+ * round trip. The branch named the right QUANTITY and still could not name the
+ * right UNIT: `gal_uk` took the else arm, so a UK account read a US-gallon
+ * example (12.500 gal at $3.499) beside a field labelled with its own gallon,
+ * which is 20 percent larger. `Record` over the token means a volume unit added
+ * later cannot compile without its own example.
+ *
+ * All three describe the same 47.318 L at $0.924/L, each to within a thousandth:
+ * 47.318 / 3.785411784 = 12.5001 US gallons at 0.924 x 3.785411784 = $3.4977, and
+ * / 4.54609 = 10.4085 imperial gallons at 0.924 x 4.54609 = $4.2006. They are
+ * placeholders, not converted quantities (ruling R5's exempt class), which is
+ * why they are written out rather than computed. PropaneRecordForm and
+ * VehicleEditDrawer carry sibling tables for their own examples; one shared
+ * table would have to describe a fuel fill, a propane bottle and a DEF tank at
+ * once.
+ */
+const VOLUME_EXAMPLES: Readonly<Record<UnitSet['volume'], { volume: string; price: string }>> = {
+  L: { volume: '47.318', price: '0.924' },
+  gal_us: { volume: '12.500', price: '3.498' },
+  gal_uk: { volume: '10.409', price: '4.200' },
+}
+
+/** Split a "YYYY-MM-DDTHH:mm" (or naive ISO) value into date + 24h time parts. */
+export function splitFilledAt(val: string | null | undefined): { date: string; time: string } {
+  if (!val) return { date: '', time: '' }
+  const trimmed = val.slice(0, 16) // drop seconds/offset
+  const [date = '', time = ''] = trimmed.split('T')
+  return { date, time: time.slice(0, 5) }
+}
+
+/** Recombine date + 24h time into the submit string; empty unless both present. */
+export function joinFilledAt(date: string, time: string): string {
+  if (!date || !time) return ''
+  return `${date}T${time}`
+}
+
+/**
+ * The fields this form CONSUMES from `/fuel/obc-suggestion`, not the wire shape.
+ *
+ * `distance_km` was declared here and never read; the response still carries it
+ * and `ObcSuggestionResponse` in the generated types is where the wire contract
+ * lives. A field nothing reads is a claim that something does.
+ */
+function selectReceiptParseEnabled(rows: PublicSetting[]): boolean {
+  return isSettingOn(rows.find((row) => row.key === 'llm_receipt_parse_enabled')?.value)
+}
+
+interface ObcSuggestion {
+  session_id: number
+  ended_at: string
+  obc_l_per_100km: number | string | null
+  obc_avg_speed_kmh: number | string | null
+  obc_trip_duration_s: number | null
+}
+
+interface FuelRecordFormProps {
+  vin: string
+  record?: FuelRecord
+  onClose: () => void
+  onSuccess: () => void
+}
+
+function FuelRecordForm({ vin, record, onClose, onSuccess }: FuelRecordFormProps) {
+  const { t } = useTranslation('forms')
+  const isEdit = !!record
+  const [error, setError] = useState<string | null>(null)
+  const createMutation = useCreateFuelRecord(vin)
+  const updateMutation = useUpdateFuelRecord(vin)
+  const parseReceiptMutation = useParseFuelReceipt(vin)
+  const [vehicleFuelType, setVehicleFuelType] = useState<string>('')
+  const [vehicleFuelTypeSecondary, setVehicleFuelTypeSecondary] = useState<string>('')
+  // #211 — the country whose pump names and octane scale apply: the
+  // vehicle's registration country first, then the person's, then the
+  // instance's. No country, or a country without a profile, means the
+  // form stays exactly as it was (octane as AKI or RON, US diesel grades).
+  const [vehicleRegistrationCountry, setVehicleRegistrationCountry] = useState<string | null>(null)
+  const country = useResolvedCountry({ registration_country: vehicleRegistrationCountry })
+  const { data: countryProfile } = useCountryProfile(country)
+  // Task 13 — which usage dimension(s) this vehicle tracks, driving the
+  // odometer vs. engine-hours field visibility below. Defaults mirror
+  // getUsageTracking's own distance-primary default so the form doesn't
+  // flash the wrong field before the vehicle fetch resolves.
+  const [vehicleUsageUnit, setVehicleUsageUnit] = useState<string>('distance')
+  const [vehicleSecondaryUsageEnabled, setVehicleSecondaryUsageEnabled] = useState<boolean>(false)
+  const { units } = useUnitPreference()
+  const locale = useLanguageLocale()
+  // Per-quantity adapters. The binary `system` is D8-collapsed from VOLUME, so
+  // it cannot answer for the odometer or the outside temperature: a client
+  // resolving `{volume: 'L', distance: 'mi'}` reads 'metric' out of it for a
+  // distance they chose in miles, and the field beside their litres was then
+  // seeded, labelled and STORED as kilometres.
+  const u = useUnitFormat()
+  const { timeFormat } = useTimeFormat()
+  const { user } = useAuth()
+
+  // Initial render of the "More details" panel state — sticky per-user via
+  // localStorage so users who use it always get it expanded.
+  const [moreDetailsOpen, setMoreDetailsOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false
+    try {
+      return window.localStorage.getItem(MORE_DETAILS_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+
+  const toggleMoreDetails = () => {
+    setMoreDetailsOpen((prev) => {
+      const next = !prev
+      try {
+        window.localStorage.setItem(MORE_DETAILS_KEY, next ? '1' : '0')
+      } catch {
+        // ignore
+      }
+      return next
+    })
+  }
+
+  // OBC suggestion state — populated when the user clicks "Auto-fill from
+  // last drive" and an OBC value can be matched to filled_at.
+  const [obcSuggestion, setObcSuggestion] = useState<ObcSuggestion | null>(null)
+  const [obcLoading, setObcLoading] = useState(false)
+  const [obcMessage, setObcMessage] = useState<string | null>(null)
+  const [hasLinkedTrailers, setHasLinkedTrailers] = useState(false)
+  const [receiptDraft, setReceiptDraft] = useState<FuelReceiptDraft | null>(null)
+  const [receiptMessage, setReceiptMessage] = useState<string | null>(null)
+  const [receiptText, setReceiptText] = useState('')
+  const receiptFileRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (record) return
+    let cancelled = false
+    void import('../services/vehicleService').then(({ default: vehicleService }) =>
+      vehicleService
+        .listTowedTrailers(vin)
+        .then((list) => {
+          if (!cancelled) setHasLinkedTrailers(list.length > 0)
+        })
+        .catch(() => {
+          if (!cancelled) setHasLinkedTrailers(false)
+        }),
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [vin, record])
+
+  // /settings is admin-only, so reading the flag from there hid the receipt
+  // panel from every non-admin. The key is on the public whitelist instead.
+  // Off while loading and after a failed read. An edit never shows the panel,
+  // so it doesn't ask.
+  const llmReceiptEnabled =
+    usePublicSettingsQuery(selectReceiptParseEnabled, { enabled: !record }).data === true
+
+  // `labelKey` is translated at render time; the fraction labels are numerals
+  // and stay as-is (they are not prose).
+  const FILL_LEVEL_PRESETS = [
+    { label: null, labelKey: 'fuelRecordForm.fillLevelFull', value: 100 },
+    { label: '3/4', labelKey: null, value: 75 },
+    { label: '1/2', labelKey: null, value: 50 },
+    { label: '1/4', labelKey: null, value: 25 },
+  ] as const
+
+  // Zod bakes its messages in at construction, so the schema is rebuilt when
+  // the language changes. Only the resolver depends on it — no fetch, no
+  // reset() — so a rebuild can't discard what the user typed. `units` is in
+  // there too: the price cap converts the typed price to $/L or $/kg first.
+  // The temperature formatter lets the outside temp's range read in the user's unit.
+  const schema = useMemo(() => makeFuelRecordSchema(t, units, u.temperature), [t, units, u.temperature])
+
+  /**
+   * The canonical origin of each unit-bearing field this form seeds.
+   *
+   * A display unit that only formats corrupts data (binding decision D2): a
+   * stored 72420.3 km reads as 45000 mi, and 45000 mi converts back to
+   * 72420.3 km only by luck of the rounding. `seedUnitField` records what each
+   * field was populated from so `canonicalFromUnitField` can hand that value
+   * straight back when the field still reads what it was seeded with, and a
+   * user who opens a record to change the notes does not rewrite the odometer.
+   *
+   * Seeded through a lazy `useState` for the same reason `defaultValues` is
+   * computed once: an origin that moved on re-render would stop being an
+   * origin.
+   *
+   * ★ VOLUME IS HERE NOW, and the comment it replaces said the two were
+   * "deliberately NOT here; they are react-hook-form number fields whose own
+   * round trip Task 2 already made exact". It was not exact. Task 2 put both
+   * on the resolved `UnitSet`, which settled WHICH gallon they convert
+   * through and left the round trip reconverting a rounded display: a stored
+   * 37.9 L seeded a US-gallon field as 10.01 and came back 37.892 on a save
+   * that touched nothing. Ruling R4 gives that shift to plan 3b task 7.
+   * PRICE is one field over, in `priceOrigin`, because a price origin also
+   * carries the basis its number was read under and this record's shape
+   * cannot express that.
+   *
+   * ★ The setter has exactly one caller, `acceptUnitField`, which is where a
+   * canonical value arriving after mount gets seeded; see its docstring for
+   * why that is a second seed rather than an edit. Nothing else moves an
+   * origin, so the six still change only when the value behind them does.
+   *
+   * ★ The spelling gap this used to rest a precision pin on is now closed in
+   * the helper. `canonicalFromUnitField` decided "the user did not touch this"
+   * by string comparison against `toInputValue`, i.e. `toFixed(precision)`.
+   * The temperature field HOLDS that string; the odometer is a
+   * react-hook-form NUMBER, so its submit could only offer `String(number)`, and
+   * the two spellings agreed only because `mi` and `km` carry no decimals.
+   * Phase 3b task 3 hit the same gap on propane's two-decimal mass field,
+   * where the sidestep does not reach, and made the helper compare the
+   * QUANTITY instead. The `UNIT_ADAPTERS.mi.precision` pin in
+   * FuelRecordForm.mixedUnits.test.tsx is kept as documentation of the
+   * displayed precision, not as the thing holding this together.
+   */
+  const [unitOrigins, setUnitOrigins] = useState<{
+    odometer_km: UnitFieldOrigin
+    outside_temp_c: UnitFieldOrigin
+    obc_l_per_100km: UnitFieldOrigin
+    obc_avg_speed_kmh: UnitFieldOrigin
+    liters: UnitFieldOrigin
+    propane_liters: UnitFieldOrigin
+  }>(() => ({
+    odometer_km: seedUnitField(readNumber(record?.odometer_km), u.distance),
+    outside_temp_c: seedUnitField(readNumber(record?.outside_temp_c), u.temperature),
+    obc_l_per_100km: seedUnitField(readNumber(record?.obc_l_per_100km), u.consumption),
+    obc_avg_speed_kmh: seedUnitField(readNumber(record?.obc_avg_speed_kmh), u.speed),
+    liters: seedUnitField(readNumber(record?.liters), u.volume),
+    propane_liters: seedUnitField(readNumber(record?.propane_liters), u.volume),
+  }))
+
+  /**
+   * The price field's canonical origin, and the basis its number was read as.
+   *
+   * ★ SEPARATE FROM `unitOrigins` BECAUSE A PRICE ORIGIN IS NOT A QUANTITY
+   * ORIGIN. `price_basis` is a `<select>` on this very form, so a user can move
+   * the denominator from `per_volume` to `per_weight` without touching the
+   * number, and the same characters then mean a different quantity.
+   * `canonicalFromPriceField` compares the basis as well as the value, which is
+   * what stops an untouched-looking field from storing a $/gal figure as $/lb.
+   */
+  const [priceOrigin, setPriceOrigin] = useState<PriceFieldOrigin>(() =>
+    seedPriceField(record?.price_per_unit, units, record?.price_basis)
+  )
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+    setValue,
+    watch,
+    getValues,
+    subscribe,
+    setError: setFieldError,
+    clearErrors,
+  } = useForm<FuelRecordFormData>({
+    resolver: zodResolver(schema) as Resolver<FuelRecordFormData>,
+    defaultValues: {
+      date: formatDateForInput(record?.date),
+      // Immediately overwritten by the sub-field mirror effect below once
+      // filledTime seeds on mount — this is just the RHF key placeholder.
+      filled_at: '',
+      // Seeded in `units.distance`, and the submit converts back through the
+      // SAME adapter. `readNumber('')` is undefined, which is the empty field.
+      odometer_km: readNumber(unitOrigins.odometer_km.display),
+      // Engine hours are dimensionless — no unit conversion regardless of system.
+      engine_hours: readNumber(record?.engine_hours),
+      // Seeded in `units.volume`, and the submit reads both back through the
+      // SAME origins: a seed on one gallon and a submit on another rewrites a
+      // record the user only opened (defect L1), and a submit that reconverts
+      // its own seed's rounding does it again by a smaller amount (R4).
+      liters: readNumber(unitOrigins.liters.display),
+      propane_liters: readNumber(unitOrigins.propane_liters.display),
+      kwh: readNumber(record?.kwh),
+      soc_start_pct: readNumber((record as { soc_start_pct?: number | string | null })?.soc_start_pct),
+      soc_end_pct: readNumber((record as { soc_end_pct?: number | string | null })?.soc_end_pct),
+      charge_level: (record as { charge_level?: 'L1' | 'L2' | 'DCFC' | null })?.charge_level ?? undefined,
+      charge_location: (record as { charge_location?: 'home' | 'public' | null })?.charge_location ?? undefined,
+      battery_soh_pct: readNumber((record as { battery_soh_pct?: number | string | null })?.battery_soh_pct),
+      price_per_unit: readNumber(priceOrigin.display),
+      price_basis: (record?.price_basis as 'per_volume' | 'per_weight' | 'per_kwh' | 'per_tank' | undefined) ?? undefined,
+      cost: readNumber(record?.cost),
+      rebate: readNumber(record?.rebate),
+      fuel_type_used: record?.fuel_type_used as FuelRecordFormData['fuel_type_used'] ?? undefined,
+      // #164 — octane is dimensionless; the grade is an enum. Create-mode
+      // prefill from the last fill-up happens in an effect below.
+      octane: readNumber((record as { octane?: number | null })?.octane),
+      // B4 — an edit keeps the stored pair; a legacy null stays null until the
+      // person picks a scale. A new fill-up gets the profile's in an effect.
+      octane_scale: isOctaneScale(record?.octane_scale) ? record.octane_scale : undefined,
+      diesel_grade: (record as { diesel_grade?: 'onroad' | 'offroad' | null })?.diesel_grade ?? undefined,
+      // #211 — only a label the vocabulary knows; anything else is left
+      // blank rather than failing validation on a field the user never saw.
+      fuel_grade: isFuelGrade(record?.fuel_grade) ? record.fuel_grade : undefined,
+      is_full_tank: record?.is_full_tank ?? true,
+      missed_fillup: record?.missed_fillup ?? false,
+      is_hauling: record?.is_hauling ?? false,
+      notes: record?.notes || '',
+      // Issue #69 — pre-fill from user defaults on create only
+      payment_method: record
+        ? (record.payment_method as FuelRecordFormData['payment_method'] ?? undefined)
+        : (user?.default_payment_method as FuelRecordFormData['payment_method'] ?? undefined),
+      trip_type: record
+        ? (record.trip_type as FuelRecordFormData['trip_type'] ?? undefined)
+        : (user?.default_trip_type as FuelRecordFormData['trip_type'] ?? undefined),
+      station_address_book_id: readNumber(record?.station_address_book_id),
+      station_name_freetext: record?.station_name_freetext || '',
+      // A station with freetext and no FK IS a one-time visit — the flag isn't
+      // stored, it's implied by that shape. Seeding a flat `false` left the box
+      // unchecked on such a record, so editing it promoted a stop the user had
+      // deliberately kept out of the address book (issue #108).
+      one_time_visit: !record?.station_address_book_id && !!record?.station_name_freetext,
+      driver_user_id: readNumber(record?.driver_user_id),
+      driver_name_freetext: record?.driver_name_freetext || '',
+      outside_temp_c: unitOrigins.outside_temp_c.canonical ?? undefined,
+      // Seeded in `units.consumption` and `units.speed`, and the submit
+      // converts back through the SAME adapters. Storage is L/100km and km/h;
+      // an MPH client reading 100 km/h as 60 and having 60 stored back was a
+      // 38% error in a field nothing on this screen even hinted was metric.
+      obc_l_per_100km: readNumber(unitOrigins.obc_l_per_100km.display),
+      obc_avg_speed_kmh: readNumber(unitOrigins.obc_avg_speed_kmh.display),
+      // Phase 3.7 — field accepts HH:MM or HH:MM:SS strings as well as
+      // raw seconds; default to the stored canonical seconds as a
+      // string so users can either edit verbatim or paste a fresh
+      // OBC reading. Empty string for new records.
+      obc_trip_duration_s:
+        record?.obc_trip_duration_s != null
+          ? String(record.obc_trip_duration_s)
+          : '',
+    },
+  })
+
+  // Fill-up time is entered as a time-of-day; the date comes from the record's
+  // own `date` field (issue #109 follow-up). Seed the display string from the
+  // stored canonical time, in the user's format.
+  const [filledTime, setFilledTime] = useState(() =>
+    formatTimeForInput(splitFilledAt(record?.filled_at).time, timeFormat),
+  )
+  const recordDate = watch('date')
+
+  // Mirror the recombined value into RHF so watchers (e.g. OBC suggestion) see
+  // it live. NOT the source of truth for submission — onSubmit recomputes.
+  useEffect(() => {
+    setValue('filled_at', joinFilledAt(recordDate, normalizeTime(filledTime, timeFormat)), {
+      shouldValidate: false,
+    })
+  }, [recordDate, filledTime, timeFormat, setValue])
+
+  // Fetch vehicle data to get fuel_type
+  useEffect(() => {
+    const fetchVehicle = async () => {
+      try {
+        const response = await api.get(`/vehicles/${vin}`)
+        const vehicleData: Vehicle & { fuel_type_secondary?: string | null } = response.data
+
+        // Store fuel_type for conditional rendering
+        setVehicleFuelType(vehicleData.fuel_type || '')
+        setVehicleFuelTypeSecondary(vehicleData.fuel_type_secondary || '')
+        setVehicleRegistrationCountry(vehicleData.registration_country ?? null)
+        // Task 13 — usage-dimension fields, for odometer/engine-hours field visibility.
+        setVehicleUsageUnit(vehicleData.usage_unit || 'distance')
+        setVehicleSecondaryUsageEnabled(!!vehicleData.secondary_usage_enabled)
+
+        // Auto-populate the fuel dispensed from the vehicle's primary fuel
+        // when creating. The select below is only rendered for multi-fuel
+        // vehicles, so for everyone else this is what puts a fuel type on the
+        // record at all. Guarded on the enum: a vehicle carrying a legacy
+        // off-vocabulary value would otherwise fail the form's own validation.
+        if (!record && vehicleData.fuel_type) {
+          const primary = vehicleData.fuel_type as FuelRecordFormData['fuel_type_used']
+          if (FUEL_TYPE_VALUES.includes(primary as (typeof FUEL_TYPE_VALUES)[number])) {
+            setValue('fuel_type_used', primary)
+          }
+        }
+      } catch {
+        // Silent fail - non-critical auto-populate
+      }
+    }
+    fetchVehicle()
+  }, [vin, record, setValue])
+
+  // #164 — create-mode prefill: people buy the same fuel at the same pump,
+  // so seed octane / diesel grade from the newest fill-up (client-side, the
+  // existing list endpoint). A field the user has TOUCHED is never seeded —
+  // "currently empty" is not enough, because typing and then clearing before
+  // the fetch resolves is a deliberate clear the prefill must not undo
+  // (codex code review R1-M4). The subscription marks any octane/diesel_grade
+  // change, including the form's own setValue calls, which is fine: those all
+  // happen after (prefill itself, and the hidden-field clears below).
+  const gradeTouchedRef = useRef({ octane: false, diesel_grade: false, fuel_grade: false })
+  // B4 — set only by the person picking a scale, never by the form's own
+  // seeding, so the profile default and the last fill-up's pair can still
+  // fill an untouched scale whichever of the two arrives first.
+  const scaleChosenRef = useRef(false)
+  useEffect(() => {
+    const subscription = watch((_, { name }) => {
+      if (name === 'octane') gradeTouchedRef.current.octane = true
+      if (name === 'diesel_grade') gradeTouchedRef.current.diesel_grade = true
+      if (name === 'fuel_grade') gradeTouchedRef.current.fuel_grade = true
+    })
+    return () => subscription.unsubscribe()
+  }, [watch])
+
+  useEffect(() => {
+    if (record) return
+    let cancelled = false
+    void api
+      .get(`/vehicles/${vin}/fuel`)
+      .then((res) => {
+        if (cancelled) return
+        const last = (res.data?.records ?? [])[0] as
+          | {
+              octane?: number | null
+              octane_scale?: string | null
+              diesel_grade?: 'onroad' | 'offroad' | null
+              fuel_grade?: string | null
+            }
+          | undefined
+        if (!last) return
+        if (last.octane != null && !gradeTouchedRef.current.octane && getValues('octane') == null) {
+          setValue('octane', last.octane)
+          // B4 — the number and its scale travel together.
+          if (isOctaneScale(last.octane_scale) && !scaleChosenRef.current) {
+            setValue('octane_scale', last.octane_scale)
+          }
+        }
+        if (
+          last.diesel_grade != null &&
+          !gradeTouchedRef.current.diesel_grade &&
+          !getValues('diesel_grade')
+        ) {
+          setValue('diesel_grade', last.diesel_grade)
+        }
+        // #211 — same pump, same label.
+        if (
+          isFuelGrade(last.fuel_grade) &&
+          !gradeTouchedRef.current.fuel_grade &&
+          !getValues('fuel_grade')
+        ) {
+          setValue('fuel_grade', last.fuel_grade)
+        }
+      })
+      .catch(() => {
+        // Silent fail — prefill is a convenience, never a blocker.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [vin, record, setValue, getValues, watch])
+
+  // Station autocomplete state — drives both the textbox and the FK pick.
+  // Seed from the resolved `station_name`, not the freetext: picking an
+  // address-book station stores the FK and leaves freetext null, so seeding
+  // from freetext showed a blank box on edit and looked like the station had
+  // never saved (issue #108). `station_name` covers both storage shapes.
+  const [stationText, setStationText] = useState<string>(record?.station_name || '')
+  // The saved station this fill-up points at — from the record, or picked this
+  // session. It is the baseline the typed text is compared against, so it holds
+  // steady while the text diverges; `station_address_book_id` in form state is
+  // the live answer to "still linked?" and is what actually gets submitted.
+  const [linkedStation, setLinkedStation] = useState<{ id: number; name: string } | null>(
+    record?.station_address_book_id && record?.station_name
+      ? { id: record.station_address_book_id, name: record.station_name }
+      : null,
+  )
+  const hasLinkedStation = !!watch('station_address_book_id')
+  const linkedStationId = watch('station_address_book_id')
+  // #211 — the pump prices at the linked station, where the country profile
+  // names a source (France today). Asked only with a station and a source.
+  const fuelPriceSource = countryProfile?.data_sources?.fuel_prices ?? null
+  const fuelPrices = useFuelPrices(
+    typeof linkedStationId === 'number' ? linkedStationId : null,
+    country,
+    !!fuelPriceSource && hasLinkedStation
+  )
+  // Phase 3.4 quick-add modal — opened from the autocomplete's "+ Add"
+  // footer when the user types a station name not in the address book.
+  const [quickAddOpen, setQuickAddOpen] = useState(false)
+  const [quickAddName, setQuickAddName] = useState('')
+
+  // Outside temperature display state. The backend stores canonical Celsius
+  // (`outside_temp_c`) and the form's own field holds that canonical value;
+  // this string is what the user reads and types, in `units.temperature`.
+  // Fahrenheit is the one AFFINE token in the set, so its conversion is the
+  // adapter's business and never a local `9/5 + 32`. It lives up here, not in
+  // More details, so unreadable text is still there when that section reopens.
+  const [outsideTempDisplay, setOutsideTempDisplay] = useState<string>(
+    () => unitOrigins.outside_temp_c.display
+  )
+  const filledAt = watch('filled_at')
+  const isMultiFuel = !!vehicleFuelTypeSecondary
+  const obcAvailable = !!filledAt && filledAt.length > 0
+
+  const handleStationSelect = (entry: AddressBookEntry | null) => {
+    setLinkedStation(entry ? { id: entry.id, name: entry.business_name || '' } : null)
+    if (entry) {
+      setValue('station_address_book_id', entry.id, { shouldValidate: true })
+      setValue('station_name_freetext', '', { shouldValidate: true })
+      setValue('one_time_visit', false, { shouldValidate: true })
+    }
+  }
+
+  const handleStationTextChange = (value: string) => {
+    setStationText(value)
+    // Text matching the linked station keeps (or restores) the link; anything
+    // else means the user retyped over it, so the FK has to go or the record
+    // keeps pointing at the old station (issue #108). Restoring matters as much
+    // as clearing: typing a character and deleting it would otherwise leave the
+    // link dropped and silently re-create the station on save.
+    if (linkedStation && value === linkedStation.name) {
+      setValue('station_address_book_id', linkedStation.id, { shouldValidate: true })
+    } else {
+      setValue('station_address_book_id', undefined, { shouldValidate: true })
+    }
+    setValue('station_name_freetext', value, { shouldValidate: true })
+  }
+
+  const fetchObcSuggestion = async () => {
+    setObcMessage(null)
+    setObcSuggestion(null)
+    const at = getValues('filled_at')
+    if (!at) return
+    setObcLoading(true)
+    try {
+      const response = await api.get(
+        `/vehicles/${vin}/fuel/obc-suggestion`,
+        { params: { at } },
+      )
+      setObcSuggestion(response.data as ObcSuggestion)
+    } catch (e: unknown) {
+      // 404 = no matching session, surface a friendly message
+      const err = e as { response?: { status?: number } }
+      if (err?.response?.status === 404) {
+        setObcMessage(t('fuel.obcNoSession'))
+      } else {
+        setObcMessage(t('common:error'))
+      }
+    } finally {
+      setObcLoading(false)
+    }
+  }
+
+  /**
+   * Seed one unit-bearing react-hook-form field from a canonical value that
+   * arrived AFTER mount, recording where it came from.
+   *
+   * ★ THE WHOLE POINT IS THAT THE TWO WRITES ARE ONE ACT. A value handed to
+   * the form by the API (an OBC suggestion, a parsed receipt) is canonical, so
+   * landing it is a second SEED and not a user edit: it needs the same
+   * conversion the load-time seed does AND a fresh origin. Leave the load-time
+   * origin in place and the next submit reads the rounded display as a change
+   * and converts it back, so an accepted 8 L/100km is stored as 8.00047619048
+   * for an MPG client. Setting the value without the origin is therefore not a
+   * smaller version of this, it is the defect; there is no call site where one
+   * without the other is right, which is why they live in one function rather
+   * than in a convention.
+   *
+   * ★ It covers EVERY react-hook-form quantity origin, not just the two the
+   * task that wrote it added. The receipt path used to inline the value half
+   * and skip the origin half, so a draft odometer between two whole miles came
+   * back rounded; that was one unguarded seed sitting beside a guarded one,
+   * which is how the next unit-bearing field would have learned the wrong
+   * idiom. Task 7 added `liters`, which the receipt path was landing the same
+   * unguarded way, and `propane_liters` for symmetry: a name in this union with
+   * no caller is cheaper than the next accepted draft reaching for `setValue`.
+   * `outside_temp_c` is the one origin it cannot take: that field holds its
+   * canonical value in react-hook-form and its display in a separate string
+   * state, so it is written through `setOutsideTempDisplay` instead. See the
+   * deferral note on that field's `<Field>` below. PRICE cannot use it either,
+   * for a different reason: its origin carries a basis, so it has its own
+   * `acceptPriceField` below.
+   *
+   * An absent value writes nothing rather than clearing the field, and that
+   * covers two cases in one: a `null` from the API, and a quantity with no
+   * finite display for the value (`mpg` is reciprocal, so a canonical zero
+   * gives `toInputValue` nothing to return).
+   *
+   * @param name The form field to seed.
+   * @param canonical The value in canonical units, or undefined for none.
+   * @param quantity The formatter for that field's quantity.
+   */
+  const acceptUnitField = (
+    name: 'odometer_km' | 'obc_l_per_100km' | 'obc_avg_speed_kmh' | 'liters' | 'propane_liters',
+    canonical: number | undefined,
+    quantity: QuantityFormat
+  ) => {
+    const origin = seedUnitField(canonical, quantity)
+    const display = readNumber(origin.display)
+    if (display === undefined) return
+    setValue(name, display, { shouldValidate: true })
+    setUnitOrigins((prev) => ({ ...prev, [name]: origin }))
+  }
+
+  /**
+   * Seed the price field from a canonical price that arrived after mount.
+   *
+   * The price mirror of `acceptUnitField`, and it exists for the identical
+   * reason: the parsed receipt used to `setValue` the converted price and leave
+   * the load-time origin in place, so the next submit read the rounded display
+   * as an edit and reconverted it. Its basis is `per_volume` because that is
+   * what the parser reports; passing it explicitly is what makes the origin
+   * comparable against whatever basis the user submits under.
+   *
+   * @param canonical The price in canonical $/L, or undefined for none.
+   */
+  const acceptPriceField = (canonical: number | undefined) => {
+    const origin = seedPriceField(canonical, units, 'per_volume')
+    const display = readNumber(origin.display)
+    if (display === undefined) return
+    setValue('price_per_unit', display, { shouldValidate: true })
+    setPriceOrigin(origin)
+  }
+
+  /** A pump price from the station's own report: per litre, in the
+   *  provider's currency, which is the household's in the country it serves. */
+  const acceptStationPrice = (price: FuelPrice) => {
+    const amount = Number(price.price)
+    if (!Number.isFinite(amount)) return
+    setValue('price_basis', 'per_volume', { shouldValidate: true })
+    acceptPriceField(amount)
+  }
+
+  /** A station price as money per the household's volume unit: the same
+   *  conversion the price field itself goes through, so a gallon account
+   *  reads a per-gallon figure beside its per-gallon field. */
+  const formatStationPrice = (price: FuelPrice) => {
+    const perLitre = Number(price.price)
+    const display = readNumber(seedPriceField(perLitre, units, 'per_volume').display) ?? perLitre
+    const money = new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency: fuelPrices.data?.currency ?? 'EUR',
+      minimumFractionDigits: 3,
+      maximumFractionDigits: 3,
+    }).format(display)
+    return `${money} / ${UnitFormatter.getVolumeUnit(units)}`
+  }
+
+  const acceptObcSuggestion = () => {
+    if (!obcSuggestion) return
+    // The suggestion is canonical by contract: `routes/fuel.py` derives
+    // L/100km from the drive session's own litres and kilometres and reads its
+    // km/h average.
+    acceptUnitField('obc_l_per_100km', readNumber(obcSuggestion.obc_l_per_100km), u.consumption)
+    acceptUnitField('obc_avg_speed_kmh', readNumber(obcSuggestion.obc_avg_speed_kmh), u.speed)
+    if (obcSuggestion.obc_trip_duration_s != null) {
+      // Field is now a string (Phase 3.7); coerce the suggested seconds.
+      setValue('obc_trip_duration_s', String(obcSuggestion.obc_trip_duration_s))
+    }
+    setObcSuggestion(null)
+  }
+
+  const parseReceipt = async (file?: File | null) => {
+    setReceiptMessage(null)
+    setReceiptDraft(null)
+    if (!receiptText.trim() && !file) {
+      setReceiptMessage(t('fuel.receiptNeedInput'))
+      return
+    }
+    const formData = new FormData()
+    if (receiptText.trim()) formData.append('text', receiptText.trim())
+    if (file) formData.append('file', file)
+    try {
+      const result = await parseReceiptMutation.mutateAsync(formData)
+      setReceiptDraft(result.draft)
+    } catch (e: unknown) {
+      const err = e as { response?: { status?: number; data?: { detail?: string } } }
+      if (err?.response?.status === 403) {
+        setReceiptMessage(t('fuel.receiptDisabled'))
+      } else {
+        setReceiptMessage(err.response?.data?.detail || t('fuel.receiptParseError'))
+      }
+    } finally {
+      if (receiptFileRef.current) receiptFileRef.current.value = ''
+    }
+  }
+
+  const acceptReceiptDraft = () => {
+    if (!receiptDraft) return
+    if (receiptDraft.date) setValue('date', receiptDraft.date, { shouldValidate: true })
+    // Through the SAME adapter and the same presentation the seed uses, so an
+    // accepted draft lands the value a seeded field would have shown. This
+    // used to be an inline copy of that, and the copy set the value without
+    // moving the ORIGIN, so a draft odometer between two whole miles came back
+    // rounded on save: 72420.5 km shows as 45000 mi and re-converts to
+    // 72420.3. Both of Task 2's surviving mutants lived in this function, and
+    // it is now the same call the OBC suggestion makes.
+    acceptUnitField('odometer_km', readNumber(receiptDraft.odometer_km), u.distance)
+    // Through `acceptUnitField` for the same reason the odometer is: the draft's
+    // litres are CANONICAL, so landing them is a second SEED and needs a fresh
+    // origin as well as a converted value. This used to be an inline copy that
+    // set the value alone, which left the load-time origin behind and made the
+    // next submit reconvert the display it had just written.
+    acceptUnitField('liters', readNumber(receiptDraft.liters), u.volume)
+    if (receiptDraft.kwh != null) {
+      setValue('kwh', Number(receiptDraft.kwh), { shouldValidate: true })
+    }
+    if (receiptDraft.cost != null) {
+      setValue('cost', Number(receiptDraft.cost), { shouldValidate: true })
+    }
+    acceptPriceField(readNumber(receiptDraft.price_per_unit))
+    if (isFuelType(receiptDraft.fuel_type_used)) {
+      setValue('fuel_type_used', receiptDraft.fuel_type_used, { shouldValidate: true })
+    }
+    if (receiptDraft.notes) {
+      setValue('notes', receiptDraft.notes, { shouldValidate: true })
+    }
+    if (receiptDraft.station_name) {
+      setStationText(receiptDraft.station_name)
+      setValue('station_name_freetext', receiptDraft.station_name, { shouldValidate: true })
+      setValue('station_address_book_id', undefined, { shouldValidate: true })
+    }
+    setReceiptDraft(null)
+    setReceiptText('')
+  }
+
+  // Total cost follows volume/energy, price and rebate on user edits only
+  // (see useOnUserEdit). Reopening a record must leave its stored total
+  // alone: a receipt is often not exactly volume by price, because a car
+  // wash or a bag of ice rode along on the same swipe.
+  useOnUserEdit(subscribe, ['liters', 'kwh', 'price_per_unit', 'rebate'], (values) => {
+    const volumeNum = readNumber(values.liters) ?? readNumber(values.kwh)
+    const priceNum = readNumber(values.price_per_unit)
+    if (volumeNum === undefined || priceNum === undefined) return
+
+    // Total Cost is the NET the driver actually paid: gross minus any
+    // rebate/points. Clamp at 0 so an over-large rebate can't go negative.
+    const net = volumeNum * priceNum - (readNumber(values.rebate) ?? 0)
+    setValue('cost', parseFloat(Math.max(0, net).toFixed(2)))
+  })
+
+  const onSubmit = async (data: FuelRecordFormData) => {
+    setError(null)
+    // Authoritative recompute — independent of blur/Enter having fired (#109).
+    const rawTime = filledTime.trim()
+    const normTime = normalizeTime(filledTime, timeFormat)
+    // A non-empty but INVALID/incomplete time must NOT be silently dropped to
+    // null — block instead (Codex R1-H1). Empty is fine (means "no timestamp").
+    if (rawTime !== '' && normTime === '') {
+      setError(t('fuel.invalidFilledTime'))
+      return
+    }
+    // filled_at = record date + entered time. Edit-safety (review R1-H2): if
+    // neither the record date nor the time changed from the stored values,
+    // resubmit the stored timestamp verbatim so an untouched record — including
+    // a rare imported one whose date diverges from `date` — keeps its exact
+    // filled_at. Otherwise recompute from the record's own date + the time.
+    let filledAtValue: string | null
+    if (isEdit && record?.filled_at) {
+      const initialDate = formatDateForInput(record.date)
+      const initialTime = splitFilledAt(record.filled_at).time
+      const untouched = data.date === initialDate && normTime === initialTime
+      filledAtValue = untouched
+        ? record.filled_at
+        : normTime
+          ? joinFilledAt(data.date, normTime)
+          : null
+    } else {
+      filledAtValue = normTime ? joinFilledAt(data.date, normTime) : null
+    }
+
+    // The three `registerDecimal` fields the origin arbitrates. `readNumber`
+    // absorbs the INVALID_NUMBER symbol, which throws on implicit coercion.
+    const odometerTyped = readNumber(data.odometer_km)
+    const obcConsumptionTyped = readNumber(data.obc_l_per_100km)
+    const obcSpeedTyped = readNumber(data.obc_avg_speed_kmh)
+    const litersTyped = readNumber(data.liters)
+    const propaneTyped = readNumber(data.propane_liters)
+    const priceTyped = readNumber(data.price_per_unit)
+
+    // What an empty field posts. The update route skips keys that aren't sent,
+    // so on edit it must be null or a cleared field keeps its old value; create
+    // leaves it out as before.
+    const cleared = isEdit ? null : undefined
+
+    try {
+      // Convert user-entered values to canonical metric (SI) for the API.
+      const payload: FuelRecordCreate | FuelRecordUpdate = {
+        vin,
+        date: data.date,
+        filled_at: filledAtValue,
+        // Back through `units.distance`, and an untouched field returns the
+        // canonical value it was seeded from rather than a re-conversion of a
+        // rounded display. `readNumber` also absorbs `registerDecimal`'s
+        // INVALID_NUMBER symbol, which throws on every implicit coercion.
+        odometer_km:
+          canonicalFromUnitField(
+            odometerTyped,
+            unitOrigins.odometer_km,
+            u.distance
+          ) ?? cleared,
+        // Dimensionless — submitted verbatim, no canonical conversion.
+        engine_hours: data.engine_hours ?? cleared,
+        // ★ Volume and price convert through ONE resolved set. Splitting them
+        // stores 10 gal as 37.85 L against an imperial-gallon price: one
+        // payload, internally inconsistent, and worse than being uniformly
+        // wrong. See utils/decimalSafe.ts. Both now go back through the origin
+        // they were seeded from, so an untouched field returns its stored value
+        // instead of a re-conversion of the rounding the seed applied.
+        // `toLitersWirePrecision` is the API's declared 3 decimals, which the
+        // protocol deliberately leaves to the caller: pydantic 422s a fourth.
+        liters:
+          toLitersWirePrecision(
+            canonicalFromUnitField(litersTyped, unitOrigins.liters, u.volume)
+          ) ?? cleared,
+        propane_liters:
+          toLitersWirePrecision(
+            canonicalFromUnitField(
+              propaneTyped,
+              unitOrigins.propane_liters,
+              u.volume
+            )
+          ) ?? cleared,
+        kwh: data.kwh ?? cleared,
+        soc_start_pct: data.soc_start_pct ?? cleared,
+        soc_end_pct: data.soc_end_pct ?? cleared,
+        charge_level: data.charge_level ?? cleared,
+        charge_location: data.charge_location ?? cleared,
+        battery_soh_pct: data.battery_soh_pct ?? cleared,
+        price_per_unit:
+          canonicalFromPriceField(
+            String(priceTyped ?? ''),
+            priceOrigin,
+            units,
+            data.price_basis
+          ) ?? cleared,
+        price_basis: data.price_basis,
+        cost: data.cost ?? cleared,
+        rebate: data.rebate ?? cleared,
+        fuel_type_used: data.fuel_type_used ?? cleared,
+        // #164 — null, not undefined, so a cleared value clears on update
+        // (exclude_unset drops omitted keys; the issue-#108 convention).
+        octane: data.octane ?? null,
+        // B4 — the scale only beside its number; null clears it on update.
+        octane_scale: data.octane != null ? (data.octane_scale ?? null) : null,
+        diesel_grade: data.diesel_grade ?? null,
+        fuel_grade: data.fuel_grade ?? null,
+        is_full_tank: data.is_full_tank,
+        missed_fillup: data.missed_fillup,
+        is_hauling: data.is_hauling,
+        notes: data.notes,
+        // Left out when empty, even on edit: it isn't seeded from the record,
+        // and a null deletes the fill-up's linked DEF record.
+        def_fill_level: data.def_fill_level !== undefined
+          ? data.def_fill_level / 100
+          : undefined,
+        // Issue #69 — extended fuel tracking.
+        // Send null, not undefined: the update path drops omitted keys
+        // (exclude_unset), so an undefined here left a cleared or retyped
+        // station's old value in place (issue #108).
+        station_address_book_id: data.station_address_book_id ?? null,
+        station_name_freetext: data.station_name_freetext || null,
+        one_time_visit: data.one_time_visit ?? false,
+        driver_user_id: data.driver_user_id,
+        driver_name_freetext: data.driver_name_freetext || cleared,
+        payment_method: data.payment_method ?? cleared,
+        trip_type: data.trip_type ?? cleared,
+        outside_temp_c: data.outside_temp_c ?? cleared,
+        // Back through `units.consumption` and `units.speed`. An untouched
+        // field returns the canonical value it was seeded from: 100 km/h shows
+        // as 62 mph and 62 mph converts back to 99.77908 km/h, so a user who
+        // opened a record to fix its notes would otherwise shave the recorded
+        // average speed every time.
+        obc_l_per_100km:
+          canonicalFromUnitField(
+            obcConsumptionTyped,
+            unitOrigins.obc_l_per_100km,
+            u.consumption
+          ) ?? cleared,
+        obc_avg_speed_kmh:
+          canonicalFromUnitField(
+            obcSpeedTyped,
+            unitOrigins.obc_avg_speed_kmh,
+            u.speed
+          ) ?? cleared,
+        // The backend pre-validator (app/schemas/fuel.py) accepts the
+        // raw HH:MM/HH:MM:SS string and parses it to seconds. The
+        // openapi-generated FuelRecordCreate still types this as
+        // number | null because openapi can't express the
+        // string-or-number union. The cast below is the explicit
+        // acknowledgement that the wire format is broader than the
+        // type. Will normalize when openapi types regenerate.
+        obc_trip_duration_s:
+          data.obc_trip_duration_s && data.obc_trip_duration_s.length > 0
+            ? (data.obc_trip_duration_s as unknown as number)
+            : cleared,
+      } as FuelRecordCreate | FuelRecordUpdate
+
+      if (isEdit) {
+        await updateMutation.mutateAsync({ id: record.id, ...payload })
+      } else {
+        await createMutation.mutateAsync(payload as FuelRecordCreate)
+      }
+
+      onSuccess()
+      onClose()
+    } catch (err) {
+      // attached.length === 0 catches a non-422 failure (network drop, 500):
+      // it carries no field problems at all, so `unhandled` alone would stay
+      // empty and this banner would never show. The checkboxes aren't listed:
+      // they have nowhere to show an error, so theirs go to the banner.
+      const { parsed, attached, unhandled } = applyServerErrors<FuelRecordFormData>(setFieldError, err, [
+        'date',
+        'odometer_km',
+        'engine_hours',
+        'liters',
+        'kwh',
+        'propane_liters',
+        'price_per_unit',
+        'soc_start_pct',
+        'soc_end_pct',
+        'battery_soh_pct',
+        'charge_level',
+        'charge_location',
+        'price_basis',
+        'rebate',
+        'cost',
+        'def_fill_level',
+        'fuel_type_used',
+        'octane',
+        'octane_scale',
+        'diesel_grade',
+        'fuel_grade',
+        'driver_name_freetext',
+        'payment_method',
+        'trip_type',
+        'outside_temp_c',
+        'obc_l_per_100km',
+        'obc_avg_speed_kmh',
+        'obc_trip_duration_s',
+        'notes',
+      ])
+      if (attached.length === 0 || unhandled.length > 0) {
+        setError(actionErrorMessage(parsed, t('fuel.saveAction')))
+      }
+    }
+  }
+
+  // Task 13 — which usage dimension(s) drive the odometer vs. engine-hours
+  // field visibility (a dual vehicle shows both).
+  const { tracksDistance, tracksHours } = getUsageTracking({
+    usage_unit: vehicleUsageUnit,
+    secondary_usage_enabled: vehicleSecondaryUsageEnabled,
+  })
+
+  // Conditional field visibility based on fuel_type
+  const isElectric = vehicleFuelType?.toLowerCase().includes('electric')
+  const isHybrid = vehicleFuelType?.toLowerCase().includes('hybrid')
+  const isPropane = vehicleFuelType?.toLowerCase().includes('propane')
+
+  const isDiesel = isDieselFuelType(vehicleFuelType)
+  const showGallons = !isElectric || isHybrid
+  const showKwh = isElectric || isHybrid
+  const showPropane = isPropane
+  const showFullTankCheckbox = !isElectric
+  const showHaulingCheckbox = !isElectric
+  const showDefLevel = isDiesel
+
+  // #164 — grade fields follow the fuel DISPENSED when one is chosen, else
+  // the vehicle's primary type: a flex vehicle filling E85 rates an octane,
+  // a dual-fuel truck on diesel rates a grade.
+  const effectiveFuelType = watch('fuel_type_used') || vehicleFuelType
+  const effectiveFuelLower = (effectiveFuelType || '').toLowerCase()
+  const showOctane = effectiveFuelLower.includes('gasoline') || effectiveFuelLower === 'e85'
+  // #211 — the clear-vs-dyed diesel grade is a North-American distinction;
+  // a profile that says so hides it rather than asking a European driver
+  // a question their pump cannot answer.
+  const showDieselGrade =
+    isDieselFuelType(effectiveFuelType) && countryProfile?.fuel?.diesel_dyed_distinction !== false
+  // The EN 16942 label only makes sense where a profile applies (the label
+  // is printed on every EU nozzle, not on a US one) and for a fuel type
+  // that carries one: electricity has no label.
+  const allowedGrades = gradesForFuelType(effectiveFuelType)
+  const showFuelGrade = !!countryProfile && allowedGrades.length > 0
+  // B4 — the profile's scale is only the DEFAULT for a new fill-up; the label
+  // follows the scale the record carries, so an old AKI fill-up stays AKI.
+  const profileOctaneScale = isOctaneScale(countryProfile?.fuel?.octane_scale)
+    ? countryProfile.fuel.octane_scale
+    : undefined
+  const watchedOctaneScale = watch('octane_scale')
+  const octaneIsRon = watchedOctaneScale === 'RON'
+  useEffect(() => {
+    if (record || !profileOctaneScale || scaleChosenRef.current) return
+    if (getValues('octane_scale')) return
+    setValue('octane_scale', profileOctaneScale)
+  }, [record, profileOctaneScale, getValues, setValue])
+
+  // The pump names of the profile for the fuel dispensed (SP95-E10, Super
+  // Plus…). Picking one writes the EN 16942 label and, for petrol, the
+  // octane; the select's own value is DERIVED from those two fields so a
+  // label chosen by hand, prefilled or edited stays in step with it.
+  const fuelPresets = useMemo(
+    () =>
+      showFuelGrade
+        ? (countryProfile?.fuel?.grades ?? []).filter(
+            (preset) => preset.fuel_type === effectiveFuelType && isFuelGrade(preset.grade)
+          )
+        : [],
+    [countryProfile, effectiveFuelType, showFuelGrade]
+  )
+  const watchedFuelGrade = watch('fuel_grade')
+  const watchedOctane = watch('octane')
+  const [presetOther, setPresetOther] = useState(false)
+  const matchedPreset = useMemo(() => {
+    if (!watchedFuelGrade) return undefined
+    const octane = typeof watchedOctane === 'number' && !Number.isNaN(watchedOctane) ? watchedOctane : null
+    return (
+      fuelPresets.find((p) => p.grade === watchedFuelGrade && p.octane != null && p.octane === octane) ??
+      fuelPresets.find((p) => p.grade === watchedFuelGrade && p.octane == null)
+    )
+  }, [fuelPresets, watchedFuelGrade, watchedOctane])
+  // An explicit "Other" wins over a coincidental match, so the plain select
+  // stays open while the person picks a label by hand.
+  const presetValue = presetOther ? 'other' : matchedPreset ? matchedPreset.id : watchedFuelGrade ? 'other' : ''
+  const showPlainGradeSelect = showFuelGrade && (fuelPresets.length === 0 || presetValue === 'other')
+
+  const handlePresetChange = (id: string) => {
+    if (id === 'other') {
+      setPresetOther(true)
+      return
+    }
+    setPresetOther(false)
+    const preset = fuelPresets.find((p) => p.id === id)
+    if (!preset) {
+      setValue('fuel_grade', undefined, { shouldDirty: true })
+      return
+    }
+    setValue('fuel_grade', preset.grade as FuelGrade, { shouldDirty: true, shouldValidate: true })
+    if (showOctane) {
+      setValue('octane', preset.octane ?? undefined, { shouldDirty: true, shouldValidate: true })
+      // A pump name's octane is printed on the profile's scale.
+      if (preset.octane != null && profileOctaneScale) {
+        setValue('octane_scale', profileOctaneScale, { shouldDirty: true })
+      }
+    }
+  }
+
+  // Switching the fuel dispensed hides a grade field; clear it, or a stale
+  // hidden value keeps failing validation with an error the user cannot see
+  // and blocks the save (codex code review R1-M3). Only a true->false FLIP
+  // clears: on mount prev is null, so a legacy value on a record whose type
+  // never showed the field this session is left alone.
+  const prevGradeVisibilityRef = useRef<{ octane: boolean; grade: boolean; label: boolean } | null>(
+    null
+  )
+  useEffect(() => {
+    const prev = prevGradeVisibilityRef.current
+    prevGradeVisibilityRef.current = { octane: showOctane, grade: showDieselGrade, label: showFuelGrade }
+    if (!prev) return
+    if (prev.octane && !showOctane) {
+      setValue('octane', undefined)
+      setValue('octane_scale', undefined)
+    }
+    if (prev.grade && !showDieselGrade) setValue('diesel_grade', undefined)
+    if (prev.label && !showFuelGrade) setValue('fuel_grade', undefined)
+  }, [showOctane, showDieselGrade, showFuelGrade, setValue])
+
+  // A label that the NEW fuel type cannot carry (E10 after switching the
+  // fill to diesel) is cleared too, for the same reason.
+  useEffect(() => {
+    if (!showFuelGrade) return
+    const current = getValues('fuel_grade')
+    if (current && !allowedGrades.includes(current)) setValue('fuel_grade', undefined)
+  }, [showFuelGrade, allowedGrades, getValues, setValue])
+
+  // Dynamic labels. The denominator follows the PRICE BASIS, not the volume
+  // unit alone: `priceToDisplay` scales a `per_weight` price by the resolved
+  // MASS token, and a label that says "/gal" over a $/lb value is the
+  // same-screen disagreement this change exists to remove. `per_kwh` and
+  // `per_tank` convert nothing in either direction and are left as they were.
+  const priceBasis = watch('price_basis')
+  const priceDenominator =
+    priceBasis === 'per_weight' ? UnitFormatter.getMassUnit(units) : UnitFormatter.getVolumeUnit(units)
+  const priceLabel = isElectric ? t('fuel.pricePerKwh') : `${t('fuel.pricePer')} ${priceDenominator}`
+
+  return (
+    <FormModalWrapper
+      title={isEdit ? t('fuel.editTitle') : t('fuel.createTitle')}
+      onClose={onClose}
+      width="lg"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
+            {t('common:cancel')}
+          </Button>
+          <Button
+            type="submit"
+            form="fuel-record-form"
+            variant="primary"
+            icon={Save}
+            loading={isSubmitting}
+          >
+            {isSubmitting ? t('common:saving') : isEdit ? t('common:update') : t('common:create')}
+          </Button>
+        </>
+      }
+    >
+        <form id="fuel-record-form" noValidate onSubmit={handleSubmit(onSubmit, (validationErrors) => {
+          const fields = Object.keys(validationErrors).join(', ')
+          setError(t('common:checkFields', { fields }))
+        })} className="space-y-4">
+          {error && (
+            <div className="bg-danger/10 border border-danger rounded-lg p-3">
+              <p className="text-sm text-danger">{error}</p>
+            </div>
+          )}
+
+          {!isEdit && llmReceiptEnabled && (
+            <div className="rounded-lg border border-garage-border bg-garage-bg/40 p-4 space-y-3">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-(--accent-fg)" />
+                <h4 className="text-sm font-semibold text-garage-text">{t('fuel.parseReceipt')}</h4>
+              </div>
+              <p className="text-xs text-garage-text-muted">{t('fuel.parseReceiptHint')}</p>
+              <Textarea
+                id="receipt_text"
+                value={receiptText}
+                onChange={(e) => setReceiptText(e.target.value)}
+                placeholder={t('fuel.receiptTextPlaceholder')}
+                rows={3}
+                disabled={isSubmitting || parseReceiptMutation.isPending}
+              />
+              <div className="flex flex-wrap gap-2">
+                <input
+                  ref={receiptFileRef}
+                  type="file"
+                  accept="image/*,.pdf,application/pdf"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    void parseReceipt(file)
+                  }}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => receiptFileRef.current?.click()}
+                  loading={parseReceiptMutation.isPending}
+                  disabled={isSubmitting}
+                >
+                  {t('fuel.receiptUpload')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  icon={Sparkles}
+                  onClick={() => void parseReceipt()}
+                  loading={parseReceiptMutation.isPending}
+                  disabled={isSubmitting || !receiptText.trim()}
+                >
+                  {t('fuel.parseReceipt')}
+                </Button>
+              </div>
+              {receiptMessage && <p className="text-sm text-danger">{receiptMessage}</p>}
+              {receiptDraft && (
+                <div className="rounded-lg border border-primary/40 bg-primary/5 p-3 space-y-2">
+                  <p className="text-sm text-garage-text">
+                    {[
+                      receiptDraft.date,
+                      receiptDraft.station_name,
+                      // R7: the draft's `liters` is CANONICAL litres, which is why
+                      // `acceptReceiptDraft` seeds the field through
+                      // `acceptUnitField` -> `seedUnitField` -> `u.volume`,
+                      // recording an origin as it converts. (It converted
+                      // through `litersToVolumeUnit` and recorded nothing until
+                      // task 7.) This preview rendered it with a
+                      // hardcoded 'L' beside it, so a gallons account read the
+                      // canonical number under the wrong unit and then watched the
+                      // field it accepted into show a different one. Same adapter as
+                      // the field, `formatPrimary` because this line is a compact
+                      // dot-separated summary with no room for a counterpart.
+                      receiptDraft.liters != null
+                        ? u.volume.formatPrimary(Number(receiptDraft.liters))
+                        : null,
+                      receiptDraft.kwh != null ? `${receiptDraft.kwh} kWh` : null,
+                      receiptDraft.cost != null ? String(receiptDraft.cost) : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || t('fuel.receiptDraftEmpty')}
+                  </p>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="primary" onClick={acceptReceiptDraft}>
+                      {t('fuel.receiptDraftAccept')}
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={() => setReceiptDraft(null)}>
+                      {t('fuel.receiptDraftDismiss')}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field id="date" label={t('common:date')} required error={errors.date}>
+              <Input type="date" id="date" {...register('date')} invalid={!!errors.date} disabled={isSubmitting} />
+            </Field>
+            {/* The placeholder below reads `units.distance` and is EXEMPT rather
+                than migrated: ruling R5, a placeholder is a plausible EXAMPLE
+                value with nothing canonical behind it to convert, and it reads
+                the quantity of the field it sits in. The units gate exempted
+                that shape on its comparison leg from the start; it sat in the
+                baseline as phase 3b work for the whole phase only because the
+                token-branch leg did not ask the same question. Task 8 wired the
+                exemption to both legs, so this is structural and carries no
+                pragma. */}
+            {tracksDistance && (
+              <Field id="odometer_km" label={t('common:mileage')} unit={u.distance.label} error={errors.odometer_km}>
+                <NumberInput
+                  id="odometer_km"
+                  {...registerDecimal(register, 'odometer_km')}
+                  placeholder={units.distance === 'mi' ? '45000' : '72420'}
+                  invalid={!!errors.odometer_km}
+                  disabled={isSubmitting}
+                />
+              </Field>
+            )}
+          </div>
+
+          {/* Task 13 — engine-hours reading (hour-metered vehicles). Dimensionless:
+              NO unit conversion regardless of system, unlike odometer_km above. */}
+          {tracksHours && (
+            <Field id="engine_hours" label={t('common:engineHours')} unit="hr" error={errors.engine_hours}>
+              <NumberInput
+                id="engine_hours"
+                {...registerDecimal(register, 'engine_hours')}
+                placeholder="812.4"
+                invalid={!!errors.engine_hours}
+                disabled={isSubmitting}
+              />
+            </Field>
+          )}
+
+          <div className="grid grid-cols-3 gap-4">
+            {showGallons && (
+              <Field id="liters" label={t('fuel.volume')} unit={UnitFormatter.getVolumeUnit(units)} error={errors.liters}>
+                <NumberInput id="liters" {...registerDecimal(register, 'liters')} placeholder={VOLUME_EXAMPLES[units.volume].volume} invalid={!!errors.liters} disabled={isSubmitting} />
+              </Field>
+            )}
+            {showKwh && (
+              <Field id="kwh" label={t('fuel.energy')} unit="kWh" error={errors.kwh}>
+                <NumberInput id="kwh" {...registerDecimal(register, 'kwh')} placeholder="45.500" invalid={!!errors.kwh} disabled={isSubmitting} />
+              </Field>
+            )}
+            {showPropane && (
+              <Field id="propane_liters" label={t('fuel.propane')} unit={UnitFormatter.getVolumeUnit(units)} error={errors.propane_liters}>
+                <NumberInput id="propane_liters" {...registerDecimal(register, 'propane_liters')} placeholder="0.000" invalid={!!errors.propane_liters} disabled={isSubmitting} />
+              </Field>
+            )}
+            <Field id="price_per_unit" label={priceLabel} error={errors.price_per_unit}>
+              <CurrencyInput
+                id="price_per_unit"
+                {...registerDecimal(register, 'price_per_unit')}
+                placeholder={isElectric ? '0.130' : VOLUME_EXAMPLES[units.volume].price}
+                invalid={!!errors.price_per_unit}
+                disabled={isSubmitting}
+              />
+            </Field>
+          </div>
+
+          {/* #211 — the prices the linked station reports, where a source covers the country */}
+          {fuelPriceSource && hasLinkedStation && !isElectric && (
+            <FuelPriceHint
+              prices={fuelPrices.data}
+              loading={fuelPrices.isLoading}
+              grade={watchedFuelGrade ?? null}
+              octane={watchedOctane ?? null}
+              onUsePrice={acceptStationPrice}
+              formatPrice={formatStationPrice}
+              disabled={isSubmitting}
+            />
+          )}
+
+          {showKwh && (
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              <Field id="soc_start_pct" label={t('fuel.socStart')} unit="%" error={errors.soc_start_pct}>
+                <NumberInput id="soc_start_pct" {...registerDecimal(register, 'soc_start_pct')} invalid={!!errors.soc_start_pct} disabled={isSubmitting} />
+              </Field>
+              <Field id="soc_end_pct" label={t('fuel.socEnd')} unit="%" error={errors.soc_end_pct}>
+                <NumberInput id="soc_end_pct" {...registerDecimal(register, 'soc_end_pct')} invalid={!!errors.soc_end_pct} disabled={isSubmitting} />
+              </Field>
+              <Field id="battery_soh_pct" label={t('fuel.batterySoh')} unit="%" error={errors.battery_soh_pct}>
+                <NumberInput id="battery_soh_pct" {...registerDecimal(register, 'battery_soh_pct')} invalid={!!errors.battery_soh_pct} disabled={isSubmitting} />
+              </Field>
+              {/* placeholder must be truthy: Select renders the empty option only
+                  when it is, so placeholder="" showed 'L1' while submitting
+                  undefined, and the field could never be cleared back to null. */}
+              <Field id="charge_level" label={t('fuel.chargeLevel')} error={errors.charge_level}>
+                <Select
+                  id="charge_level"
+                  {...register('charge_level')}
+                  disabled={isSubmitting}
+                  placeholder={t('fuel.chargeLevelPlaceholder')}
+                  options={[
+                    { value: 'L1', label: 'L1' },
+                    { value: 'L2', label: 'L2' },
+                    { value: 'DCFC', label: 'DCFC' },
+                  ]}
+                />
+              </Field>
+              <Field id="charge_location" label={t('fuel.chargeLocation')} error={errors.charge_location}>
+                <Select
+                  id="charge_location"
+                  {...register('charge_location')}
+                  disabled={isSubmitting}
+                  placeholder={t('fuel.chargeLocationPlaceholder')}
+                  options={[
+                    { value: 'home', label: t('fuel.chargeHome') },
+                    { value: 'public', label: t('fuel.chargePublic') },
+                  ]}
+                />
+              </Field>
+            </div>
+          )}
+
+          <Field id="price_basis" label={t('fuel.priceBasis')} error={errors.price_basis}>
+            {/* Phase 3.6 — labels respect the user's unit preference.
+                Was hardcoded "L/gal" / "kg/lb" regardless of system,
+                per issue #69. */}
+            <Select
+              id="price_basis"
+              {...register('price_basis')}
+              disabled={isSubmitting}
+              invalid={!!errors.price_basis}
+              defaultValue={isElectric ? 'per_kwh' : 'per_volume'}
+              options={[
+                { value: 'per_volume', label: t('fuel.priceBasisPerVolume', { unit: UnitFormatter.getVolumeUnit(units) }) },
+                { value: 'per_weight', label: t('fuel.priceBasisPerWeight', { unit: UnitFormatter.getMassUnit(units) }) },
+                { value: 'per_kwh', label: t('fuel.priceBasisPerKwh') },
+                { value: 'per_tank', label: t('fuel.priceBasisPerTank') },
+              ]}
+            />
+          </Field>
+
+          <div className="grid grid-cols-2 gap-4">
+            <Field id="rebate" label={t('fuel.rebate')} error={errors.rebate} hint={t('fuel.rebateHint')}>
+              <CurrencyInput id="rebate" {...registerDecimal(register, 'rebate')} placeholder="0.00" invalid={!!errors.rebate} disabled={isSubmitting} />
+            </Field>
+            <Field id="cost" label={t('common:totalCost')} error={errors.cost} hint={t('fuel.autoCalculatedHint')}>
+              <CurrencyInput id="cost" {...registerDecimal(register, 'cost')} placeholder="42.99" invalid={!!errors.cost} disabled={isSubmitting} />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            {showFullTankCheckbox && (
+              <Checkbox id="is_full_tank" label={t('fuel.fullTankFillup')} {...register('is_full_tank')} disabled={isSubmitting} />
+            )}
+            <Checkbox id="missed_fillup" label={isElectric ? t('fuel.missedChargingSession') : t('fuel.missedFillup')} {...register('missed_fillup')} disabled={isSubmitting} />
+          </div>
+
+          {showHaulingCheckbox && (
+            <div className="space-y-1">
+              <Checkbox id="is_hauling" label={t('fuel.towingHaulingLoad')} {...register('is_hauling')} disabled={isSubmitting} />
+              {hasLinkedTrailers && (
+                <p className="text-xs text-text-mute">
+                  {t('fuel.towPairHint')}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* DEF Level - diesel vehicles only; the server rejects DEF data on non-diesel */}
+          {showDefLevel && (
+            <div className="rounded-lg border border-border p-4 space-y-2">
+              <label className="block text-sm font-medium text-text">{t('fuel.defTankLevel')}</label>
+              <div className="flex gap-2 mb-2">
+                {FILL_LEVEL_PRESETS.map((preset) => (
+                  <Button
+                    key={preset.value}
+                    size="sm"
+                    variant={watch('def_fill_level') === preset.value ? 'primary' : 'secondary'}
+                    onClick={() => setValue('def_fill_level', preset.value)}
+                  >
+                    {preset.labelKey ? t(preset.labelKey) : preset.label}
+                  </Button>
+                ))}
+                <Button size="sm" variant="ghost" onClick={() => setValue('def_fill_level', undefined)}>
+                  {t('common:clear')}
+                </Button>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-24 shrink-0">
+                  <NumberInput
+                    {...registerDecimal(register, 'def_fill_level')}
+                    placeholder="75"
+                    invalid={!!errors.def_fill_level}
+                    disabled={isSubmitting}
+                  />
+                </div>
+                <span className="text-sm text-text-mute">%</span>
+                {watch('def_fill_level') !== undefined && !isNaN(watch('def_fill_level') ?? NaN) && (
+                  <div className="flex-1 h-4 rounded-full border border-border bg-surface-2 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all ${
+                        (watch('def_fill_level') ?? 0) > 50 ? 'bg-success' :
+                        (watch('def_fill_level') ?? 0) > 25 ? 'bg-warning' : 'bg-danger'
+                      }`}
+                      style={{ width: `${Math.min(100, Math.max(0, watch('def_fill_level') ?? 0))}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+              <FormError error={errors.def_fill_level} />
+              <p className="text-xs text-text-mute">{t('fuel.defAutoCreatesHint')}</p>
+            </div>
+          )}
+
+          {!isElectric && (
+            <div className="rounded-lg border border-(--accent-line) bg-(--accent-soft) p-3">
+              <p className="text-sm text-(--accent-fg)"><strong>{t('common:tip')}:</strong> {t('fuel.mpgTip', { unit: u.consumption.label })}</p>
+            </div>
+          )}
+
+          {isElectric && (
+            <div className="rounded-lg border border-(--accent-line) bg-(--accent-soft) p-3">
+              <p className="text-sm text-(--accent-fg)"><strong>{t('common:tip')}:</strong> {t('fuel.electricTip')}</p>
+            </div>
+          )}
+
+          {/* Multi-fuel: only render when the vehicle has fuel_type_secondary set */}
+          {isMultiFuel && (
+            <Field id="fuel_type_used" label={t('fuel.fuelTypeUsed')} error={errors.fuel_type_used} hint={t('fuel.fuelTypeUsedHint')}>
+              <Select
+                id="fuel_type_used"
+                {...register('fuel_type_used')}
+                disabled={isSubmitting}
+                invalid={!!errors.fuel_type_used}
+                placeholder={t('common:select') || '—'}
+                options={FUEL_TYPE_VALUES.map((value) => ({ value, label: t(`fuel.fuelTypes.${value}`) }))}
+              />
+            </Field>
+          )}
+
+          {/* #211 — the pump name and EN 16942 label, only where a country profile applies */}
+          {showFuelGrade && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {fuelPresets.length > 0 && (
+                <Field id="fuel_preset" label={t('fuel.fuelPreset')} hint={t('fuel.fuelPresetHint')}>
+                  <Select
+                    id="fuel_preset"
+                    value={presetValue}
+                    onChange={(e) => handlePresetChange(e.target.value)}
+                    disabled={isSubmitting}
+                    placeholder={t('common:select') || '—'}
+                    options={[
+                      ...fuelPresets.map((preset) => ({ value: preset.id, label: preset.label })),
+                      { value: 'other', label: t('fuel.fuelPresetOther') },
+                    ]}
+                  />
+                </Field>
+              )}
+              {showPlainGradeSelect && (
+                <Field id="fuel_grade" label={t('fuel.fuelGrade')} error={errors.fuel_grade} hint={t('fuel.fuelGradeHint')}>
+                  <Select
+                    id="fuel_grade"
+                    {...register('fuel_grade')}
+                    disabled={isSubmitting}
+                    invalid={!!errors.fuel_grade}
+                    placeholder={t('common:select') || '—'}
+                    options={allowedGrades.map((grade) => ({ value: grade, label: t(`fuel.fuelGrades.${grade}`) }))}
+                  />
+                </Field>
+              )}
+            </div>
+          )}
+
+          {/* #164 — grade of the fuel dispensed, gated on the effective type */}
+          {(showOctane || showDieselGrade) && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {showOctane && (
+                <Field
+                  id="octane"
+                  label={octaneIsRon ? t('fuel.octaneRon') : t('fuel.octane')}
+                  error={errors.octane}
+                  hint={octaneIsRon ? t('fuel.octaneRonHint') : t('fuel.octaneHint')}
+                >
+                  <NumberInput id="octane" {...registerDecimal(register, 'octane')} invalid={!!errors.octane} disabled={isSubmitting} />
+                </Field>
+              )}
+              {showOctane && (
+                <Field id="octane_scale" label={t('fuel.octaneScale')} error={errors.octane_scale}>
+                  <Select
+                    id="octane_scale"
+                    {...register('octane_scale', {
+                      onChange: () => {
+                        scaleChosenRef.current = true
+                      },
+                    })}
+                    disabled={isSubmitting}
+                    invalid={!!errors.octane_scale}
+                    placeholder={t('fuel.octaneScaleUnknown')}
+                    options={[
+                      { value: 'RON', label: t('fuel.octaneScaleRon') },
+                      { value: 'AKI', label: t('fuel.octaneScaleAki') },
+                    ]}
+                  />
+                </Field>
+              )}
+              {showDieselGrade && (
+                <Field id="diesel_grade" label={t('fuel.dieselGrade')} error={errors.diesel_grade} hint={t('fuel.dieselGradeHint')}>
+                  <Select
+                    id="diesel_grade"
+                    {...register('diesel_grade')}
+                    disabled={isSubmitting}
+                    invalid={!!errors.diesel_grade}
+                    placeholder={t('common:select') || '—'}
+                    options={[
+                      { value: 'onroad', label: t('fuel.dieselGradeOnroad') },
+                      { value: 'offroad', label: t('fuel.dieselGradeOffroad') },
+                    ]}
+                  />
+                </Field>
+              )}
+            </div>
+          )}
+
+          {/* "More details" — extended fuel tracking metadata (issue #69) */}
+          <div className="rounded-lg border border-border overflow-hidden">
+            <button
+              type="button"
+              onClick={toggleMoreDetails}
+              className="w-full flex items-center justify-between px-4 py-3 bg-surface-2 hover:bg-surface-3 transition-colors"
+              aria-expanded={moreDetailsOpen}
+            >
+              <span className="text-sm font-medium text-text flex items-center gap-2">
+                {moreDetailsOpen ? <ChevronUp aria-hidden="true" className="w-4 h-4" /> : <ChevronDown aria-hidden="true" className="w-4 h-4" />}
+                {t('fuel.moreDetails')}
+              </span>
+              <span className="text-xs text-text-mute">{t('fuel.moreDetailsHint')}</span>
+            </button>
+
+            {moreDetailsOpen && (
+              <div className="p-4 space-y-4 border-t border-border">
+                {/* Fill-up time — TimeInput24 untouched (owns the AM/PM control) */}
+                <fieldset>
+                  <legend className="block text-sm font-medium text-text mb-1">{t('fuel.filledAt')}</legend>
+                  <TimeInput24
+                    id="filled_at_time"
+                    ariaLabel={t('fuel.filledAtTimeLabel')}
+                    value={filledTime}
+                    onChange={setFilledTime}
+                    timeFormat={timeFormat}
+                    disabled={isSubmitting}
+                  />
+                  <p className="text-xs text-text-mute mt-1">{t('fuel.filledAtTimeOnlyHint')}</p>
+                </fieldset>
+
+                {/* Station autocomplete + one-time-visit (AddressBookAutocomplete OUT of scope — only its className retokenized) */}
+                <div>
+                  <label htmlFor="station_name_freetext" className="block text-sm font-medium text-text mb-1">{t('fuel.station')}</label>
+                  <AddressBookAutocomplete
+                    id="station_name_freetext"
+                    value={stationText}
+                    onChange={handleStationTextChange}
+                    onSelectEntry={handleStationSelect}
+                    poiCategoryFilter="gas_station"
+                    placeholder={t('fuel.stationPlaceholder')}
+                    helperText={hasLinkedStation ? t('fuel.stationPicked') : t('fuel.stationCreatedHint')}
+                    className="ui-focus-input ui-motion w-full rounded-control border border-border bg-surface-2 px-3 py-2 text-sm text-text"
+                    onClear={() => {
+                      setStationText('')
+                      setLinkedStation(null)
+                      setValue('station_address_book_id', undefined, { shouldValidate: true })
+                      setValue('station_name_freetext', '', { shouldValidate: true })
+                    }}
+                    onAddNew={(typedName) => {
+                      setQuickAddName(typedName)
+                      setQuickAddOpen(true)
+                    }}
+                  />
+                  <div className="mt-2">
+                    <Checkbox id="one_time_visit" label={t('fuel.stationOneTimeVisit')} {...register('one_time_visit')} disabled={isSubmitting || hasLinkedStation} />
+                  </div>
+                </div>
+
+                {/* Driver freetext */}
+                <Field id="driver_name_freetext" label={t('fuel.driver')} error={errors.driver_name_freetext}>
+                  <Input type="text" id="driver_name_freetext" {...register('driver_name_freetext')} placeholder={t('fuel.driverFreetextPlaceholder')} invalid={!!errors.driver_name_freetext} disabled={isSubmitting} />
+                </Field>
+
+                {/* Payment method + trip type — native selects, retokenized */}
+                <div className="grid grid-cols-2 gap-4">
+                  <Field id="payment_method" label={t('fuel.paymentMethod')} error={errors.payment_method}>
+                    <Select
+                      id="payment_method"
+                      {...register('payment_method')}
+                      disabled={isSubmitting}
+                      invalid={!!errors.payment_method}
+                      placeholder={t('fuel.paymentMethodPlaceholder')}
+                      options={PAYMENT_METHOD_VALUES.map((value) => ({ value, label: t(`fuel.paymentMethods.${value}`) }))}
+                    />
+                  </Field>
+                  <Field id="trip_type" label={t('fuel.tripType')} error={errors.trip_type}>
+                    <Select
+                      id="trip_type"
+                      {...register('trip_type')}
+                      disabled={isSubmitting}
+                      invalid={!!errors.trip_type}
+                      placeholder={t('fuel.tripTypePlaceholder')}
+                      options={TRIP_TYPE_VALUES.map((value) => ({ value, label: t(`fuel.tripTypes.${value}`) }))}
+                    />
+                  </Field>
+                </div>
+
+                {/* Outside temp. The backend stores Celsius, and RHF holds that
+                    canonical value while this box holds the text in
+                    `units.temperature`, read in the user's language on each change.
+                    It's still the one origin `acceptUnitField` can't take: the other
+                    three hold display values the origin settles at submit, and
+                    moving this one over would change what the schema's -60..70
+                    range means. Text that isn't a number goes in as INVALID_NUMBER
+                    so the error shows instead of the reading quietly going away. */}
+                <Field id="outside_temp_display" label={t('fuel.outsideTemp')} unit={u.temperature.label} error={errors.outside_temp_c}>
+                  <NumberInput
+                    id="outside_temp_display"
+                    value={outsideTempDisplay}
+                    onChange={(e) => {
+                      const raw = e.target.value
+                      setOutsideTempDisplay(raw)
+                      // A lone sign is a negative on its way, so no error yet. It's
+                      // still not a number, so a save with it left there is refused.
+                      if (/^\s*[+-]\s*$/.test(raw)) {
+                        clearErrors('outside_temp_c')
+                        setValue('outside_temp_c', INVALID_NUMBER as unknown as number)
+                        return
+                      }
+                      // Re-typing the seeded reading isn't an edit of the quantity,
+                      // so it hands back the stored Celsius, not a round trip.
+                      const next =
+                        parseDecimalInput(raw, getActiveLocale()).kind === 'invalid'
+                          ? INVALID_NUMBER
+                          : (canonicalFromTypedUnitField(raw, unitOrigins.outside_temp_c, u.temperature) ?? undefined)
+                      setValue('outside_temp_c', next as unknown as number, { shouldValidate: true })
+                    }}
+                    invalid={!!errors.outside_temp_c}
+                    disabled={isSubmitting}
+                    parsedOnChange
+                  />
+                </Field>
+
+                {/* OBC subsection — box + buttons retokenized (G4c). B9: these three are
+                    genuine USER-INPUT fields (not display-of-canonical), so they compose
+                    <Input> inside <Field> (M1).
+
+                    The two numeric ones are UNIT-BEARING. Storage is L/100km and km/h,
+                    but the reading the user copies off their trip computer is in
+                    `units.consumption` and `units.speed`, so the labels come from those
+                    tokens and both fields go through the origin-preserving pair. This
+                    note used to say the round trip was canonical-symmetric and that no
+                    conversion was needed in either direction; that claim is what let an
+                    MPH client type 60 and have 60 km/h stored, a 38% error on a field
+                    nothing on the screen said was metric. THE SURFACE survived three
+                    phases because it reports to neither leg of the units gate: it holds
+                    no numeric literal and calls no formatter, so nothing enumerated it.
+
+                    `obc_trip_duration_s` genuinely is invariant — seconds are not one of
+                    the ten quantities — so it keeps a bare label and its own rendering. */}
+                <div className="rounded-md border border-border bg-surface-2 p-3 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-sm font-medium text-text">{t('fuel.obcTitle')}</h4>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      icon={Sparkles}
+                      onClick={fetchObcSuggestion}
+                      disabled={!obcAvailable || obcLoading || isSubmitting}
+                      title={!obcAvailable ? t('fuel.obcAutoFillHint') : undefined}
+                      loading={obcLoading}
+                    >
+                      {obcLoading ? t('common:loading') : t('fuel.obcAutoFill')}
+                    </Button>
+                  </div>
+                  <p className="text-xs text-text-mute">{t('fuel.obcHint')}</p>
+
+                  {obcSuggestion && (
+                    <div className="rounded-md border border-(--accent-line) bg-(--accent-soft) p-2 flex items-center justify-between gap-2">
+                      {/* The suggestion is canonical on the wire, so it is
+                          rendered through the same tokens the fields below are
+                          labelled with. A preview in L/100km over a field
+                          labelled MPG is the same-screen disagreement, and this
+                          line is what the user is being asked to approve.
+
+                          Two of the three `?? '—'` markers that used to be here
+                          went as a side effect: `format` carries its own absent
+                          marker. The third is the trip duration, which is
+                          seconds and has no formatter, so it borrows the same
+                          constant rather than a matching literal that could
+                          drift away from its two neighbours. */}
+                      <div id="obc_suggestion_preview" className="text-xs text-text">
+                        {u.consumption.format(readNumber(obcSuggestion.obc_l_per_100km))} ·{' '}
+                        {u.speed.format(readNumber(obcSuggestion.obc_avg_speed_kmh))} · s:{' '}
+                        {obcSuggestion.obc_trip_duration_s ?? NOT_AVAILABLE}
+                      </div>
+                      <div className="flex gap-1">
+                        <Button size="sm" variant="primary" onClick={acceptObcSuggestion}>{t('fuel.obcSuggestionAccept')}</Button>
+                        <Button size="sm" variant="secondary" onClick={() => setObcSuggestion(null)}>{t('fuel.obcSuggestionDismiss')}</Button>
+                      </div>
+                    </div>
+                  )}
+
+                  {obcMessage && <p className="text-xs text-text-mute">{obcMessage}</p>}
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <Field id="obc_l_per_100km" label={t('fuel.obcConsumption')} unit={u.consumption.label} error={errors.obc_l_per_100km}>
+                      <NumberInput id="obc_l_per_100km" {...registerDecimal(register, 'obc_l_per_100km')} invalid={!!errors.obc_l_per_100km} disabled={isSubmitting} />
+                    </Field>
+                    <Field id="obc_avg_speed_kmh" label={t('fuel.obcAvgSpeed')} unit={u.speed.label} error={errors.obc_avg_speed_kmh}>
+                      <NumberInput id="obc_avg_speed_kmh" {...registerDecimal(register, 'obc_avg_speed_kmh')} invalid={!!errors.obc_avg_speed_kmh} disabled={isSubmitting} />
+                    </Field>
+                    <Field id="obc_trip_duration_s" label={t('fuel.obcDuration')} error={errors.obc_trip_duration_s}>
+                      <Input type="text" id="obc_trip_duration_s" inputMode="text" placeholder={t('fuelRecordForm.obcDurationPlaceholder')} {...register('obc_trip_duration_s')} invalid={!!errors.obc_trip_duration_s} disabled={isSubmitting} />
+                    </Field>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <Field id="notes" label={t('common:notes')} error={errors.notes}>
+            <Textarea id="notes" rows={3} {...register('notes')} placeholder={t('common:additionalNotes')} invalid={!!errors.notes} disabled={isSubmitting} />
+          </Field>
+        </form>
+
+        <AddressBookQuickAddModal
+          isOpen={quickAddOpen}
+          nested
+          onClose={() => setQuickAddOpen(false)}
+          initialName={quickAddName}
+          poiCategory="gas_station"
+          title={t('fuel.addStation')}
+          onAdded={(entry) => {
+            handleStationSelect(entry)
+            setStationText(entry.business_name || entry.name || '')
+          }}
+        />
+    </FormModalWrapper>
+  )
+}
+
+// Pins its units for as long as it is open (R4).
+export default withUnitSession(FuelRecordForm)

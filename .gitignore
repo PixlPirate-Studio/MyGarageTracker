@@ -1,0 +1,182 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+# Anchored: an unanchored lib/ swallows frontend/src/lib.
+/lib/
+/lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environments
+venv/
+env/
+ENV/
+.venv
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Testing
+.pytest_cache/
+backend/pytest-shard-report*.json
+.coverage
+htmlcov/
+frontend/coverage/
+frontend/.vitest/
+.tox/
+.nox/
+coverage.xml
+coverage.json
+*.cover
+.hypothesis/
+
+# Playwright
+frontend/test-results/
+frontend/playwright-report/
+frontend/e2e/.auth/
+.pw-browsers/
+
+# Node / Frontend
+node_modules/
+dist/
+build/
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+.pnpm-debug.log*
+
+# IDEs and Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.sublime-project
+*.sublime-workspace
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+.pydevproject
+
+# OS Files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# MyGarage Specific
+data/
+# Keep packaged static data (reminder packs, etc.) under the app tree
+!backend/app/data/
+!backend/app/data/**
+# ...but never bytecode: the ** negation above would re-include it.
+backend/app/data/**/__pycache__/
+*.db
+*.db-shm
+*.db-wal
+secret.key
+uploads/
+attachments/
+photos/
+documents/
+
+# Environment Variables
+.env
+.env.production
+
+# Logs
+logs/
+*.log
+
+# Database Backups
+backups/
+*.sql
+*.dump
+
+# Exception: migration baseline dumps are committed (used by PG migration tests)
+!backend/tests/migrations/baselines/*.sql
+
+# Docker
+docker-compose.override.yml
+compose.yaml
+compose.dev.yaml
+
+# Alembic (migrations)
+alembic.ini
+
+# Jupyter Notebooks (if used for analysis)
+.ipynb_checkpoints/
+*.ipynb
+
+# Linters / Type Checkers
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.ruff_cache/
+.pyright/
+
+# Pyre type checker
+.pyre/
+
+# pytype static type analyzer
+.pytype/
+
+# Cython debug symbols
+cython_debug/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# npm artifacts (frontend uses Bun) — applies at any depth
+/package.json
+/package-lock.json
+frontend/package-lock.json
+
+# Agent instruction files (local-only, not for the public repo)
+CLAUDE.md
+.claude/
+.pw-browsers/
+
+# superpowers SDD scratch (ledger, briefs, review packages)
+.superpowers/
+
+# Unit-gate transient artefacts. The corpus and the selftest create and remove
+# these; a leftover means a run was killed, and both scripts now REFUSE to start
+# rather than delete one, so it must never be committed by accident.
+frontend/scripts/.units-gate.lock
+frontend/scripts/__units_corpus__.tsx
+frontend/scripts/__units_scope_probe__.tsx
+# mutation_harness_selftest.py's own fixtures, which land in src/ rather than
+# scripts/ because the harness it certifies walks src/.
+frontend/src/__selftest_fixture__.ts
+frontend/src/__tests__/__selftest_fixture__.test.ts
+*.mutant.generated.ts
+*.mutant.generated.js

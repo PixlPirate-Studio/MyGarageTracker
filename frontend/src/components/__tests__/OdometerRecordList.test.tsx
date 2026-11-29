@@ -1,0 +1,171 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, within, fireEvent } from '@testing-library/react'
+import { makeUnitFormat } from '../../utils/unitFormat'
+import { METRIC_UNITS } from '../../__tests__/factories'
+import type { OdometerRecord } from '../../types/odometer'
+
+const useOdometerRecordsMock = vi.fn()
+const deleteMutate = vi.fn()
+const importMutate = vi.fn()
+
+vi.mock('../../hooks/queries/useOdometerRecords', () => ({
+  useOdometerRecords: () => useOdometerRecordsMock(),
+  useDeleteOdometerRecord: () => ({ mutate: deleteMutate, isPending: false, variables: undefined }),
+  useImportOdometerCSV: () => ({ mutate: importMutate, isPending: false }),
+}))
+vi.mock('../../services/api', () => ({ default: { get: vi.fn() } }))
+vi.mock('../../hooks/useUnitPreference', () => ({
+  useUnitPreference: () => ({
+    system: 'metric',
+    showBoth: false,
+    gallonStandard: 'us',
+    // The RESOLVED set, not just the collapsed system: this component reads
+    // its distance through `useUnitFormat()`, which closes over `units`.
+    units: METRIC_UNITS,
+  }),
+}))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+import { toast } from 'sonner'
+
+import OdometerRecordList from '../OdometerRecordList'
+import { answerConfirm, withConfirm } from '../../__tests__/confirmHelpers'
+
+const record = { id: 1, vin: 'V1', date: '2026-03-01', odometer_km: '80467', notes: 'road trip' } as unknown as OdometerRecord
+const livelink = { id: 2, vin: 'V1', date: '2026-03-02', odometer_km: '80500', notes: null, source: 'livelink' } as unknown as OdometerRecord
+const onAddClick = vi.fn()
+const onEditClick = vi.fn()
+const PROPS = { vin: 'V1', onAddClick, onEditClick }
+const table = () => screen.getByRole('table', { name: 'odometerList.tableCaption' })
+
+/**
+ * The rendering oracle, through the SAME resolved adapter the component uses.
+ *
+ * Task 6 deleted `UnitFormatter.formatDistance`; these cases were never about
+ * the binary system, only about which DOM node the value lands in, so the
+ * oracle moves to `makeUnitFormat(METRIC_UNITS).distance` and the strings are
+ * unchanged (`80,467 km`, `80,500 km`).
+ */
+const km = (canonical: number): string => makeUnitFormat(METRIC_UNITS).distance.format(canonical)
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  // latest (80500) is deliberately DISTINCT from the single row (80467) so the hero
+  // test proves the hero binds to latest_odometer_km, not to a row value.
+  useOdometerRecordsMock.mockReturnValue({ data: { records: [record], latest_odometer_km: '80500' }, isLoading: false, error: null })
+})
+
+describe('OdometerRecordList — DataTable rows scoped to the named table', () => {
+  it('renders the mileage cell INSIDE the named table and the unit-aware header (fails if the DataTable/caption is dropped or the mileage column vanishes; scoping stops the hero tile from satisfying it)', () => {
+    render(<OdometerRecordList {...PROPS} />, { wrapper: withConfirm })
+    // the row value renders as "80,467 km"; the hero shows
+    // the DISTINCT latest (80500) and lives OUTSIDE the table, so within(table()) proves
+    // the row CELL renders (scoping stops the hero tile from satisfying it).
+    expect(within(table()).getByText(km(80467))).toBeInTheDocument()
+    // The header uses the unit-aware KEY (not a hardcoded "Mileage (km)" literal).
+    expect(within(table()).getByRole('columnheader', { name: 'odometerRecordList.mileageColumn' })).toBeInTheDocument()
+  })
+
+  it('renders the EXACT latest-mileage value inside the hero card, and the hero lives OUTSIDE the table (fails if the hero value is dropped, wrong, unformatted, or leaks into the table)', () => {
+    render(<OdometerRecordList {...PROPS} />, { wrapper: withConfirm })
+    // The hero label <p> and its <Mono size="2xl"> value are siblings in one <div>;
+    // scope to that container and assert the exact formatted LATEST (80500 ≠ the row's
+    // 80467), proving the hero shows the latest value, not merely that a label exists.
+    const hero = screen.getByText('odometerList.latestMileage').parentElement as HTMLElement
+    expect(within(hero).getByText(km(80500))).toBeInTheDocument()
+    // and the hero label never appears inside the table.
+    expect(within(table()).queryByText('odometerList.latestMileage')).not.toBeInTheDocument()
+  })
+})
+
+describe('OdometerRecordList — LiveLink source badge', () => {
+  it('renders the info badge on the livelink row and NOT on the ordinary row (fails if the badge is always-/never-shown, sits on the wrong row, or loses its accessible text)', () => {
+    useOdometerRecordsMock.mockReturnValue({ data: { records: [record, livelink], latest_odometer_km: '80500' }, isLoading: false, error: null })
+    render(<OdometerRecordList {...PROPS} />, { wrapper: withConfirm })
+    // Identify each row by content unique to it: the ordinary row by its notes,
+    // the livelink row by its distinct mileage (80500, scoped inside the table so the
+    // hero's 80500 does not interfere).
+    const ordinaryRow = within(table()).getByText('road trip').closest('tr') as HTMLElement
+    const livelinkRow = within(table()).getByText(km(80500)).closest('tr') as HTMLElement
+    expect(within(livelinkRow).getByText('odometerRecordList.autoTrackedByLiveLink')).toBeInTheDocument()
+    expect(within(ordinaryRow).queryByText('odometerRecordList.autoTrackedByLiveLink')).not.toBeInTheDocument()
+  })
+})
+
+describe('OdometerRecordList — row actions + empty state', () => {
+  it('clicking row Edit calls onEditClick with THE WHOLE record (fails if edit is unwired or passes a truncated object)', () => {
+    render(<OdometerRecordList {...PROPS} />, { wrapper: withConfirm })
+    fireEvent.click(within(table()).getByRole('button', { name: 'common:edit' }))
+    expect(onEditClick).toHaveBeenCalledWith(record)
+  })
+
+  it('clicking row Delete (confirm accepted) calls the delete mutation with the record id (fails if delete is unwired or the confirm gate is dropped)', async () => {
+    render(<OdometerRecordList {...PROPS} />, { wrapper: withConfirm })
+    fireEvent.click(within(table()).getByRole('button', { name: 'common:delete' }))
+    await answerConfirm('confirm', 'odometerList.confirmDelete')
+    expect(deleteMutate).toHaveBeenCalledWith(1, expect.anything())
+  })
+
+  it('with zero records, the empty-state CTA fires onAddClick (fails if the CTA is unwired or the title text changes)', () => {
+    useOdometerRecordsMock.mockReturnValue({ data: { records: [], latest_odometer_km: null }, isLoading: false, error: null })
+    render(<OdometerRecordList {...PROPS} />, { wrapper: withConfirm })
+    expect(screen.getByText('odometerList.noRecords')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'odometerList.addFirstReading' }))
+    expect(onAddClick).toHaveBeenCalled()
+  })
+})
+
+describe('OdometerRecordList: the CSV import toast', () => {
+  it('a clean import toast keeps the default duration (control: passes on c304a690)', () => {
+    importMutate.mockImplementation((_form: FormData, options: { onSuccess: (r: unknown) => void }) =>
+      options.onSuccess({ success_count: 1, skipped_count: 0, error_count: 0, errors: [], warnings: [] }),
+    )
+    const { container } = render(<OdometerRecordList {...PROPS} />, { wrapper: withConfirm })
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!
+    fireEvent.change(input, { target: { files: [new File(['Date\n'], 'odometer.csv')] } })
+    expect(toast.success).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(toast.success).mock.calls[0][1]?.duration).toBeUndefined()
+  })
+
+  it('appends the warnings to the summary (J2)', () => {
+    importMutate.mockImplementation((_form: FormData, options: { onSuccess: (r: unknown) => void }) =>
+      options.onSuccess({
+        success_count: 1,
+        skipped_count: 0,
+        error_count: 0,
+        errors: [],
+        warnings: ['Row 2: kept as text'],
+      }),
+    )
+    const { container } = render(<OdometerRecordList {...PROPS} />, { wrapper: withConfirm })
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!
+    fireEvent.change(input, { target: { files: [new File(['Date\n'], 'odometer.csv')] } })
+    // main: 'odometerRecordList.importCompleted', the warning dropped
+    // c304a690: no options, so sonner's 4s for a list
+    expect(toast.success).toHaveBeenCalledWith(
+      'odometerRecordList.importCompleted - odometerRecordList.importWarningsLabel: Row 2: kept as text',
+      { duration: 10_000 },
+    )
+  })
+
+  it('caps each list at five plus a more-count, errors before warnings', () => {
+    importMutate.mockImplementation((_form: FormData, options: { onSuccess: (r: unknown) => void }) =>
+      options.onSuccess({
+        success_count: 7,
+        skipped_count: 0,
+        error_count: 1,
+        errors: ['Row 9: bad date'],
+        warnings: ['w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7'],
+      }),
+    )
+    const { container } = render(<OdometerRecordList {...PROPS} />, { wrapper: withConfirm })
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!
+    fireEvent.change(input, { target: { files: [new File(['Date\n'], 'odometer.csv')] } })
+    // Before: warnings first, and all seven of them.
+    expect(toast.error).toHaveBeenCalledWith(
+      'odometerRecordList.importCompleted' +
+        ' - odometerRecordList.importErrorsLabel: Row 9: bad date' +
+        ' - odometerRecordList.importWarningsLabel: w1, w2, w3, w4, w5, vehicles:detail.misc.importMoreCount',
+      { duration: 10_000 },
+    )
+  })
+})

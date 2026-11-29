@@ -1,0 +1,77 @@
+{
+  "name": "MyGarage - Vehicle Maintenance Tracker",
+  "short_name": "MyGarage",
+  "description": "Self-hosted vehicle maintenance tracking application",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#07090c",
+  "theme_color": "#0b0e13",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["productivity", "utilities"],
+  "screenshots": [],
+  "shortcuts": [
+    {
+      "name": "Add Service Record",
+      "short_name": "Service",
+      "description": "Quickly add a service record",
+      "url": "./quick-entry?action=add-service",
+      "icons": [
+        {
+          "src": "./icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Add Fuel Record",
+      "short_name": "Fuel",
+      "description": "Quickly add a fuel record",
+      "url": "./quick-entry?action=add-fuel",
+      "icons": [
+        {
+          "src": "./icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Log Odometer",
+      "short_name": "Odometer",
+      "description": "Quickly log an odometer reading",
+      "url": "./quick-entry?action=odometer",
+      "icons": [
+        {
+          "src": "./icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Log Engine Hours",
+      "short_name": "Hours",
+      "description": "Quickly log an engine-hours reading",
+      "url": "./quick-entry?action=hours",
+      "icons": [
+        {
+          "src": "./icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

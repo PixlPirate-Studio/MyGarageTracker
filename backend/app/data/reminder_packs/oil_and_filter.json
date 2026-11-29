@@ -1,0 +1,30 @@
+{
+  "id": "oil_and_filter",
+  "name": "Oil & Filter Service",
+  "description": "DIY engine oil and oil filter change — typically every 8,000 km or 6 months.",
+  "vehicle_types": [
+    "Car",
+    "Truck",
+    "SUV",
+    "Motorcycle",
+    "Hybrid",
+    "RV"
+  ],
+  "reminders": [
+    {
+      "key": "oil_filter",
+      "maintenance_type": "engine_oil_filter",
+      "title": "Oil & Filter Change",
+      "interval_km": 8000,
+      "interval_months": 6,
+      "notes": "Replace engine oil and oil filter together."
+    },
+    {
+      "key": "drain_plug_washer",
+      "maintenance_type": "drain_plug_washer",
+      "title": "Inspect Drain Plug Washer",
+      "interval_months": 6,
+      "notes": "Replace crush washer if required by your vehicle."
+    }
+  ]
+}

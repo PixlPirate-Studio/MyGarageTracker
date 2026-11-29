@@ -1,0 +1,713 @@
+{
+  "save": "Save",
+  "cancel": "Cancel",
+  "close": "Close",
+  "delete": "Delete",
+  "edit": "Edit",
+  "add": "Add",
+  "loading": "Loading...",
+  "error": "Error",
+  "success": "Success",
+  "back": "Back",
+  "next": "Next",
+  "search": "Search",
+  "required": "Required",
+  "optional": "Optional",
+  "yes": "Yes",
+  "no": "No",
+  "ok": "OK",
+  "unknown": "Unknown",
+  "revoke": "Revoke",
+  "regenerate": "Regenerate",
+  "restore": "Restore",
+  "continue": "Continue",
+  "register": {
+    "subtitle": "Set up your MyGarage account",
+    "username": "Username",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Create Account",
+    "hasAccount": "Already have an account?",
+    "loginLink": "Sign in"
+  },
+  "username": "Username",
+  "password": "Password",
+  "email": "Email",
+  "login": {
+    "subtitle": "Enter your credentials to access your garage",
+    "usernameOrEmail": "Username",
+    "password": "Password",
+    "submit": "Sign In",
+    "noAccount": "Don't have an account?",
+    "registerLink": "Register here",
+    "oidcSignIn": "Sign in with {{provider}}",
+    "continueWithPassword": "Or continue with password",
+    "signInAction": "sign in",
+    "ssoError": {
+      "account_disabled": "User account is disabled",
+      "email_linked_elsewhere": "This email belongs to an account that is linked to a different sign-in. Ask an administrator to allow an SSO relink for it.",
+      "email_no_password": "An account with this email exists but has no password to confirm it. Ask an administrator to allow an SSO relink for it.",
+      "username_linked_elsewhere": "This username belongs to an account that is linked to a different sign-in. Ask an administrator to allow an SSO relink for it.",
+      "username_no_password": "An account with this username exists but has no password to confirm it. Ask an administrator to allow an SSO relink for it.",
+      "no_account": "No MyGarage account matches this sign-in, and automatic account creation is off. Ask an administrator to create your account.",
+      "cancelled": "Sign-in was cancelled.",
+      "expired": "This sign-in took too long or was already used. Please try again.",
+      "failed": "Single sign-on didn't work. Please try again, or ask an administrator to check the SSO settings.",
+      "rate_limited": "Too many sign-in attempts. Wait a minute, then try again."
+    }
+  },
+  "oidc": {
+    "success": "Authentication successful!",
+    "redirecting": "Redirecting to your garage...",
+    "linkAccount": "Link Account",
+    "linkDescription": "Link your existing account with your SSO identity"
+  },
+  "auth": {
+    "tagline": "Self-hosted vehicle maintenance tracker"
+  },
+  "addressBook": {
+    "title": "Address Book",
+    "subtitle": "Service shops, parts suppliers, dealers, and other contacts",
+    "searchPlaceholder": "Search contacts...",
+    "categoryService": "Service",
+    "categoryParts": "Parts",
+    "categoryDealer": "Dealer",
+    "categoryInsurance": "Insurance",
+    "addContact": "Add Contact",
+    "addFirstContact": "Add Your First Contact",
+    "editContact": "Edit Contact",
+    "loading": "Loading contacts...",
+    "noContacts": "No contacts yet.",
+    "noMatchingContacts": "No contacts match your filters.",
+    "confirmDelete": "Delete this contact?",
+    "businessName": "Business Name",
+    "contactName": "Contact Name",
+    "category": "Category",
+    "selectCategory": "Select a category...",
+    "email": "Email",
+    "phone": "Phone",
+    "website": "Website",
+    "streetAddress": "Street Address",
+    "city": "City",
+    "state": "State",
+    "statePlaceholder": "State / region",
+    "zipCode": "ZIP Code",
+    "notes": "Notes",
+    "notesPlaceholder": "Additional notes about this contact...",
+    "categoryRvPark": "RV Park",
+    "categoryGasStation": "Gas Station",
+    "categoryAll": "All",
+    "filterByCategory": "Filter by category",
+    "editContactNamed": "Edit {{name}}",
+    "saveChanges": "Save Changes",
+    "saveAction": "save the contact",
+    "deleteAction": "delete the contact"
+  },
+  "supplies": {
+    "title": "Supplies",
+    "subtitle": "Track fluids, filters, and parts on hand: purchases, usage, and running cost",
+    "addSupply": "Add Supply",
+    "addFirstSupply": "Add Your First Supply",
+    "editSupply": "Edit Supply",
+    "loading": "Loading supplies...",
+    "noSupplies": "No supplies yet.",
+    "showArchived": "Show Archived",
+    "archived": "Archived",
+    "searchSupplies": "Search supplies...",
+    "showingResults": "Showing {{shown}} of {{total}} supplies",
+    "clearFilters": "Clear filters",
+    "filterByCategory": "Filter by category",
+    "allCategories": "All categories",
+    "filterByVehicle": "Filter by vehicle",
+    "allVehicles": "All vehicles",
+    "sharedVehicle": "Shared",
+    "outOfStock": "Out of stock",
+    "noMatches": "No supplies match the current filters",
+    "sortSupplies": "Sort supplies",
+    "sortTrigger": "Sort: {{label}}",
+    "sortByName": "Name",
+    "sortByLowestStock": "Lowest stock first",
+    "sortByCategory": "Category",
+    "groupSupplies": "Group supplies",
+    "groupTrigger": "Group: {{label}}",
+    "groupNone": "None",
+    "groupByCategory": "Category",
+    "groupByVehicle": "Vehicle",
+    "noCategory": "No category",
+    "gridView": "Grid view",
+    "listView": "List view",
+    "tableCaption": "Supplies inventory",
+    "confirmDelete": "Delete this supply?",
+    "deleted": "Supply deleted",
+    "name": "Name",
+    "unitType": "Unit Type",
+    "unitTypeVolume": "Volume",
+    "unitTypeCount": "Count",
+    "unitTypeImmutable": "Unit type can't be changed after a supply is created.",
+    "volumeUnit": "Unit",
+    "volumeUnitHint": "Changing the unit doesn't change the amount on hand.",
+    "volumeUnits": {
+      "mL": "Milliliters (mL)",
+      "fl_oz_us": "US fluid ounces (fl oz)",
+      "fl_oz_uk": "UK fluid ounces (fl oz)",
+      "qt_us": "US quarts (qt)",
+      "qt_uk": "UK quarts (qt)"
+    },
+    "partNumber": "Part Number",
+    "barcode": "Barcode",
+    "scanBarcode": "Scan",
+    "barcodeManualPrompt": "Barcode scanning isn’t supported in this browser. Enter the barcode manually:",
+    "barcodeNotFound": "No barcode found in that image",
+    "barcodeScanError": "Failed to scan barcode",
+    "category": "Category",
+    "vehicle": "Vehicle",
+    "sharedAcrossVehicles": "Shared across all vehicles",
+    "onHand": "On Hand",
+    "avgUnitCost": "Avg. Unit Cost",
+    "avgCostPerUnit": "Avg. Cost/{{unit}}",
+    "avgCostValuePerUnit": "{{value}}/{{unit}}",
+    "estimated": "Estimated",
+    "estimatedHint": "Estimated costs use the supply's average because no purchase dated on or before the visit was logged. They update once one is.",
+    "negativeWarning": "Logged usage exceeds recorded purchases",
+    "activeToggle": "Active (uncheck to archive)",
+    "viewHistory": "View history",
+    "saveAction": "save the supply",
+    "history": {
+      "title": "History: {{name}}",
+      "loading": "Loading history...",
+      "empty": "No purchases or usage logged yet.",
+      "ledger": "Ledger",
+      "purchase": "Purchase",
+      "adjustment": "Adjustment",
+      "job": "Job",
+      "balance": "Balance",
+      "serviceVisitDate": "Visit date",
+      "downloadReceipt": "Download receipt",
+      "deleteReceipt": "Delete receipt",
+      "confirmDeleteReceipt": "Delete this receipt?",
+      "receiptDeleted": "Receipt deleted",
+      "chooseReceipt": "Attach receipt",
+      "uploadReceipt": "Upload",
+      "receiptUploaded": "Receipt uploaded",
+      "deletePurchase": "Delete purchase",
+      "confirmDeletePurchase": "Delete this purchase? This also removes its receipt.",
+      "purchaseDeleted": "Purchase deleted",
+      "deleteAdjustment": "Delete adjustment",
+      "confirmDeleteAdjustment": "Delete this adjustment?",
+      "adjustmentDeleted": "Adjustment deleted",
+      "logPurchase": "Log Purchase",
+      "logAdjustment": "Log Adjustment",
+      "quantity": "Quantity",
+      "quantityRequired": "Enter a quantity greater than 0",
+      "quantityTooSmall": "Too small to store: converts to less than 1 mL",
+      "quantityWholeNumber": "This supply is counted, so enter a whole number",
+      "supplier": "Supplier",
+      "noSupplier": "No supplier",
+      "receipt": "Receipt (optional)",
+      "purchaseLogged": "Purchase logged",
+      "adjustmentLogged": "Adjustment logged",
+      "adjustmentHint": "Records stock removed outside of a service job (e.g. spillage, gifted, discarded).",
+      "logPurchaseAction": "log the purchase",
+      "logAdjustmentAction": "log the adjustment",
+      "downloadAction": "download the receipt",
+      "purchaseDeleteAction": "delete the purchase",
+      "receiptDeleteAction": "delete the receipt",
+      "receiptUploadAction": "upload the receipt",
+      "adjustmentDeleteAction": "delete the adjustment",
+      "loadAction": "load history"
+    },
+    "usedTab": {
+      "title": "Supplies Used",
+      "count": "{{count}} supply usages logged",
+      "loading": "Loading supplies used...",
+      "empty": "No supplies logged for this vehicle yet.",
+      "quantity": "Quantity",
+      "viewVisit": "View service visit",
+      "loadAction": "load supplies used"
+    },
+    "deleteAction": "delete the supply",
+    "loadAction": "load supplies"
+  },
+  "poiFinder": {
+    "title": "Find Points of Interest",
+    "subtitle": "Discover auto shops, EV charging, fuel, and RV services nearby",
+    "categories": "Categories",
+    "searchRadius": "Search Radius",
+    "recentlyUsed": "Recently Used",
+    "useMyLocation": "Use My Location",
+    "enableCategory": "Enable at least one category to search",
+    "searching": "Searching nearby...",
+    "searchingHint": "This may take a few seconds depending on your provider.",
+    "newSearch": "New Search",
+    "noPOIsFound": "No points of interest found",
+    "noPOIsHint": "Try a larger radius or enable more categories.",
+    "or": "or",
+    "addressPlaceholder": "Search by address (city, postal code, etc.)",
+    "searchByAddress": "Search by address",
+    "addressTooShort": "Enter an address (≥2 characters)",
+    "addressNotFound": "No results for that address",
+    "geocodeAction": "geocode the address",
+    "categoryAutoShops": "Auto Shops",
+    "categoryEvCharging": "EV Charging",
+    "categoryGasStations": "Gas Stations",
+    "categoryPropane": "Propane",
+    "categoryRvShops": "RV Shops",
+    "usedTimes": "Used {{count}} time(s)",
+    "foundCount": "Found {{count}} POI(s)",
+    "source": "Source",
+    "geolocationUnsupported": "Geolocation is not supported by your browser",
+    "locationFailed": "Failed to get your location",
+    "locationDenied": "Location permission denied. Please enable location access in your browser settings.",
+    "locationUnavailable": "Location information is unavailable.",
+    "locationTimeout": "Location request timed out.",
+    "searchAction": "search for points of interest",
+    "saveAction": "save the point of interest",
+    "savedToAddressBook": "{{name}} saved to address book!"
+  },
+  "about": {
+    "title": "About",
+    "subtitle": "Learn more about MyGarage",
+    "tagline": "Self-hosted vehicle maintenance tracker for the homelab community",
+    "whatIsTitle": "What is MyGarage?",
+    "whatIsDescription1": "MyGarage is a self-hosted vehicle maintenance tracker that keeps every detail of your fleet (fuel-ups, service visits, fluids, registrations, warranties, recalls, and notes) in one place under your control.",
+    "whatIsDescription2": "Designed for the homelab community, MyGarage runs on your own infrastructure with no third-party data sharing or telemetry. Your vehicle data stays yours.",
+    "whyTitle": "Why MyGarage?",
+    "privacyFirst": "Privacy First",
+    "privacyFirstDesc": "Your data lives on your hardware. No external servers, no analytics, no surprise integrations.",
+    "databaseSettings": "Database Settings",
+    "databaseSettingsDesc": "Choose SQLite (default) for simple homelab use or PostgreSQL for multi-user deployments. Migrations apply automatically on startup.",
+    "multiNotifications": "Multi-Channel Notifications",
+    "multiNotificationsDesc": "Get reminded about maintenance through Discord, Slack, Telegram, ntfy, Gotify, Pushover, Matrix or email, wherever fits your homelab.",
+    "comprehensiveTracking": "Comprehensive Tracking",
+    "comprehensiveTrackingDesc": "Fuel economy, DEF usage, tire pressure history, scheduled maintenance, photos, documents, and live OBD-II telemetry, all covered.",
+    "builtWithAI": "Built with AI",
+    "builtWithAIDesc": "MyGarage is the result of a human-in-the-loop collaboration between Jamey and a team of AI assistants. Each agent specializes in a different part of the workflow.",
+    "claudeRole": "design, planning, code review, and implementation",
+    "operatorRole": "browser automation and UI verification",
+    "codexRole": "second-opinion code review and validation",
+    "poweredByNHTSA": "Powered by NHTSA",
+    "nhtsaDesc1": "VIN decoding, recall lookups, and safety data are all sourced from the U.S. National Highway Traffic Safety Administration's public APIs: free, official, and authoritative.",
+    "nhtsaDesc2": "Note: NHTSA data is most complete for vehicles sold in the United States.",
+    "learnMore": "Learn More",
+    "projectWebsite": "Project Website",
+    "githubRepo": "GitHub Repository",
+    "nhtsaVINSearch": "NHTSA VIN Search",
+    "vinDecoder": "VIN Decoder",
+    "madeWith": "Made with",
+    "forCommunity": "for the homelab community"
+  },
+  "errors": {
+    "generic": "Something went wrong. Please try again."
+  },
+  "footer": "MyGarage v{{version}} - Self-hosted vehicle maintenance tracker",
+  "active": "Active",
+  "additionalNotes": "Additional notes",
+  "admin": "Admin",
+  "amount": "Amount",
+  "appName": "MyGarage",
+  "autoCalculated": "Auto-calculated",
+  "characters": "characters",
+  "checkFields": "Please check these fields: {{fields}}",
+  "clear": "Clear",
+  "create": "Create",
+  "dashboard": "Dashboard",
+  "date": "Date",
+  "deleting": "Deleting...",
+  "enabled": "Enabled",
+  "endDate": "End Date",
+  "engineHours": "Engine Hours",
+  "inactive": "Inactive",
+  "installPrompt": {
+    "title": "Install MyGarage",
+    "description": "Add MyGarage to your home screen for quick access.",
+    "install": "Install"
+  },
+  "mileage": "Mileage",
+  "none": "None",
+  "notes": "Notes",
+  "previous": "Previous",
+  "processing": "Processing...",
+  "remove": "Remove",
+  "retry": "Retry",
+  "saving": "Saving...",
+  "select": "Select",
+  "selectType": "Select type",
+  "startDate": "Start Date",
+  "status": "Status",
+  "tip": "Tip",
+  "title": "Title",
+  "total": "Total",
+  "totalCost": "Total Cost",
+  "update": "Update",
+  "user": "User",
+  "relationships": {
+    "spouse": "Spouse/Partner",
+    "child": "Child",
+    "parent": "Parent",
+    "sibling": "Sibling",
+    "grandparent": "Grandparent",
+    "grandchild": "Grandchild",
+    "inLaw": "In-Law",
+    "friend": "Friend",
+    "other": "Other"
+  },
+  "familyCard": {
+    "actionFor": "{{action}}: {{name}}",
+    "allowSsoRelink": "Allow SSO relink for 30 minutes",
+    "cancelSsoRelink": "Cancel SSO relink",
+    "columnLastService": "Last Service",
+    "columnNextMaintenance": "Next Maintenance",
+    "columnVehicle": "Vehicle",
+    "deleteUser": "Delete user",
+    "disableUser": "Disable user",
+    "editUser": "Edit user",
+    "enableUser": "Enable user",
+    "hideFromDashboard": "Hide from dashboard",
+    "moveDown": "Move down",
+    "moveUp": "Move up",
+    "noMaintenanceScheduled": "No maintenance scheduled",
+    "noServiceRecords": "No service records",
+    "noVehicles": "No vehicles",
+    "relinkOpenUntil": "Relink open until {{time}}",
+    "resetPassword": "Reset password",
+    "showOnDashboard": "Show on dashboard"
+  },
+  "registerPage": {
+    "successTitle": "Registration Successful!",
+    "successAdminRedirect": "You are the admin! Redirecting to login...",
+    "successRedirect": "Your account has been created. Redirecting to login...",
+    "adminBadge": "You will be the admin!",
+    "usernamePlaceholder": "Choose a username",
+    "usernameHint": "At least 3 characters, letters, numbers, _ and - only",
+    "passwordPlaceholder": "Create a strong password",
+    "confirmPasswordLabel": "Confirm Password",
+    "confirmPasswordPlaceholder": "Confirm your password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "passwordStrength": "Password strength: {{strength}}",
+    "passwordRequirements": "Must have: 8+ chars, uppercase, lowercase, number, special char (!@#$...)",
+    "submitting": "Creating account...",
+    "createAccountAction": "create your account",
+    "strength": {
+      "weak": "Weak",
+      "medium": "Medium",
+      "strong": "Strong"
+    }
+  },
+  "loginPage": {
+    "usernamePlaceholder": "Enter your username or email",
+    "passwordPlaceholder": "Enter your password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "submitting": "Signing in..."
+  },
+  "linkAccountPage": {
+    "passwordPlaceholder": "Enter your password",
+    "cancel": "Cancel",
+    "linking": "Linking...",
+    "forgotPassword": "Forgot your password?",
+    "returnToLogin": "Return to login",
+    "missingToken": "Link token is missing. Please restart the login process.",
+    "passwordRequired": "Password is required",
+    "linkAction": "link the account"
+  },
+  "protectedRoute": {
+    "loadingAriaLabel": "Loading"
+  },
+  "addressBookPage": {
+    "businessNamePlaceholder": "ABC Auto Shop",
+    "contactNamePlaceholder": "John Doe",
+    "streetAddressPlaceholder": "123 Main Street",
+    "cityPlaceholder": "Springfield"
+  },
+  "poiCard": {
+    "categoryAutoShop": "Auto Shop",
+    "categoryRvShop": "RV Shop",
+    "categoryEvCharging": "EV Charging",
+    "categoryGasStation": "Gas Station",
+    "categoryPropane": "Propane",
+    "connectors": "Connectors",
+    "network": "Network",
+    "saveToAddressBook": "Save to address book",
+    "savedToAddressBook": "Saved to address book",
+    "source": "Source"
+  },
+  "addressBookQuickAdd": {
+    "title": "Add Address Book Entry",
+    "close": "Close",
+    "name": "Name",
+    "address": "Address (optional)",
+    "city": "City",
+    "state": "State",
+    "cancel": "Cancel",
+    "add": "Add",
+    "adding": "Adding...",
+    "addAction": "add the entry"
+  },
+  "addressBookAutocomplete": {
+    "placeholder": "Type to search...",
+    "clear": "Clear station",
+    "helperText": "Type at least 2 characters to search address book",
+    "noMatches": "No contacts found matching \"{{query}}\"",
+    "noMatchesInCategory": "No contacts found matching \"{{query}}\" in {{category}} category",
+    "addToAddressBook": "Add \"{{query}}\" to address book",
+    "searching": "Searching...",
+    "searchFailed": "Couldn't search the address book. Keep typing to try again."
+  },
+  "combobox": {
+    "results": "{{count}} results",
+    "results_one": "{{count}} result",
+    "results_other": "{{count}} results",
+    "searching": "Searching...",
+    "noResults": "No matches",
+    "searchFailed": "Search failed"
+  },
+  "exportMenu": {
+    "export": "Export"
+  },
+  "suppliesPage": {
+    "namePlaceholder": "Motor Oil 5W-30",
+    "categoryPlaceholder": "Fluids"
+  },
+  "errorBoundary": {
+    "title": "Something went wrong",
+    "description": "An unexpected error occurred. Please try refreshing the page or contact support if the problem persists.",
+    "tryAgain": "Try Again",
+    "goToDashboard": "Go to Dashboard"
+  },
+  "offlineBanner": {
+    "message": "You’re offline. Data shown may be from the last saved session."
+  },
+  "leafletMap": {
+    "yourLocation": "Your location"
+  },
+  "validation": {
+    "username": {
+      "required": "Username is required",
+      "minLength": "Username must be at least 3 characters",
+      "maxLength": "Username must be less than 100 characters",
+      "pattern": "Username can only contain letters, numbers, underscores, and hyphens"
+    },
+    "password": {
+      "required": "Password is required",
+      "minLength": "Password must be at least 8 characters long",
+      "maxLength": "Password must be less than 100 characters",
+      "uppercase": "Password must contain at least one uppercase letter",
+      "lowercase": "Password must contain at least one lowercase letter",
+      "digit": "Password must contain at least one digit",
+      "specialChar": "Password must contain at least one special character",
+      "confirmRequired": "Please confirm your password",
+      "mismatch": "Passwords do not match",
+      "invalid": "Invalid password"
+    },
+    "email": {
+      "required": "Email is required",
+      "invalid": "Invalid email address",
+      "maxLength": "Email must be less than 255 characters"
+    },
+    "serviceVisit": {
+      "insuranceClaimNumberTooLong": "Insurance claim number too long (max 50 characters)",
+      "invoiceNumberTooLong": "Invoice number too long (max 50 characters)",
+      "poNumberTooLong": "PO number too long (max 50 characters)",
+      "workOrderNumberTooLong": "Work order number too long (max 50 characters)"
+    },
+    "supply": {
+      "nameRequired": "Name is required",
+      "nameTooLong": "Name too long",
+      "unitTypeRequired": "Unit type is required",
+      "partNumberTooLong": "Part number too long",
+      "barcodeTooLong": "Barcode too long (max 64 characters)",
+      "categoryTooLong": "Category too long",
+      "notesTooLong": "Notes too long",
+      "volumeUnitInvalid": "Pick a unit from the list."
+    },
+    "tollTag": {
+      "countryRequired": "Choose a country, or Other if yours isn't listed",
+      "systemNameRequired": "Enter the toll system name",
+      "systemNameTooLong": "Toll system name too long (max 50 characters)",
+      "systemRequired": "Toll system is required",
+      "tagNumberRequired": "Tag number is required",
+      "tagNumberTooLong": "Tag number too long (max 50 characters)"
+    },
+    "financing": {
+      "categoryRequired": "Category is required"
+    },
+    "odometer": {
+      "negative": "Odometer cannot be negative",
+      "tooLarge": "Odometer value too large",
+      "invalid": "Enter a valid number",
+      "required": "Odometer is required"
+    },
+    "engineHours": {
+      "negative": "Engine hours cannot be negative",
+      "tooLarge": "Engine hours value too large",
+      "invalid": "Enter a valid number",
+      "required": "Engine hours are required"
+    },
+    "amount": {
+      "negative": "Amount cannot be negative",
+      "tooLarge": "Amount too large",
+      "invalid": "Enter a valid number",
+      "required": "Amount is required"
+    },
+    "volume": {
+      "negative": "Volume cannot be negative",
+      "tooLarge": "Volume too large",
+      "invalid": "Enter a valid number",
+      "required": "Volume is required"
+    },
+    "price": {
+      "negative": "Price cannot be negative",
+      "tooLarge": "Price too large",
+      "invalid": "Enter a valid number"
+    },
+    "kwh": {
+      "negative": "kWh cannot be negative",
+      "tooLarge": "kWh too large",
+      "invalid": "Enter a valid number"
+    },
+    "date": {
+      "required": "Date is required",
+      "invalidFormat": "Invalid date format"
+    },
+    "provider": {
+      "required": "Provider is required"
+    },
+    "policyNumber": {
+      "required": "Policy number is required"
+    },
+    "policyType": {
+      "required": "Policy type is required"
+    },
+    "description": {
+      "required": "Description is required",
+      "tooLong": "Description too long (max 500 characters)"
+    },
+    "notes": {
+      "tooLong": "Notes too long (max 1000 characters)"
+    },
+    "vendorName": {
+      "tooLong": "Vendor name too long (max 100 characters)"
+    },
+    "vin": {
+      "length": "VIN must be exactly 17 characters",
+      "invalidFormat": "Invalid VIN format"
+    },
+    "spotRental": {
+      "locationNameTooLong": "Location name too long (max 100 characters)"
+    },
+    "note": {
+      "titleTooLong": "Title too long (max 100 characters)",
+      "contentRequired": "Content is required",
+      "contentTooLong": "Content too long (max 10,000 characters)"
+    },
+    "def": {
+      "fillLevelNegative": "Fill level cannot be negative",
+      "fillLevelTooLarge": "Fill level cannot exceed 100%",
+      "fillLevelInvalid": "Enter a valid number"
+    },
+    "tankPair": {
+      "bothOrNeither": "Enter both the tank size and the number of tanks, or neither"
+    },
+    "tankQuantity": {
+      "negative": "Tank quantity must be greater than 0",
+      "tooLarge": "Tank quantity too large",
+      "invalid": "Enter a valid number",
+      "notWhole": "Tank quantity must be a whole number"
+    },
+    "vehicle": {
+      "yearNotWhole": "Year must be a whole number",
+      "yearTooEarly": "Year must be 1900 or later",
+      "yearTooLate": "Year must be 2100 or earlier",
+      "yearInvalid": "Enter a valid number",
+      "doorsNotWhole": "Doors must be a whole number",
+      "doorsNegative": "Doors cannot be negative",
+      "doorsTooLarge": "Doors value too large",
+      "doorsInvalid": "Enter a valid number",
+      "cylindersNotWhole": "Cylinders must be a whole number",
+      "cylindersNegative": "Cylinders cannot be negative",
+      "cylindersTooLarge": "Cylinders value too large",
+      "cylindersInvalid": "Enter a valid number",
+      "purchasePriceInvalid": "Enter a valid number",
+      "fiscalPowerNotWhole": "Fiscal power must be a whole number",
+      "fiscalPowerNegative": "Fiscal power cannot be negative",
+      "fiscalPowerTooLarge": "Fiscal power can be at most 200",
+      "fiscalPowerInvalid": "Enter a valid number",
+      "co2NotWhole": "CO₂ must be a whole number",
+      "co2Negative": "CO₂ cannot be negative",
+      "co2TooLarge": "CO₂ can be at most 999 g/km",
+      "co2Invalid": "Enter a valid number",
+      "powerKwNotWhole": "Power must be a whole number",
+      "powerKwNegative": "Power cannot be negative",
+      "powerKwTooLarge": "Power can be at most 2000 kW",
+      "powerKwInvalid": "Enter a valid number"
+    },
+    "recall": {
+      "campaignNumberTooLong": "Campaign number too long (max 20 characters)",
+      "componentRequired": "Component is required",
+      "componentTooLong": "Component description too long (max 200 characters)",
+      "summaryRequired": "Summary is required",
+      "summaryTooLong": "Summary too long (max 2,000 characters)",
+      "consequenceTooLong": "Consequence description too long (max 2,000 characters)",
+      "remedyTooLong": "Remedy description too long (max 2,000 characters)"
+    },
+    "fuel": {
+      "octaneTooSmall": "Octane must be at least 50",
+      "octaneTooLarge": "Octane cannot exceed 150",
+      "octaneInvalid": "Enter a whole-number octane rating",
+      "obcTripDurationFormat": "Use seconds (e.g. 8100), HH:MM (e.g. 2:15), or HH:MM:SS",
+      "obcNegative": "OBC value cannot be negative",
+      "obcTooLarge": "OBC value too large",
+      "obcInvalid": "Enter a valid number",
+      "outsideTempTooLow": "Outside temperature must be at least {{min}}",
+      "outsideTempTooHigh": "Outside temperature must be at most {{max}}",
+      "outsideTempInvalid": "Enter a valid number"
+    },
+    "tireSet": {
+      "nameRequired": "Name is required"
+    },
+    "document": {
+      "titleRequired": "Title is required"
+    }
+  },
+  "httpError": {
+    "status": {
+      "badRequest": "Invalid request. Please check your input.",
+      "unauthorized": "Session expired. Please log in again.",
+      "forbidden": "You do not have permission to perform this action.",
+      "notFound": "The requested resource was not found.",
+      "conflict": "This action conflicts with existing data.",
+      "unprocessable": "The submitted data could not be processed.",
+      "serverError": "An unexpected server error occurred.",
+      "badGateway": "Server is temporarily unavailable. Please try again.",
+      "serviceUnavailable": "Service temporarily unavailable. Please try again shortly.",
+      "gatewayTimeout": "Request timed out. Please try again."
+    },
+    "database": {
+      "conflict": "A record with this data already exists.",
+      "unavailable": "Database temporarily unavailable. Please try again."
+    },
+    "file": {
+      "forbidden": "Permission denied. Cannot access file.",
+      "notFound": "File not found.",
+      "serverError": "Error accessing file."
+    },
+    "externalApi": {
+      "unavailable": "External service unavailable. Please try again later.",
+      "timeout": "External service timed out. Please try again."
+    },
+    "network": "Network error. Please check your connection.",
+    "generic": "An error occurred.",
+    "unexpected": "An unexpected error occurred.",
+    "actionFailed": "Failed to {{action}}. {{message}}",
+    "actionFailedCheckInput": "Failed to {{action}}. Please check your input."
+  },
+  "mustNotBeNegative": "Cannot be negative",
+  "mustBeANumber": "Enter a number",
+  "tooManyDecimals": "At most {{count}} decimal places",
+  "ofMax": "{{value}} of {{max}}",
+  "numberInput": {
+    "readAs": "Read as {{value}}",
+    "invalidField": "{{field}}: enter a valid number"
+  }
+}
