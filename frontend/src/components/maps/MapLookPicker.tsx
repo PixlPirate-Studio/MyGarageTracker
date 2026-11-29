@@ -12,7 +12,8 @@ export default function MapLookPicker({ className = '' }: { className?: string }
           type="button"
           aria-pressed={look === option.id}
           onClick={() => setLook(option.id)}
-          className={`min-h-9 rounded-full border px-3 text-xs font-medium ${
+          title={option.id === 'auto' ? 'Light or dark, following the site theme' : undefined}
+          className={`min-h-9 rounded-full border px-2.5 text-xs font-medium ${
             look === option.id
               ? 'border-primary bg-primary/15 text-garage-text'
               : 'border-garage-border bg-garage-surface text-garage-text-muted hover:text-garage-text'

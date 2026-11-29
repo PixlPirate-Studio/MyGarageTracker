@@ -1,9 +1,8 @@
 /**
  * Map looks (GarageTracker): which background the maps draw.
  *
- * - auto / light / dark / midnight: OpenFreeMap street maps (free, no key).
+ * - auto / light / dark: OpenFreeMap street maps (free, no key).
  *   "Dark" is OpenFreeMap's Fiord: slate blue with clear roads and labels.
- *   "Midnight" is their near-black Dark style, for anyone who wants it.
  * - satellite: Esri World Imagery aerial photos (free to view, no key,
  *   credited in the corner as Esri asks).
  * - hybrid: the same photos with road and place-name labels on top.
@@ -13,20 +12,18 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import type { StyleSpecification } from 'maplibre-gl'
 
-export type MapLook = 'auto' | 'light' | 'dark' | 'midnight' | 'satellite' | 'hybrid'
+export type MapLook = 'auto' | 'light' | 'dark' | 'satellite' | 'hybrid'
 
 export const MAP_LOOKS: { id: MapLook; label: string }[] = [
-  { id: 'auto', label: 'Follow theme' },
+  { id: 'auto', label: 'Auto' },
   { id: 'light', label: 'Light' },
   { id: 'dark', label: 'Dark' },
-  { id: 'midnight', label: 'Midnight' },
   { id: 'satellite', label: 'Satellite' },
   { id: 'hybrid', label: 'Hybrid' },
 ]
 
 const STYLE_LIGHT = 'https://tiles.openfreemap.org/styles/liberty'
 const STYLE_DARK = 'https://tiles.openfreemap.org/styles/fiord'
-const STYLE_MIDNIGHT = 'https://tiles.openfreemap.org/styles/dark'
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services'
 const ESRI_CREDIT = 'Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community'
 
@@ -58,8 +55,6 @@ export function styleFor(look: MapLook, dark: boolean): string | StyleSpecificat
       return STYLE_LIGHT
     case 'dark':
       return STYLE_DARK
-    case 'midnight':
-      return STYLE_MIDNIGHT
     case 'satellite':
       return aerialStyle(false)
     case 'hybrid':
