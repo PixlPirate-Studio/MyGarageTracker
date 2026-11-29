@@ -1,0 +1,129 @@
+"""People tracking (GarageTracker): a person's own location history.
+
+A phone tracker belongs to a person (its "driver"). Every report is stored as
+a person point, so you can see where people are and have been, Life360-style.
+When the tracker is also on a vehicle, the report counts for the vehicle too,
+either always or only while driving (see `should_follow_vehicle`).
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import datetime, timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.garagetracker import PersonPoint, PhoneTrackerDriver, UserMapProfile
+from app.models.location_point import LocationPoint
+from app.services.places_service import PersonPlacesService
+
+logger = logging.getLogger(__name__)
+
+#: At or above this speed (km/h) the phone counts as in a vehicle.
+DRIVING_KMH = 15.0
+#: Keep following the vehicle this long after the last driving-speed report,
+#: so red lights and parking still land on the vehicle.
+FOLLOW_TAIL = timedelta(minutes=2)
+
+
+class PersonTrackingService:
+    def __init__(self, db: AsyncSession):
+        self.db = db
+
+    async def record(
+        self,
+        user_id: int,
+        latitude: float,
+        longitude: float,
+        timestamp: datetime,
+        *,
+        speed_kmh: float | None,
+        battery_pct: float | None,
+        source: str,
+        vin: str | None,
+    ) -> None:
+        self.db.add(
+            PersonPoint(
+                user_id=user_id,
+                latitude=latitude,
+                longitude=longitude,
+                timestamp=timestamp,
+                speed_kmh=speed_kmh,
+                battery_pct=battery_pct,
+                source=source[:10],
+                vin=vin,
+            )
+        )
+        try:
+            async with self.db.begin_nested():
+                await PersonPlacesService(self.db).evaluate(
+                    user_id, latitude, longitude, timestamp, vin
+                )
+        except Exception:
+            logger.exception("Person place check failed for user %s", user_id)
+
+    async def should_follow_vehicle(
+        self,
+        link: PhoneTrackerDriver | None,
+        vin: str,
+        speed_kmh: float | None,
+        timestamp: datetime,
+    ) -> bool:
+        """Does this report also count as the vehicle's position?"""
+        mode = link.vehicle_mode if link is not None else "always"
+        if mode != "driving":
+            return True
+        if speed_kmh is not None and speed_kmh >= DRIVING_KMH:
+            return True
+        last_fast = (
+            await self.db.execute(
+                select(func.max(LocationPoint.timestamp)).where(
+                    LocationPoint.vin == vin,
+                    LocationPoint.source == "traccar",
+                    LocationPoint.speed >= DRIVING_KMH,
+                )
+            )
+        ).scalar()
+        return last_fast is not None and timestamp - last_fast <= FOLLOW_TAIL
+
+    async def sharing_user_ids(self, user_ids: set[int]) -> set[int]:
+        """Of these people, the ones who share their location (on unless turned off)."""
+        if not user_ids:
+            return set()
+        off = set(
+            (
+                await self.db.execute(
+                    select(UserMapProfile.user_id).where(
+                        UserMapProfile.user_id.in_(user_ids),
+                        UserMapProfile.share_location.is_(False),
+                    )
+                )
+            ).scalars()
+        )
+        return user_ids - off
+
+    async def latest_points(self, user_ids: set[int]) -> dict[int, PersonPoint]:
+        if not user_ids:
+            return {}
+        newest = (
+            select(PersonPoint.user_id, func.max(PersonPoint.timestamp).label("ts"))
+            .where(PersonPoint.user_id.in_(user_ids))
+            .group_by(PersonPoint.user_id)
+            .subquery()
+        )
+        rows = (
+            await self.db.execute(
+                select(PersonPoint)
+                .join(
+                    newest,
+                    (PersonPoint.user_id == newest.c.user_id)
+                    & (PersonPoint.timestamp == newest.c.ts),
+                )
+                .order_by(PersonPoint.id.desc())
+            )
+        ).scalars()
+        out: dict[int, PersonPoint] = {}
+        for p in rows:
+            out.setdefault(p.user_id, p)
+        return out

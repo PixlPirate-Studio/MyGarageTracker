@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -35,6 +35,8 @@ class UserMapProfile(Base):
     marker_icon: Mapped[str] = mapped_column(String(16), nullable=False, default="auto")
     #: "#rrggbb", or None to use the vehicle's own colour.
     marker_color: Mapped[str | None] = mapped_column(String(9))
+    #: Let other people on this server see where you are.
+    share_location: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
 
 
@@ -51,6 +53,9 @@ class PhoneTrackerDriver(Base):
     user_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
+    #: When the phone's location also counts as the vehicle's: "always", or
+    #: "driving" (only while moving at driving speed, plus a short tail).
+    vehicle_mode: Mapped[str] = mapped_column(String(10), nullable=False, default="always")
 
 
 class VehicleLastDriver(Base):
@@ -117,4 +122,59 @@ class PlaceEvent(Base):
     driver_user_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="SET NULL")
     )
+    at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now, index=True)
+
+
+class PersonPoint(Base):
+    """Where a person's phone was (Life360-style location history)."""
+
+    __tablename__ = "gt_person_points"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    latitude: Mapped[float] = mapped_column(Float, nullable=False)
+    longitude: Mapped[float] = mapped_column(Float, nullable=False)
+    timestamp: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    speed_kmh: Mapped[float | None] = mapped_column(Float)
+    battery_pct: Mapped[float | None] = mapped_column(Float)
+    #: "traccar" (a phone tracker) or "browser" (Share Location).
+    source: Mapped[str] = mapped_column(String(10), nullable=False, default="traccar")
+    #: The vehicle it also counted for, if any.
+    vin: Mapped[str | None] = mapped_column(String(17))
+
+    __table_args__ = (Index("ix_gt_person_points_user_ts", "user_id", "timestamp"),)
+
+
+class PersonPresence(Base):
+    """Whether a person is inside a place right now."""
+
+    __tablename__ = "gt_person_presence"
+
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    place_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("gt_places.id", ondelete="CASCADE"), primary_key=True
+    )
+    inside: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    changed_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+
+
+class PersonPlaceEvent(Base):
+    """A person arriving at or leaving a place."""
+
+    __tablename__ = "gt_person_place_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    place_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("gt_places.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)
+    #: The vehicle they were in, when known.
+    vin: Mapped[str | None] = mapped_column(String(17))
     at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now, index=True)

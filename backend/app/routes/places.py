@@ -56,8 +56,11 @@ class PlaceOut(BaseModel):
 
 class PlaceEventOut(BaseModel):
     id: int
-    vin: str
-    vehicle_name: str
+    #: The vehicle, for a vehicle event (or a person's, when they were in one).
+    vin: str | None = None
+    vehicle_name: str | None = None
+    #: The person, for a person's own (phone) event.
+    user_id: int | None = None
     place_id: int
     place_name: str
     kind: str
@@ -81,7 +84,8 @@ class HistoryStop(BaseModel):
 
 
 class HistoryResponse(BaseModel):
-    vin: str
+    vin: str | None = None
+    user_id: int | None = None
     date: date
     points: list[HistoryPoint] = Field(default_factory=list)
     stops: list[HistoryStop] = Field(default_factory=list)
@@ -216,19 +220,76 @@ async def list_place_events(
     """Recent arrivals and departures of the vehicles you can see, newest first."""
     vehicles = await _visible_vehicles(db, current_user)
     names = {v.vin: v.nickname for v, _ in vehicles}
-    if not names:
-        return []
-    events = list(
-        (
-            await db.execute(
-                select(PlaceEvent)
-                .where(PlaceEvent.vin.in_(list(names)))
-                .order_by(PlaceEvent.at.desc())
-                .limit(limit)
-            )
-        ).scalars()
+    events = (
+        []
+        if not names
+        else list(
+            (
+                await db.execute(
+                    select(PlaceEvent)
+                    .where(PlaceEvent.vin.in_(list(names)))
+                    .order_by(PlaceEvent.at.desc())
+                    .limit(limit)
+                )
+            ).scalars()
+        )
     )
-    return await _events_out(db, events, names)
+    out = await _events_out(db, events, names)
+    out += await _person_events_out(db, current_user, None, None, None, limit, names)
+    out.sort(key=lambda e: e.at, reverse=True)
+    return out[:limit]
+
+
+async def _visible_people(db: AsyncSession, current_user: User | None) -> set[int]:
+    from app.services.person_tracking_service import PersonTrackingService
+
+    active = set((await db.execute(select(User.id).where(User.is_active.is_(True)))).scalars())
+    visible = await PersonTrackingService(db).sharing_user_ids(active)
+    if current_user is not None:
+        visible.add(current_user.id)
+    return visible
+
+
+async def _person_events_out(
+    db: AsyncSession,
+    current_user: User | None,
+    user_id: int | None,
+    start: datetime | None,
+    end: datetime | None,
+    limit: int,
+    vehicle_names: dict[str, str],
+) -> list[PlaceEventOut]:
+    """People's own arrivals/departures (not already covered by a vehicle event)."""
+    from app.models.garagetracker import PersonPlaceEvent
+
+    people = await _visible_people(db, current_user) if user_id is None else {user_id}
+    if not people:
+        return []
+    query = select(PersonPlaceEvent).where(PersonPlaceEvent.user_id.in_(list(people)))
+    if user_id is None:
+        # In a tracked vehicle the vehicle's event already says who.
+        query = query.where(PersonPlaceEvent.vin.is_(None))
+    if start is not None and end is not None:
+        query = query.where(PersonPlaceEvent.at >= start, PersonPlaceEvent.at < end)
+    rows = list(
+        (await db.execute(query.order_by(PersonPlaceEvent.at.desc()).limit(limit))).scalars()
+    )
+    place_names = {p.id: p.name for p in (await db.execute(select(Place))).scalars()}
+    infos = await DriverProfileService(db).driver_infos({r.user_id for r in rows})
+    return [
+        PlaceEventOut(
+            id=-r.id,  # negative: keeps person and vehicle event ids apart
+            vin=r.vin,
+            vehicle_name=vehicle_names.get(r.vin) if r.vin else None,
+            user_id=r.user_id,
+            place_id=r.place_id,
+            place_name=place_names.get(r.place_id, "a place"),
+            kind=r.kind,
+            driver_name=infos[r.user_id].name if r.user_id in infos else None,
+            at=r.at,
+        )
+        for r in rows
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -238,7 +299,8 @@ async def list_place_events(
 
 @router.get("/api/tracking/history", response_model=HistoryResponse)
 async def get_history(
-    vin: str = Query(..., min_length=1, max_length=17),
+    vin: str | None = Query(default=None, min_length=1, max_length=17),
+    user_id: int | None = Query(default=None, description="A person instead of a vehicle"),
     day: date = Query(..., alias="date", description="The local day, YYYY-MM-DD"),
     tz_offset_minutes: int = Query(
         default=0,
@@ -249,37 +311,70 @@ async def get_history(
     db: AsyncSession = Depends(get_db),
     current_user: User | None = Depends(require_auth),
 ) -> HistoryResponse:
-    """One vehicle's route for a day, with its stops, totals and place events."""
-    vehicle = await get_vehicle_or_403(vin.upper().strip(), current_user, db)
+    """One vehicle's (or one person's) route for a day, with stops, totals and place events."""
+    if (vin is None) == (user_id is None):
+        raise HTTPException(status_code=422, detail="Give either vin or user_id")
     start = datetime.combine(day, datetime.min.time()) + timedelta(minutes=tz_offset_minutes)
     end = start + timedelta(days=1)
 
-    rows = (
-        (
-            await db.execute(
-                select(LocationPoint)
-                .where(
-                    LocationPoint.vin == vehicle.vin,
-                    LocationPoint.timestamp >= start,
-                    LocationPoint.timestamp < end,
+    vehicle = None
+    if vin is not None:
+        vehicle = await get_vehicle_or_403(vin.upper().strip(), current_user, db)
+        rows = (
+            (
+                await db.execute(
+                    select(LocationPoint)
+                    .where(
+                        LocationPoint.vin == vehicle.vin,
+                        LocationPoint.timestamp >= start,
+                        LocationPoint.timestamp < end,
+                    )
+                    .order_by(LocationPoint.timestamp)
+                    .limit(MAX_POINTS)
                 )
-                .order_by(LocationPoint.timestamp)
-                .limit(MAX_POINTS)
             )
+            .scalars()
+            .all()
         )
-        .scalars()
-        .all()
-    )
+        points = [
+            HistoryPoint(
+                latitude=float(p.latitude),
+                longitude=float(p.longitude),
+                timestamp=p.timestamp,
+                speed_kmh=float(p.speed) if p.speed is not None else None,
+            )
+            for p in rows
+        ]
+    else:
+        from app.models.garagetracker import PersonPoint
 
-    points = [
-        HistoryPoint(
-            latitude=float(p.latitude),
-            longitude=float(p.longitude),
-            timestamp=p.timestamp,
-            speed_kmh=float(p.speed) if p.speed is not None else None,
+        if user_id not in await _visible_people(db, current_user):
+            raise HTTPException(status_code=403, detail="This person isn't sharing their location")
+        person_rows = (
+            (
+                await db.execute(
+                    select(PersonPoint)
+                    .where(
+                        PersonPoint.user_id == user_id,
+                        PersonPoint.timestamp >= start,
+                        PersonPoint.timestamp < end,
+                    )
+                    .order_by(PersonPoint.timestamp)
+                    .limit(MAX_POINTS)
+                )
+            )
+            .scalars()
+            .all()
         )
-        for p in rows
-    ]
+        points = [
+            HistoryPoint(
+                latitude=p.latitude,
+                longitude=p.longitude,
+                timestamp=p.timestamp,
+                speed_kmh=p.speed_kmh,
+            )
+            for p in person_rows
+        ]
 
     distance = 0.0
     moving = 0
@@ -332,22 +427,30 @@ async def get_history(
         else:
             i += 1
 
-    events = list(
-        (
-            await db.execute(
-                select(PlaceEvent)
-                .where(PlaceEvent.vin == vehicle.vin, PlaceEvent.at >= start, PlaceEvent.at < end)
-                .order_by(PlaceEvent.at)
-            )
-        ).scalars()
-    )
+    if vehicle is not None:
+        vehicle_events = list(
+            (
+                await db.execute(
+                    select(PlaceEvent)
+                    .where(
+                        PlaceEvent.vin == vehicle.vin, PlaceEvent.at >= start, PlaceEvent.at < end
+                    )
+                    .order_by(PlaceEvent.at)
+                )
+            ).scalars()
+        )
+        events = await _events_out(db, vehicle_events, {vehicle.vin: vehicle.nickname})
+    else:
+        events = await _person_events_out(db, current_user, user_id, start, end, 500, {})
+        events.sort(key=lambda e: e.at)
 
     return HistoryResponse(
-        vin=vehicle.vin,
+        vin=vehicle.vin if vehicle else None,
+        user_id=user_id,
         date=day,
         points=points,
         stops=stops,
-        events=await _events_out(db, events, {vehicle.vin: vehicle.nickname}),
+        events=events,
         distance_km=round(distance / 1000, 2),
         moving_seconds=moving,
         top_speed_kmh=round(top, 1) if top is not None else None,

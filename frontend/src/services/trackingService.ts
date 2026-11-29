@@ -33,12 +33,27 @@ export interface LivePosition {
   at_place: string | null
 }
 
+/** A person's own latest position, from their phone. */
+export interface LivePerson {
+  driver: Driver
+  latitude: number
+  longitude: number
+  timestamp: string
+  speed_kmh: number | null
+  battery_pct: number | null
+  at_place: string | null
+  /** The vehicle their last report also counted for, if any. */
+  in_vin: string | null
+}
+
 export interface LivePositionsResponse {
   positions: LivePosition[]
   vehicles_without_location: number
   server_time: string
   /** Last known driver of every visible vehicle, by VIN. */
   drivers: Record<string, Driver>
+  /** Everyone sharing their location who has reported. */
+  people: LivePerson[]
 }
 
 export interface PhoneTracker {
@@ -46,6 +61,8 @@ export interface PhoneTracker {
   label: string | null
   driver_user_id: number | null
   driver_name: string | null
+  /** "always", or "driving": only counts for the vehicle while driving. */
+  vehicle_mode: 'always' | 'driving' | string
   last_seen: string | null
   created_at: string
 }
@@ -99,8 +116,16 @@ export const trackingService = {
     return response.data
   },
 
-  async setPhoneTrackerDriver(vin: string, deviceId: string, driverUserId: number | null): Promise<void> {
-    await api.patch(`/vehicles/${vin}/phone-trackers/${deviceId}`, { driver_user_id: driverUserId })
+  async setPhoneTrackerDriver(
+    vin: string,
+    deviceId: string,
+    driverUserId: number | null,
+    vehicleMode?: 'always' | 'driving',
+  ): Promise<void> {
+    await api.patch(`/vehicles/${vin}/phone-trackers/${deviceId}`, {
+      driver_user_id: driverUserId,
+      ...(vehicleMode ? { vehicle_mode: vehicleMode } : {}),
+    })
   },
 
   async deletePhoneTracker(vin: string, deviceId: string): Promise<void> {

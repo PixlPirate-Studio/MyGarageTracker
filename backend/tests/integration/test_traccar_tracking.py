@@ -102,6 +102,8 @@ def test_identifiers_are_unique_and_unambiguous():
 
 @pytest_asyncio.fixture
 async def phone_tracker(db_session, test_user):
+    from app.models.garagetracker import PersonPlaceEvent, PersonPoint, PersonPresence
+
     suffix = uuid.uuid4().hex[:10]
     vin = f"TCSIM{suffix.upper()}XX"[:17]
     db_session.add(
@@ -113,6 +115,10 @@ async def phone_tracker(db_session, test_user):
     yield identifier, vin, device.device_id
     for model in (VehicleTelemetry, LocationPoint):
         await db_session.execute(delete(model).where(model.vin == vin))
+    for person_model in (PersonPoint, PersonPresence, PersonPlaceEvent):
+        await db_session.execute(
+            delete(person_model).where(person_model.user_id == test_user["id"])
+        )
     await db_session.execute(delete(LiveLinkDevice).where(LiveLinkDevice.vin == vin))
     await db_session.execute(delete(Vehicle).where(Vehicle.vin == vin))
     await db_session.commit()
@@ -414,3 +420,166 @@ async def test_place_validation_and_delete(client, auth_headers):
     )
     assert updated.json()["radius_m"] == 300
     assert (await client.delete(f"/api/places/{pid}", headers=auth_headers)).status_code == 204
+
+
+# ---------------------------------------------------------------------------
+# People (Life360-style): personal phones, person history, vehicle follow mode
+# ---------------------------------------------------------------------------
+
+
+@pytest_asyncio.fixture
+async def my_phone(client, auth_headers, db_session, test_user):
+    from app.models.garagetracker import (
+        PersonPlaceEvent,
+        PersonPoint,
+        PersonPresence,
+        PhoneTrackerDriver,
+    )
+
+    made = await client.post(
+        "/api/profile/me/trackers", json={"label": "My iPhone"}, headers=auth_headers
+    )
+    assert made.status_code == 200, made.text
+    yield made.json()
+    for model in (PersonPoint, PersonPresence, PersonPlaceEvent):
+        await db_session.execute(delete(model).where(model.user_id == test_user["id"]))
+    await db_session.execute(
+        delete(PhoneTrackerDriver).where(PhoneTrackerDriver.device_id == made.json()["device_id"])
+    )
+    await db_session.execute(
+        delete(LiveLinkDevice).where(LiveLinkDevice.device_id == made.json()["device_id"])
+    )
+    await db_session.commit()
+
+
+@pytest.mark.asyncio
+async def test_personal_phone_shows_me_on_the_map(client, auth_headers, test_user, my_phone):
+    base = int(datetime.now(UTC).timestamp()) - 120
+    for offset, lat in ((0, "39.60"), (60, "39.61")):
+        r = await client.get(
+            "/api/v1/traccar",
+            params={
+                "id": my_phone["identifier"],
+                "lat": lat,
+                "lon": "-86.1",
+                "timestamp": base + offset,
+                "batt": "51",
+            },
+        )
+        assert r.status_code == 200
+    live = (await client.get("/api/tracking/live", headers=auth_headers)).json()
+    me = next(p for p in live["people"] if p["driver"]["user_id"] == test_user["id"])
+    assert me["latitude"] == pytest.approx(39.61)
+    assert me["battery_pct"] == 51
+    assert me["in_vin"] is None
+
+    today = datetime.fromtimestamp(base, tz=UTC).date().isoformat()
+    day = await client.get(
+        "/api/tracking/history",
+        params={"user_id": test_user["id"], "date": today},
+        headers=auth_headers,
+    )
+    assert day.status_code == 200, day.text
+    assert len(day.json()["points"]) >= 2
+
+    mine = await client.get("/api/profile/me/trackers", headers=auth_headers)
+    assert any(t["device_id"] == my_phone["device_id"] and t["vin"] is None for t in mine.json())
+
+
+@pytest.mark.asyncio
+async def test_person_arrives_home(client, auth_headers, test_user, my_phone, home_place):
+    base = int(datetime.now(UTC).timestamp()) - 120
+    for offset, lat in ((0, "39.52"), (60, "39.5004")):
+        await client.get(
+            "/api/v1/traccar",
+            params={
+                "id": my_phone["identifier"],
+                "lat": lat,
+                "lon": "-86.1",
+                "timestamp": base + offset,
+            },
+        )
+    events = (await client.get("/api/places/events", headers=auth_headers)).json()
+    assert any(e["user_id"] == test_user["id"] and e["kind"] == "arrived" for e in events)
+    live = (await client.get("/api/tracking/live", headers=auth_headers)).json()
+    me = next(p for p in live["people"] if p["driver"]["user_id"] == test_user["id"])
+    assert me["at_place"] == "Home"
+
+
+@pytest.mark.asyncio
+async def test_vehicle_follows_only_while_driving(
+    client, auth_headers, db_session, test_user, phone_tracker
+):
+    _, vin, _ = phone_tracker
+    made = (
+        await client.post(f"/api/vehicles/{vin}/phone-trackers", json={}, headers=auth_headers)
+    ).json()
+    patched = await client.patch(
+        f"/api/vehicles/{vin}/phone-trackers/{made['device_id']}",
+        json={"driver_user_id": test_user["id"], "vehicle_mode": "driving"},
+        headers=auth_headers,
+    )
+    assert patched.status_code == 204
+    base = 1764374400
+
+    async def ping(offset, knots):
+        await client.get(
+            "/api/v1/traccar",
+            params={
+                "id": made["identifier"],
+                "lat": "39.6",
+                "lon": f"{-86.1 + offset / 100000:.5f}",
+                "timestamp": base + offset,
+                "speed": knots,
+            },
+        )
+
+    async def vehicle_points():
+        return len(
+            (await db_session.execute(select(LocationPoint).where(LocationPoint.vin == vin)))
+            .scalars()
+            .all()
+        )
+
+    await ping(0, "2")  # walking: person only
+    assert await vehicle_points() == 0
+    await ping(60, "25")  # driving: the vehicle too
+    assert await vehicle_points() == 1
+    await ping(120, "0")  # stopped right after: still the vehicle (tail)
+    assert await vehicle_points() == 2
+    await ping(600, "2")  # walking away later: person only
+    assert await vehicle_points() == 2
+
+    listed = (await client.get(f"/api/vehicles/{vin}/phone-trackers", headers=auth_headers)).json()
+    assert (
+        next(t for t in listed["trackers"] if t["device_id"] == made["device_id"])["vehicle_mode"]
+        == "driving"
+    )
+
+    from app.models.garagetracker import PersonPoint
+
+    await db_session.execute(delete(PersonPoint).where(PersonPoint.user_id == test_user["id"]))
+    await db_session.commit()
+
+
+@pytest.mark.asyncio
+async def test_sharing_toggle(client, auth_headers):
+    off = await client.put(
+        "/api/profile/me/sharing", json={"share_location": False}, headers=auth_headers
+    )
+    assert off.status_code == 200 and off.json()["share_location"] is False
+    on = await client.put(
+        "/api/profile/me/sharing", json={"share_location": True}, headers=auth_headers
+    )
+    assert on.json()["share_location"] is True
+
+
+@pytest.mark.asyncio
+async def test_tile_shows_the_owner_before_anyone_drives(
+    client, auth_headers, test_user, phone_tracker
+):
+    """A vehicle nobody has driven yet still shows a driver circle: its owner."""
+    _, vin, _ = phone_tracker
+    live = (await client.get("/api/tracking/live", headers=auth_headers)).json()
+    assert live["drivers"][vin]["user_id"] == test_user["id"]
+    assert live["drivers"][vin]["seen_at"] is None

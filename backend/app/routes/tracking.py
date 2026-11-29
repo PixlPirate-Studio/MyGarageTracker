@@ -8,6 +8,7 @@
 import logging
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -93,12 +94,28 @@ class LivePosition(BaseModel):
     at_place: str | None = None
 
 
+class LivePerson(BaseModel):
+    """A person's own latest position (their phone), Life360-style."""
+
+    driver: Driver
+    latitude: float
+    longitude: float
+    timestamp: datetime
+    speed_kmh: float | None = None
+    battery_pct: float | None = None
+    at_place: str | None = None
+    #: The vehicle their last report also counted for, if any.
+    in_vin: str | None = None
+
+
 class LivePositionsResponse(BaseModel):
     positions: list[LivePosition] = Field(default_factory=list)
     vehicles_without_location: int = 0
     server_time: datetime
     #: The last known driver of every visible vehicle, positioned or not, by VIN.
     drivers: dict[str, Driver] = Field(default_factory=dict)
+    #: Everyone on this server who shares their location and has reported.
+    people: list[LivePerson] = Field(default_factory=list)
 
 
 class BrowserPing(BaseModel):
@@ -118,6 +135,8 @@ class PhoneTrackerCreate(BaseModel):
 
 class PhoneTrackerDriverUpdate(BaseModel):
     driver_user_id: int | None = None
+    #: "always", or "driving": only while moving at driving speed. Omit to keep.
+    vehicle_mode: Literal["always", "driving"] | None = None
 
 
 class PhoneTrackerCreateResponse(BaseModel):
@@ -134,6 +153,7 @@ class PhoneTracker(BaseModel):
     label: str | None = None
     driver_user_id: int | None = None
     driver_name: str | None = None
+    vehicle_mode: str = "always"
     last_seen: datetime | None = None
     created_at: datetime
 
@@ -232,12 +252,36 @@ async def get_live_positions(
     service = LocationService(db)
     profiles = DriverProfileService(db)
     last = await profiles.last_drivers([v.vin for v, _ in vehicles])
-    infos = await profiles.driver_infos({row.user_id for row in last.values()})
+    # Until someone has actually driven it, a vehicle shows its usual driver:
+    # whoever carries its phone tracker, otherwise its owner.
+    usual: dict[str, int] = {}
+    waiting = [v.vin for v, _ in vehicles if v.vin not in last]
+    if waiting:
+        tracker_rows = (
+            await db.execute(
+                select(LiveLinkDevice.device_id, LiveLinkDevice.vin).where(
+                    LiveLinkDevice.vin.in_(waiting), LiveLinkDevice.kind == "traccar"
+                )
+            )
+        ).all()
+        carriers = await profiles.tracker_drivers([row.device_id for row in tracker_rows])
+        for row in tracker_rows:
+            if row.vin and row.device_id in carriers:
+                usual.setdefault(row.vin, carriers[row.device_id])
+        for vehicle, _ in vehicles:
+            if vehicle.vin in waiting and vehicle.user_id is not None:
+                usual.setdefault(vehicle.vin, vehicle.user_id)
+    infos = await profiles.driver_infos(
+        {row.user_id for row in last.values()} | set(usual.values())
+    )
     drivers = {
         vin: Driver.from_info(infos[row.user_id], row.seen_at)
         for vin, row in last.items()
         if row.user_id in infos
     }
+    for vin, user_id in usual.items():
+        if user_id in infos:
+            drivers[vin] = Driver.from_info(infos[user_id], None)
     vins = [v.vin for v, _ in vehicles]
     batteries: dict[str, float] = {}
     places_now: dict[str, str] = {}
@@ -297,7 +341,47 @@ async def get_live_positions(
         vehicles_without_location=missing,
         server_time=utc_now(),
         drivers=drivers,
+        people=await _live_people(db, current_user),
     )
+
+
+async def _live_people(db: AsyncSession, current_user: User | None) -> list[LivePerson]:
+    """Latest position of each person who shares their location."""
+    from app.models.garagetracker import PersonPresence, Place
+    from app.services.person_tracking_service import PersonTrackingService
+
+    people = PersonTrackingService(db)
+    active = set((await db.execute(select(User.id).where(User.is_active.is_(True)))).scalars())
+    sharing = await people.sharing_user_ids(active)
+    if current_user is not None:
+        sharing.add(current_user.id)  # you always see yourself
+    latest = await people.latest_points(sharing)
+    if not latest:
+        return []
+    infos = await DriverProfileService(db).driver_infos(set(latest))
+    places_now: dict[int, str] = {}
+    for row in (
+        await db.execute(
+            select(PersonPresence.user_id, Place.name)
+            .join(Place, Place.id == PersonPresence.place_id)
+            .where(PersonPresence.user_id.in_(list(latest)), PersonPresence.inside.is_(True))
+        )
+    ).all():
+        places_now.setdefault(row.user_id, row.name)
+    return [
+        LivePerson(
+            driver=Driver.from_info(infos[uid], point.timestamp),
+            latitude=point.latitude,
+            longitude=point.longitude,
+            timestamp=point.timestamp,
+            speed_kmh=point.speed_kmh,
+            battery_pct=point.battery_pct,
+            at_place=places_now.get(uid),
+            in_vin=point.vin,
+        )
+        for uid, point in latest.items()
+        if uid in infos
+    ]
 
 
 @router.post("/api/tracking/browser-ping", status_code=204)
@@ -330,6 +414,19 @@ async def browser_ping(
         altitude=Decimal(str(round(payload.altitude, 1))) if payload.altitude is not None else None,
         source="browser",
     )
+    if current_user is not None:
+        from app.services.person_tracking_service import PersonTrackingService
+
+        await PersonTrackingService(db).record(
+            current_user.id,
+            payload.latitude,
+            payload.longitude,
+            utc_now().replace(tzinfo=None),
+            speed_kmh=payload.speed_ms * 3.6 if payload.speed_ms is not None else None,
+            battery_pct=None,
+            source="browser",
+            vin=vehicle.vin,
+        )
     await db.commit()
 
 
@@ -360,6 +457,7 @@ async def list_phone_trackers(
     )
     profiles = DriverProfileService(db)
     driver_ids = await profiles.tracker_drivers([d.device_id for d in devices])
+    modes = await profiles.tracker_modes([d.device_id for d in devices])
     infos = await profiles.driver_infos(set(driver_ids.values()))
     return PhoneTrackerListResponse(
         trackers=[
@@ -372,6 +470,7 @@ async def list_phone_trackers(
                     if driver_ids.get(d.device_id) in infos
                     else None
                 ),
+                vehicle_mode=modes.get(d.device_id, "always"),
                 last_seen=d.last_seen,
                 created_at=d.created_at,
             )
@@ -439,5 +538,7 @@ async def update_phone_tracker_driver(
     if device is None or device.vin != vin or device.kind != "traccar":
         raise HTTPException(status_code=404, detail="Phone tracker not found")
     await _check_driver(db, payload.driver_user_id)
-    await DriverProfileService(db).set_tracker_driver(device.device_id, payload.driver_user_id)
+    await DriverProfileService(db).set_tracker_driver(
+        device.device_id, payload.driver_user_id, vehicle_mode=payload.vehicle_mode
+    )
     await db.commit()

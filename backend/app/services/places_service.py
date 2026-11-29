@@ -121,3 +121,73 @@ class PlacesService:
                 await dispatcher.dispatch(event_type="place_alert", title=title, message=body)
 
         after_commit(self.db, _send, label=f"place alert for {vin}")
+
+
+class PersonPlacesService:
+    """Arrive/leave for people (their phones), like PlacesService for vehicles."""
+
+    def __init__(self, db: AsyncSession):
+        self.db = db
+
+    async def evaluate(
+        self, user_id: int, latitude: float, longitude: float, at: datetime, vin: str | None
+    ) -> list[Crossing]:
+        from app.models.garagetracker import PersonPlaceEvent, PersonPresence
+
+        places = await PlacesService(self.db).list_places()
+        if not places:
+            return []
+        presence = {
+            p.place_id: p
+            for p in (
+                await self.db.execute(
+                    select(PersonPresence).where(PersonPresence.user_id == user_id)
+                )
+            ).scalars()
+        }
+        crossings: list[Crossing] = []
+        for place in places:
+            d = distance_m(latitude, longitude, place.latitude, place.longitude)
+            row = presence.get(place.id)
+            was_inside = bool(row and row.inside)
+            leave_at = place.radius_m + max(LEAVE_MARGIN_M, place.radius_m * 0.2)
+            now_inside = d <= place.radius_m if not was_inside else d <= leave_at
+            if row is None:
+                self.db.add(
+                    PersonPresence(
+                        user_id=user_id, place_id=place.id, inside=now_inside, changed_at=at
+                    )
+                )
+                continue
+            if now_inside == was_inside:
+                continue
+            row.inside = now_inside
+            row.changed_at = at
+            kind = "arrived" if now_inside else "left"
+            self.db.add(
+                PersonPlaceEvent(user_id=user_id, place_id=place.id, kind=kind, vin=vin, at=at)
+            )
+            crossings.append(Crossing(place.id, place.name, kind, place.notify))
+
+        # In a tracked vehicle, the vehicle's own alert already names them.
+        to_send = [c for c in crossings if c.notify] if vin is None else []
+        if to_send:
+            user = await self.db.get(User, user_id)
+            name = ((user.full_name or "").strip() or user.username) if user else "Someone"
+            messages = [
+                (
+                    f"{name} {'arrived at' if c.kind == 'arrived' else 'left'} {c.place_name}",
+                    f"{name} {'arrived at' if c.kind == 'arrived' else 'left'} {c.place_name}.",
+                )
+                for c in to_send
+            ]
+
+            async def _send(own: AsyncSession) -> None:
+                from app.services.notifications.dispatcher import NotificationDispatcher
+
+                dispatcher = NotificationDispatcher(own)
+                for title, body in messages:
+                    await dispatcher.dispatch(event_type="place_alert", title=title, message=body)
+
+            after_commit(self.db, _send, label=f"place alert for user {user_id}")
+        return crossings

@@ -45,6 +45,7 @@ class DriverInfo:
     marker_style: str
     marker_icon: str
     marker_color: str | None
+    share_location: bool = True
 
 
 def display_name(user: User) -> str:
@@ -66,6 +67,7 @@ def to_driver_info(user: User, profile: UserMapProfile | None) -> DriverInfo:
         marker_style=profile.marker_style if profile else "icon",
         marker_icon=profile.marker_icon if profile else "auto",
         marker_color=profile.marker_color if profile else None,
+        share_location=profile.share_location if profile else True,
     )
 
 
@@ -79,7 +81,9 @@ class DriverProfileService:
     async def get_or_create_profile(self, user_id: int) -> UserMapProfile:
         profile = await self.get_profile(user_id)
         if profile is None:
-            profile = UserMapProfile(user_id=user_id, marker_style="icon", marker_icon="auto")
+            profile = UserMapProfile(
+                user_id=user_id, marker_style="icon", marker_icon="auto", share_location=True
+            )
             self.db.add(profile)
             await self.db.flush()
         return profile
@@ -156,16 +160,34 @@ class DriverProfileService:
 
     # --- phone tracker drivers -------------------------------------------------
 
-    async def set_tracker_driver(self, device_id: str, user_id: int | None) -> None:
+    async def set_tracker_driver(
+        self, device_id: str, user_id: int | None, *, vehicle_mode: str | None = None
+    ) -> None:
         row = await self.db.get(PhoneTrackerDriver, device_id)
         if user_id is None:
             if row is not None:
                 await self.db.delete(row)
             return
         if row is None:
-            self.db.add(PhoneTrackerDriver(device_id=device_id, user_id=user_id))
+            self.db.add(
+                PhoneTrackerDriver(
+                    device_id=device_id, user_id=user_id, vehicle_mode=vehicle_mode or "always"
+                )
+            )
         else:
             row.user_id = user_id
+            if vehicle_mode is not None:
+                row.vehicle_mode = vehicle_mode
+
+    async def tracker_modes(self, device_ids: list[str]) -> dict[str, str]:
+        if not device_ids:
+            return {}
+        rows = (
+            await self.db.execute(
+                select(PhoneTrackerDriver).where(PhoneTrackerDriver.device_id.in_(device_ids))
+            )
+        ).scalars()
+        return {r.device_id: r.vehicle_mode for r in rows}
 
     async def tracker_drivers(self, device_ids: list[str]) -> dict[str, int]:
         if not device_ids:

@@ -109,6 +109,15 @@ export default function PhoneTrackerModal({ vin, isOpen, onClose }: Props): Reac
     }
   }
 
+  const changeMode = async (tracker: PhoneTracker, mode: 'always' | 'driving'): Promise<void> => {
+    try {
+      await trackingService.setPhoneTrackerDriver(vin, tracker.device_id, tracker.driver_user_id, mode)
+      setTrackers((prev) => prev.map((t) => (t.device_id === tracker.device_id ? { ...t, vehicle_mode: mode } : t)))
+    } catch {
+      toast.error('Could not change when this phone counts for the vehicle')
+    }
+  }
+
   const remove = async (tracker: PhoneTracker): Promise<void> => {
     const ok = await confirm({
       message: `Remove "${tracker.label || tracker.device_id}"? That phone will stop updating this vehicle.`,
@@ -178,6 +187,11 @@ export default function PhoneTrackerModal({ vin, isOpen, onClose }: Props): Reac
           <p className="mt-2">
             Your server must be reachable from the phone (for example through your Cloudflare tunnel).
           </p>
+          <p className="mt-2">
+            One phone can do double duty: set Carried by to its owner and choose "only while
+            driving". The owner shows on the map all the time, and this vehicle only moves while
+            they are driving it.
+          </p>
         </div>
 
         {revealed && (
@@ -235,6 +249,15 @@ export default function PhoneTrackerModal({ vin, isOpen, onClose }: Props): Reac
                         ))}
                       </select>
                     )}
+                    <select
+                      aria-label={`When ${t.label || t.device_id} counts for this vehicle`}
+                      value={t.vehicle_mode === 'driving' ? 'driving' : 'always'}
+                      onChange={(e) => void changeMode(t, e.target.value === 'driving' ? 'driving' : 'always')}
+                      className="mt-1 ml-1 rounded border border-garage-border bg-garage-bg px-2 py-1 text-xs text-garage-text"
+                    >
+                      <option value="always">Moves the vehicle: always</option>
+                      <option value="driving">Moves the vehicle: only while driving</option>
+                    </select>
                   </div>
                   <button
                     type="button"

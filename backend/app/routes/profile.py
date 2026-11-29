@@ -9,10 +9,11 @@
 """
 
 import re
+from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
@@ -44,6 +45,7 @@ class DriverProfile(BaseModel):
     marker_style: str
     marker_icon: str
     marker_color: str | None = None
+    share_location: bool = True
 
     @classmethod
     def from_info(cls, info: DriverInfo) -> DriverProfile:
@@ -54,6 +56,7 @@ class DriverProfile(BaseModel):
             marker_style=info.marker_style,
             marker_icon=info.marker_icon,
             marker_color=info.marker_color,
+            share_location=info.share_location,
         )
 
 
@@ -70,6 +73,28 @@ class MarkerUpdate(BaseModel):
         if not _HEX.match(value):
             raise ValueError("Colour must look like #1a2b3c")
         return value.lower()
+
+
+class SharingUpdate(BaseModel):
+    share_location: bool
+
+
+class MyTracker(BaseModel):
+    device_id: str
+    label: str | None = None
+    vin: str | None = None
+    vehicle_name: str | None = None
+    last_seen: datetime | None = None
+
+
+class MyTrackerCreate(BaseModel):
+    label: str | None = Field(default=None, max_length=100)
+
+
+class MyTrackerCreated(BaseModel):
+    device_id: str
+    server_url: str
+    identifier: str
 
 
 class Person(BaseModel):
@@ -178,3 +203,94 @@ async def list_people(
             for i in sorted(infos.values(), key=lambda i: i.name.lower())
         ]
     )
+
+
+@router.put("/me/sharing", response_model=DriverProfile)
+async def update_my_sharing(
+    payload: SharingUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> DriverProfile:
+    """Turn sharing your location with everyone else on this server on or off."""
+    user = _signed_in(current_user)
+    profile = await DriverProfileService(db).get_or_create_profile(user.id)
+    profile.share_location = payload.share_location
+    await db.commit()
+    return await _profile_response(db, user)
+
+
+@router.get("/me/trackers", response_model=list[MyTracker])
+async def list_my_trackers(
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> list[MyTracker]:
+    """Every phone tracker you carry, whether or not it's on a vehicle."""
+    from app.models.garagetracker import PhoneTrackerDriver
+    from app.models.livelink_device import LiveLinkDevice
+    from app.models.vehicle import Vehicle
+
+    user = _signed_in(current_user)
+    rows = (
+        await db.execute(
+            select(LiveLinkDevice, Vehicle.nickname)
+            .join(PhoneTrackerDriver, PhoneTrackerDriver.device_id == LiveLinkDevice.device_id)
+            .outerjoin(Vehicle, Vehicle.vin == LiveLinkDevice.vin)
+            .where(PhoneTrackerDriver.user_id == user.id, LiveLinkDevice.kind == "traccar")
+            .order_by(LiveLinkDevice.created_at.desc())
+        )
+    ).all()
+    return [
+        MyTracker(
+            device_id=d.device_id,
+            label=d.label,
+            vin=d.vin,
+            vehicle_name=nickname,
+            last_seen=d.last_seen,
+        )
+        for d, nickname in rows
+    ]
+
+
+@router.post("/me/trackers", response_model=MyTrackerCreated)
+async def create_my_tracker(
+    payload: MyTrackerCreate,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> MyTrackerCreated:
+    """A phone tracker for you, not tied to a vehicle."""
+    from app.routes.tracking import _ingest_url
+    from app.services.traccar_service import TraccarService
+
+    user = _signed_in(current_user)
+    device, identifier = await TraccarService(db).create_source(None, payload.label or "My phone")
+    await DriverProfileService(db).set_tracker_driver(device.device_id, user.id)
+    await db.commit()
+    return MyTrackerCreated(
+        device_id=device.device_id, server_url=await _ingest_url(request, db), identifier=identifier
+    )
+
+
+@router.delete("/me/trackers/{device_id}", status_code=204)
+async def delete_my_tracker(
+    device_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> None:
+    """Remove one of your own phone trackers that isn't on a vehicle."""
+    from app.models.garagetracker import PhoneTrackerDriver
+    from app.services.livelink_service import LiveLinkService
+
+    user = _signed_in(current_user)
+    link = await db.get(PhoneTrackerDriver, device_id)
+    device = await LiveLinkService(db).get_device_by_id(device_id) if link else None
+    if link is None or link.user_id != user.id or device is None:
+        raise HTTPException(status_code=404, detail="Phone tracker not found")
+    if device.vin:
+        raise HTTPException(
+            status_code=409,
+            detail="This phone is on a vehicle. Remove it from the vehicle's Phone trackers.",
+        )
+    await db.delete(link)
+    await db.delete(device)
+    await db.commit()

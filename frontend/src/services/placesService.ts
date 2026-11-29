@@ -23,8 +23,9 @@ export interface PlaceInput {
 
 export interface PlaceEvent {
   id: number
-  vin: string
-  vehicle_name: string
+  vin: string | null
+  vehicle_name: string | null
+  user_id: number | null
   place_id: number
   place_name: string
   kind: 'arrived' | 'left' | string
@@ -48,7 +49,8 @@ export interface HistoryStop {
 }
 
 export interface HistoryResponse {
-  vin: string
+  vin: string | null
+  user_id: number | null
   date: string
   points: HistoryPoint[]
   stops: HistoryStop[]
@@ -74,10 +76,12 @@ export const placesService = {
   async events(limit = 50): Promise<PlaceEvent[]> {
     return (await api.get<PlaceEvent[]>('/places/events', { params: { limit } })).data
   },
-  async history(vin: string, date: string): Promise<HistoryResponse> {
+  /** One vehicle's day ({ vin }) or one person's ({ userId }). */
+  async history(target: { vin: string } | { userId: number }, date: string): Promise<HistoryResponse> {
+    const who = 'vin' in target ? { vin: target.vin } : { user_id: target.userId }
     return (
       await api.get<HistoryResponse>('/tracking/history', {
-        params: { vin, date, tz_offset_minutes: new Date(`${date}T12:00:00`).getTimezoneOffset() },
+        params: { ...who, date, tz_offset_minutes: new Date(`${date}T12:00:00`).getTimezoneOffset() },
       })
     ).data
   },
@@ -86,6 +90,12 @@ export const placesService = {
 /** The API sends naive UTC timestamps. */
 export function parseUtc(ts: string): Date {
   return new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(ts) ? ts : `${ts}Z`)
+}
+
+/** "Rachel (My Truck) arrived at" / "My Truck left" / "Rachel arrived at". */
+export function eventSubject(e: PlaceEvent): string {
+  if (e.driver_name && e.vehicle_name) return `${e.driver_name} (${e.vehicle_name})`
+  return e.driver_name ?? e.vehicle_name ?? 'Someone'
 }
 
 export default placesService

@@ -8,7 +8,7 @@ import { Bell, BellOff, Crosshair, Loader2, MapPin, Plus, Trash2 } from 'lucide-
 import type { FillLayerSpecification, GeoJSONSource, MapMouseEvent, Marker } from 'maplibre-gl'
 import { PageHeader, Card, Button, useConfirm } from '../components/ui'
 import { UnitConverter } from '../utils/units'
-import { placesService, parseUtc, type Place, type PlaceEvent } from '../services/placesService'
+import { eventSubject, placesService, parseUtc, type Place, type PlaceEvent } from '../services/placesService'
 import { useMapLibre, circlePolygon } from '../hooks/useMapLibre'
 import { useAccountUnitPreference } from '../hooks/useUnitPreference'
 
@@ -335,7 +335,7 @@ export default function Places(): ReactElement {
                         className={`mt-1.5 h-2 w-2 flex-none rounded-full ${e.kind === 'arrived' ? 'bg-success' : 'bg-garage-text-muted'}`}
                       />
                       <span className="flex-1 text-garage-text">
-                        {e.driver_name ? `${e.driver_name} (${e.vehicle_name})` : e.vehicle_name}{' '}
+                        {eventSubject(e)}{' '}
                         {e.kind === 'arrived' ? 'arrived at' : 'left'} <strong>{e.place_name}</strong>
                       </span>
                       <span className="whitespace-nowrap text-xs text-garage-text-muted">{timeLabel(e.at)}</span>

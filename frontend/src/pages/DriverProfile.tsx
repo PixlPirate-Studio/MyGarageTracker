@@ -11,6 +11,7 @@ import { profileService, type DriverProfile as Profile } from '../services/profi
 import { vehicleService } from '../services/vehicleService'
 import { withBase } from '../utils/basePath'
 import MarkerBadge from '../components/maps/MarkerBadge'
+import MyPhoneCard from '../components/profile/MyPhoneCard'
 import {
   ICON_LABELS,
   ICON_PATHS,
@@ -325,6 +326,11 @@ export default function DriverProfile(): ReactElement {
             </div>
           </div>
         </Card>
+
+        <MyPhoneCard
+          sharing={profile.share_location}
+          onSharingChange={(share) => setProfile((p) => (p ? { ...p, share_location: share } : p))}
+        />
       </div>
     </div>
   )

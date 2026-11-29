@@ -19,6 +19,21 @@ export interface DriverProfile {
   marker_style: MarkerStyle
   marker_icon: MarkerIcon
   marker_color: string | null
+  share_location: boolean
+}
+
+export interface MyTracker {
+  device_id: string
+  label: string | null
+  vin: string | null
+  vehicle_name: string | null
+  last_seen: string | null
+}
+
+export interface MyTrackerCreated {
+  device_id: string
+  server_url: string
+  identifier: string
 }
 
 export interface Person {
@@ -58,6 +73,22 @@ export const profileService = {
 
   async removeAvatar(): Promise<DriverProfile> {
     return announce((await api.delete<DriverProfile>('/profile/me/avatar')).data)
+  },
+
+  async setSharing(share: boolean): Promise<DriverProfile> {
+    return announce((await api.put<DriverProfile>('/profile/me/sharing', { share_location: share })).data)
+  },
+
+  async myTrackers(): Promise<MyTracker[]> {
+    return (await api.get<MyTracker[]>('/profile/me/trackers')).data
+  },
+
+  async createMyTracker(label?: string): Promise<MyTrackerCreated> {
+    return (await api.post<MyTrackerCreated>('/profile/me/trackers', { label: label || null })).data
+  },
+
+  async deleteMyTracker(deviceId: string): Promise<void> {
+    await api.delete(`/profile/me/trackers/${deviceId}`)
   },
 
   async listPeople(): Promise<Person[]> {

@@ -1,5 +1,5 @@
 /**
- * Timeline (GarageTracker): where a vehicle went on a day. The route on a
+ * Timeline (GarageTracker): where a vehicle, or a person, went on a day. The route on a
  * map, where it stopped and for how long, and when it came and went from
  * your places.
  */
@@ -9,6 +9,7 @@ import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
 import type { GeoJSONSource, Marker } from 'maplibre-gl'
 import { PageHeader, Card } from '../components/ui'
 import { vehicleService } from '../services/vehicleService'
+import { profileService, type Person } from '../services/profileService'
 import { placesService, parseUtc, type HistoryResponse } from '../services/placesService'
 import { useMapLibre } from '../hooks/useMapLibre'
 import { useAccountUnitPreference } from '../hooks/useUnitPreference'
@@ -52,7 +53,11 @@ export default function Timeline(): ReactElement {
   const metric = system === 'metric'
   const [params, setParams] = useSearchParams()
   const [vehicles, setVehicles] = useState<VehicleOption[]>([])
-  const vin = params.get('vin') ?? vehicles[0]?.vin ?? ''
+  const [people, setPeople] = useState<Person[]>([])
+  const userParam = params.get('user')
+  const userId = userParam && /^\d+$/.test(userParam) ? Number(userParam) : null
+  const vin = userId !== null ? '' : (params.get('vin') ?? vehicles[0]?.vin ?? '')
+  const selection = userId !== null ? `user:${userId}` : vin ? `vin:${vin}` : ''
   const date = params.get('date') ?? localDate(new Date())
   const today = localDate(new Date())
   const [day, setDay] = useState<HistoryResponse | null>(null)
@@ -74,15 +79,19 @@ export default function Timeline(): ReactElement {
         ),
       )
       .catch(() => setFailed(true))
+    profileService
+      .listPeople()
+      .then(setPeople)
+      .catch(() => undefined)
   }, [])
 
   useEffect(() => {
-    if (!vin) return
+    if (!vin && userId === null) return
     let cancelled = false
     setLoading(true)
     setFailed(false)
     placesService
-      .history(vin, date)
+      .history(userId !== null ? { userId } : { vin }, date)
       .then((d) => {
         if (!cancelled) setDay(d)
       })
@@ -98,12 +107,22 @@ export default function Timeline(): ReactElement {
     return () => {
       cancelled = true
     }
-  }, [vin, date])
+  }, [vin, userId, date])
 
   const set = (key: string, value: string): void => {
     const next = new URLSearchParams(params)
     next.set(key, value)
-    if (key === 'vin' && !next.get('date')) next.set('date', date)
+    if (!next.get('date')) next.set('date', date)
+    setParams(next, { replace: true })
+  }
+
+  const choose = (value: string): void => {
+    const next = new URLSearchParams(params)
+    next.delete('vin')
+    next.delete('user')
+    const [kind, id] = value.split(':', 2)
+    next.set(kind === 'user' ? 'user' : 'vin', id)
+    next.set('date', date)
     setParams(next, { replace: true })
   }
 
@@ -177,11 +196,13 @@ export default function Timeline(): ReactElement {
       ...day.events.map((e) => ({
         kind: 'event' as const,
         at: e.at,
-        label: `${e.driver_name ? `${e.driver_name} ` : ''}${e.kind === 'arrived' ? 'arrived at' : 'left'} ${e.place_name}`,
+        label: `${e.kind === 'arrived' ? 'Arrived at' : 'Left'} ${e.place_name}${
+          userId === null && e.driver_name ? ` (${e.driver_name})` : e.vehicle_name && userId !== null ? ` in ${e.vehicle_name}` : ''
+        }`,
       })),
     ]
     return list.sort((a, b) => parseUtc(a.at).getTime() - parseUtc(b.at).getTime())
-  }, [day])
+  }, [day, userId])
 
   const distance = day
     ? metric
@@ -199,19 +220,38 @@ export default function Timeline(): ReactElement {
       <PageHeader title="Timeline" />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <label htmlFor="timeline-vehicle" className="sr-only">
-          Vehicle
+          Vehicle or person
         </label>
         <select
           id="timeline-vehicle"
-          value={vin}
-          onChange={(e) => set('vin', e.target.value)}
+          value={selection}
+          onChange={(e) => choose(e.target.value)}
           className="min-h-11 rounded-lg border border-garage-border bg-garage-bg px-3 text-garage-text"
         >
-          {vehicles.map((v) => (
-            <option key={v.vin} value={v.vin}>
-              {v.label}
-            </option>
-          ))}
+          {people.length > 0 ? (
+            <>
+              <optgroup label="Vehicles">
+                {vehicles.map((v) => (
+                  <option key={v.vin} value={`vin:${v.vin}`}>
+                    {v.label}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="People">
+                {people.map((p) => (
+                  <option key={p.user_id} value={`user:${p.user_id}`}>
+                    {p.name}
+                  </option>
+                ))}
+              </optgroup>
+            </>
+          ) : (
+            vehicles.map((v) => (
+              <option key={v.vin} value={`vin:${v.vin}`}>
+                {v.label}
+              </option>
+            ))
+          )}
         </select>
         <div className="flex items-center gap-1">
           <button
@@ -256,7 +296,7 @@ export default function Timeline(): ReactElement {
           )}
           {day && day.points.length === 0 && !loading && (
             <p className="pointer-events-none absolute inset-x-0 top-1/2 mx-auto w-fit rounded-full bg-garage-bg/90 px-4 py-2 text-sm text-garage-text">
-              No trips on this day
+              {userId !== null ? 'No locations on this day' : 'No trips on this day'}
             </p>
           )}
         </div>
@@ -271,7 +311,7 @@ export default function Timeline(): ReactElement {
             </Card>
             <Card>
               <div className="p-4 text-center">
-                <div className="text-xs uppercase tracking-wide text-garage-text-muted">Driving</div>
+                <div className="text-xs uppercase tracking-wide text-garage-text-muted">{userId !== null ? 'Moving' : 'Driving'}</div>
                 <div className="font-mono text-lg text-garage-text">{day ? duration(day.moving_seconds) : '—'}</div>
               </div>
             </Card>

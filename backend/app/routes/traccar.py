@@ -17,11 +17,14 @@ from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
+from app.models.garagetracker import PhoneTrackerDriver
 from app.services.driver_profile_service import DriverProfileService
 from app.services.livelink_ingest import ingest
 from app.services.livelink_sources.base import HttpEnvelope
 from app.services.livelink_sources.traccar import TraccarModule, parse_query
+from app.services.person_tracking_service import PersonTrackingService
 from app.services.traccar_service import TraccarService
+from app.utils.datetime_utils import utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -57,19 +60,42 @@ async def _ingest(params: Mapping[str, str], db: AsyncSession) -> Response:
     if device is None:
         return Response(content="Unknown device", media_type="text/plain", status_code=403)
 
-    # GarageTracker: the phone's carrier becomes the vehicle's last driver.
-    # Before the point is stored, so a place arrival it triggers names them.
-    if device.vin:
-        profiles = DriverProfileService(db)
-        driver = (await profiles.tracker_drivers([device.device_id])).get(device.device_id)
-        if driver is not None:
-            await profiles.record_last_driver(device.vin, driver)
+    now = utc_now().replace(tzinfo=None)
+    timestamp = min(position.timestamp, now) if position.timestamp else now
+    link = await db.get(PhoneTrackerDriver, device.device_id)
+    people = PersonTrackingService(db)
 
-    outcome = await ingest(
-        TraccarModule(), HttpEnvelope(token=position.identifier, params=params), db
+    # Does this report also count as the vehicle's position?
+    follow = bool(device.vin) and await people.should_follow_vehicle(
+        link, device.vin or "", position.speed_kmh, timestamp
     )
+
+    # GarageTracker: the person carrying the phone always gets the point.
+    if link is not None:
+        await people.record(
+            link.user_id,
+            position.latitude,
+            position.longitude,
+            timestamp,
+            speed_kmh=position.speed_kmh,
+            battery_pct=position.phone_battery_pct,
+            source="traccar",
+            vin=device.vin if follow else None,
+        )
+
+    outcome = None
+    if follow and device.vin:
+        # The carrier becomes the vehicle's last driver, before the point is
+        # stored, so a place arrival it triggers names them.
+        if link is not None:
+            await DriverProfileService(db).record_last_driver(device.vin, link.user_id)
+        outcome = await ingest(
+            TraccarModule(), HttpEnvelope(token=position.identifier, params=params), db
+        )
+    else:
+        device.last_seen = now
     await db.commit()
-    if outcome.reason == "livelink_disabled":
+    if outcome is not None and outcome.reason == "livelink_disabled":
         logger.warning("Phone tracker data dropped: LiveLink is turned off in Settings")
     return Response(status_code=200)
 

@@ -16,10 +16,10 @@ import { Link, useNavigate } from 'react-router-dom'
 import type { Map as MapLibreMap, Marker as MapLibreMarker } from 'maplibre-gl'
 import { Maximize2, Navigation, Radio } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
-import type { LivePosition } from '../../services/trackingService'
+import type { LivePerson, LivePosition } from '../../services/trackingService'
 import { liveTrackingQuery } from '../../hooks/queries/useLiveTracking'
 import { withBase } from '../../utils/basePath'
-import { MARKER_COLORS, resolveLook, type MarkerLook } from './markerAppearance'
+import { MARKER_COLORS, initials, resolveLook, type MarkerLook } from './markerAppearance'
 import { useAccountUnitPreference } from '../../hooks/useUnitPreference'
 import { UnitConverter } from '../../utils/units'
 // MapLibre runs its tile decoder in a Web Worker. Point it at the bundled
@@ -59,6 +59,24 @@ function useDarkMode(): boolean {
     return () => observer.disconnect()
   }, [])
   return dark
+}
+
+/** A person this close to the vehicle they're in is shown as the vehicle only. */
+const SAME_SPOT_M = 150
+
+function metersBetween(aLat: number, aLon: number, bLat: number, bLon: number): number {
+  const rad = Math.PI / 180
+  const dLat = (bLat - aLat) * rad
+  const dLon = (bLon - aLon) * rad
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(aLat * rad) * Math.cos(bLat * rad) * Math.sin(dLon / 2) ** 2
+  return 2 * 6_371_000 * Math.asin(Math.sqrt(h))
+}
+
+/** People always show as themselves: their photo, or their initials. */
+function personLook(person: LivePerson, fallbackColor: string): MarkerLook {
+  const color = person.driver.marker_color || fallbackColor
+  if (person.driver.avatar_url) return { kind: 'image', shape: 'circle', color, imageUrl: person.driver.avatar_url }
+  return { kind: 'initials', shape: 'circle', color, text: initials(person.driver.name) }
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -171,6 +189,20 @@ export default function LiveMapBanner(): ReactElement {
     () => (Array.isArray(liveQuery.data?.positions) ? liveQuery.data.positions : []),
     [liveQuery.data],
   )
+  const allPeople = useMemo<LivePerson[]>(
+    () => (Array.isArray(liveQuery.data?.people) ? liveQuery.data.people : []),
+    [liveQuery.data],
+  )
+  // Someone riding in a vehicle that's on the map is already shown by it.
+  const people = useMemo(
+    () =>
+      allPeople.filter((person) => {
+        if (!person.in_vin) return true
+        const ride = positions.find((v) => v.vin === person.in_vin)
+        return !ride || metersBetween(person.latitude, person.longitude, ride.latitude, ride.longitude) > SAME_SPOT_M
+      }),
+    [allPeople, positions],
+  )
   const missing = liveQuery.data?.vehicles_without_location ?? 0
   const loaded = liveQuery.isFetched || liveQuery.isError
   const failed = liveQuery.isError
@@ -196,7 +228,14 @@ export default function LiveMapBanner(): ReactElement {
     return () => window.clearInterval(tick)
   }, [])
 
-  const hasPositions = positions.length > 0
+  const hasPositions = positions.length > 0 || people.length > 0
+  const points = useMemo(
+    () => [
+      ...positions.map((p) => [p.longitude, p.latitude] as [number, number]),
+      ...people.map((p) => [p.longitude, p.latitude] as [number, number]),
+    ],
+    [positions, people],
+  )
 
   // Create the map once there is something to show.
   useEffect(() => {
@@ -299,30 +338,61 @@ export default function LiveMapBanner(): ReactElement {
       })
       entry.update(look, speed !== null, live, label)
     }
+    for (const person of people) {
+      const key = `person:${person.driver.user_id}`
+      seen.add(key)
+      const age = now - parseUtc(person.timestamp)
+      const live = age < LIVE_WINDOW_MS
+      const speed = live ? formatSpeed(person.speed_kmh) : null
+      const status = speed ?? (person.at_place ? `At ${person.at_place}` : timeAgo(age))
+      const battery =
+        person.battery_pct !== null && person.battery_pct !== undefined ? ` · phone ${Math.round(person.battery_pct)}%` : ''
+      const label = `${person.driver.name.split(' ')[0]} · ${status}${battery}`
+      let entry = markers.get(key)
+      if (!entry) {
+        const userId = person.driver.user_id
+        const el = buildMarkerElement(() => navigateRef.current(`/timeline?user=${userId}`))
+        const marker = new lib.Marker({ element: el.root, anchor: 'left', offset: [-19, 0] })
+          .setLngLat([person.longitude, person.latitude])
+          .addTo(map)
+        entry = { marker, update: el.update }
+        markers.set(key, entry)
+      } else {
+        entry.marker.setLngLat([person.longitude, person.latitude])
+      }
+      const fallback = MARKER_COLORS[(person.driver.user_id + 3) % MARKER_COLORS.length]
+      entry.update(personLook(person, fallback), speed !== null, live, label)
+    }
     for (const [vin, entry] of markers) {
       if (!seen.has(vin)) {
         entry.marker.remove()
         markers.delete(vin)
       }
     }
-  }, [positions, colors, now, mapReady, metric])
+  }, [positions, people, colors, now, mapReady, metric])
 
   // Frame the vehicles on first load and whenever "Fit all" is pressed.
   useEffect(() => {
     const map = mapRef.current
     const lib = libRef.current
-    if (!map || !lib || !mapReady || positions.length === 0 || fittedRef.current === fitKey) return
+    if (!map || !lib || !mapReady || points.length === 0 || fittedRef.current === fitKey) return
     fittedRef.current = fitKey
-    if (positions.length === 1) {
-      map.easeTo({ center: [positions[0].longitude, positions[0].latitude], zoom: 14 })
+    if (points.length === 1) {
+      map.easeTo({ center: points[0], zoom: 14 })
       return
     }
     const bounds = new lib.LngLatBounds()
-    positions.forEach((p) => bounds.extend([p.longitude, p.latitude]))
+    points.forEach((point) => bounds.extend(point))
     map.fitBounds(bounds, { padding: 64, maxZoom: 15 })
-  }, [positions, fitKey, mapReady])
+  }, [points, fitKey, mapReady])
 
-  const liveCount = positions.filter((p) => now - parseUtc(p.timestamp) < LIVE_WINDOW_MS).length
+  const liveCount = [...positions, ...people].filter((p) => now - parseUtc(p.timestamp) < LIVE_WINDOW_MS).length
+  const summary = [
+    positions.length > 0 ? `${positions.length} ${positions.length === 1 ? 'vehicle' : 'vehicles'}` : null,
+    people.length > 0 ? `${people.length} ${people.length === 1 ? 'person' : 'people'}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 
   if (loaded && !hasPositions) {
     return (
@@ -336,7 +406,7 @@ export default function LiveMapBanner(): ReactElement {
           <p className="text-sm text-garage-text-muted">
             {failed
               ? 'Could not load vehicle locations. It will retry automatically.'
-              : 'No vehicle locations yet. Open a vehicle, choose Edit, then Phone trackers to connect the free Traccar Client app, or use Share Location in this browser to test.'}
+              : 'No locations yet. Set up your phone under My driver profile → My phone (free Traccar Client app), add a tracker to a vehicle under Edit → Phone trackers, or use Share Location in this browser to test.'}
           </p>
         </div>
         <Link to="/track" className="btn btn-secondary rounded-lg whitespace-nowrap">
@@ -366,7 +436,7 @@ export default function LiveMapBanner(): ReactElement {
         />
         <span className="font-semibold">{liveCount > 0 ? 'LIVE' : 'Last known'}</span>
         <span className="truncate text-garage-text-muted">
-          {positions.length} {positions.length === 1 ? 'vehicle' : 'vehicles'}
+          {summary}
           {updatedAt ? ` · updated ${timeAgo(now - updatedAt)}` : ''}
           {missing > 0 ? ` · ${missing} not reporting` : ''}
         </span>
@@ -376,8 +446,8 @@ export default function LiveMapBanner(): ReactElement {
         <button
           type="button"
           onClick={() => setFitKey((k) => k + 1)}
-          aria-label="Fit all vehicles"
-          title="Fit all vehicles"
+          aria-label="Fit everyone on the map"
+          title="Fit everyone on the map"
           className="flex h-9 w-9 items-center justify-center rounded-lg border border-garage-border bg-garage-bg/90 text-garage-text hover:bg-garage-surface"
         >
           <Maximize2 aria-hidden="true" className="h-4 w-4" />

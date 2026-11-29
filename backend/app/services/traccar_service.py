@@ -29,8 +29,10 @@ class TraccarService:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    async def create_source(self, vin: str, label: str | None = None) -> tuple[LiveLinkDevice, str]:
-        """Create a kind='traccar' device for ``vin``.
+    async def create_source(
+        self, vin: str | None, label: str | None = None
+    ) -> tuple[LiveLinkDevice, str]:
+        """Create a kind='traccar' device for ``vin`` (None: a person's own phone).
 
         Returns (device, raw_identifier). The identifier is shown once; only
         its hash is stored.
