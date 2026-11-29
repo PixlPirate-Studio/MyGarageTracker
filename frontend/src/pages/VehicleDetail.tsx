@@ -85,6 +85,7 @@ import PricingDrawer from '../components/vehicle-detail/PricingDrawer'
 import VehicleFieldsDrawer, { type VehicleCardKey } from '../components/vehicle-detail/VehicleFieldsDrawer'
 import VehicleEditDrawer from '../components/vehicle-detail/VehicleEditDrawer'
 import TorqueSourceModal from '../components/modals/TorqueSourceModal'
+import PhoneTrackerModal from '../components/modals/PhoneTrackerModal'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import { useAuth } from '../contexts/AuthContext'
 import { fillUpKind, vehicleLogKinds } from '../utils/vehicleLogKinds'
@@ -100,6 +101,7 @@ export type ModalType =
   | 'sharing'
   | 'windowSticker'
   | 'torqueSource'
+  | 'phoneTracker'
   | 'registrationCertificate'
   | null
 export type PrimaryTabType = 'overview' | 'media' | 'maintenance' | 'fuel' | 'tracking' | 'financial' | 'livelink'
@@ -866,6 +868,7 @@ function VehicleDetailPage() {
           onDownloadWindowSticker={handleDownloadWindowSticker}
           onUploadWindowSticker={() => setOpenModal('windowSticker')}
           onManageTorqueSources={() => setOpenModal('torqueSource')}
+          onManagePhoneTrackers={() => setOpenModal('phoneTracker')}
           onImportRegistrationCertificate={() => setOpenModal('registrationCertificate')}
         />
       )}
@@ -886,6 +889,15 @@ function VehicleDetailPage() {
       {vin && (
         <TorqueSourceModal
           isOpen={openModal === 'torqueSource'}
+          onClose={() => setOpenModal(null)}
+          vin={vin}
+        />
+      )}
+
+      {/* My Garage Tracker: phone trackers (Traccar Client) */}
+      {vin && (
+        <PhoneTrackerModal
+          isOpen={openModal === 'phoneTracker'}
           onClose={() => setOpenModal(null)}
           vin={vin}
         />

@@ -1,0 +1,102 @@
+name: Build and publish Docker image
+
+# Every push to main builds the server image and publishes it to the GitHub
+# Container Registry as ghcr.io/<owner>/mygaragetracker:latest (plus a tag
+# for the commit). Version tags like v0.1.0 also get their own image tag.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Tracking tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install Python and backend dependencies
+        working-directory: backend
+        run: |
+          uv python install 3.15
+          uv sync --frozen --all-extras
+
+      - name: Lint new tracking code
+        working-directory: backend
+        run: >
+          uv run ruff check
+          app/routes/traccar.py app/routes/tracking.py
+          app/services/traccar_service.py app/services/livelink_sources/traccar.py
+          tests/integration/test_traccar_tracking.py
+
+      - name: Run tracking tests
+        working-directory: backend
+        run: >
+          uv run python -m pytest -q -p no:cacheprovider
+          tests/integration/test_traccar_tracking.py
+          tests/unit/services/livelink_sources/test_registry.py
+          tests/services/test_location_service.py
+
+  image:
+    name: Build image
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Work out image name and versions
+        id: meta-vars
+        run: |
+          echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/mygaragetracker" >> "$GITHUB_OUTPUT"
+          echo "bun=$(cat .bun-version)" >> "$GITHUB_OUTPUT"
+          echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.meta-vars.outputs.image }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=short
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            BUN_VERSION=${{ steps.meta-vars.outputs.bun }}
+            BUILD_DATE=${{ steps.meta-vars.outputs.date }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

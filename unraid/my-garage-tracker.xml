@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>MyGarageTracker</Name>
+  <Repository>ghcr.io/pixlpirate-studio/mygaragetracker:latest</Repository>
+  <Registry>https://github.com/PixlPirate-Studio/MyGarageTracker/pkgs/container/mygaragetracker</Registry>
+  <Network>bridge</Network>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/PixlPirate-Studio/MyGarageTracker/issues</Support>
+  <Project>https://github.com/PixlPirate-Studio/MyGarageTracker</Project>
+  <Overview>My Garage Tracker: self-hosted vehicle maintenance plus live GPS tracking. Vehicle tiles, service history, reminders, fuel, tires and a live map of where every vehicle is, fed by phones running Traccar Client (and later the My Garage Tracker app).</Overview>
+  <Category>Tools: Other:</Category>
+  <WebUI>http://[IP]:[PORT:8686]/</WebUI>
+  <Icon>https://raw.githubusercontent.com/PixlPirate-Studio/MyGarageTracker/main/frontend/public/icon-512.png</Icon>
+  <!-- Runs as Unraid's nobody:users so it can write to appdata. -->
+  <ExtraParams>--restart unless-stopped --user 99:100</ExtraParams>
+  <Config Name="Web UI port" Target="8686" Default="8686" Mode="tcp" Description="Port for the website and for phone trackers." Type="Port" Display="always" Required="true" Mask="false">8686</Config>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/mygaragetracker" Mode="rw" Description="Database, photos, documents and settings. Back this folder up." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/mygaragetracker</Config>
+  <Config Name="Time zone" Target="TZ" Default="America/Indiana/Indianapolis" Mode="" Description="Your time zone." Type="Variable" Display="always" Required="false" Mask="false">America/Indiana/Indianapolis</Config>
+</Container>

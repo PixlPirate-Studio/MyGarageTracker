@@ -3,15 +3,15 @@ import { render, screen } from '../../../__tests__/test-utils'
 import Logo from '../Logo'
 
 describe('Logo', () => {
-  it('links to / with the MyGarage accessible name', () => {
+  it('links to / with the My Garage Tracker accessible name', () => {
     render(<Logo />)
-    const link = screen.getByRole('link', { name: 'MyGarage' })
+    const link = screen.getByRole('link', { name: 'My Garage Tracker' })
     expect(link).toHaveAttribute('href', '/')
   })
 
-  it('renders the two-tone wordmark with an accent "My"', () => {
+  it('renders the two-tone wordmark with an accent "Garage"', () => {
     render(<Logo />)
-    const my = screen.getByText('My')
+    const my = screen.getByText('Garage')
     expect(my).toHaveClass('text-(--accent)')
   })
 

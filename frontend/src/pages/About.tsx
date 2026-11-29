@@ -208,7 +208,7 @@ export default function About() {
             {t('about.madeWith')} <Heart className="w-4 h-4 text-danger" /> {t('about.forCommunity')}
           </p>
           <p className="text-garage-text-muted text-xs mt-2">
-            MyGarage v{version}
+            My Garage Tracker v{version}
           </p>
         </div>
       </div>

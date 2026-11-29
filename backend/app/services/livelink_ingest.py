@@ -325,6 +325,9 @@ async def ingest(module: BaseSourceModule, env: Envelope, db: AsyncSession) -> I
                 speed=batch.location.speed,
                 heading=batch.location.heading,
                 altitude=batch.location.altitude,
+                # Upstream labels every pipeline point 'torque'; keep that for
+                # existing sources and label phone trackers by their own kind.
+                source="traccar" if module.kind == "traccar" else "torque",
             )
 
     logger.debug(

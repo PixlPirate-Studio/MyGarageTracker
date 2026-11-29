@@ -1,7 +1,7 @@
 {
-  "name": "MyGarage - Vehicle Maintenance Tracker",
-  "short_name": "MyGarage",
-  "description": "Self-hosted vehicle maintenance tracking application",
+  "name": "My Garage Tracker",
+  "short_name": "Garage Tracker",
+  "description": "Self-hosted vehicle tracking and maintenance",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -150,6 +150,8 @@ class TestSecurityHeadersMiddleware:
             "data:",
             "blob:",
             "https://tile.openstreetmap.org",
+            # My Garage Tracker: dark map tiles for the live map.
+            "https://*.basemaps.cartocdn.com",
         ]
 
     @pytest.mark.asyncio

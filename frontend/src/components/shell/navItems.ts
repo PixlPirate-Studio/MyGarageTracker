@@ -1,4 +1,4 @@
-import { BarChart3, BookUser, Calendar, Home, MapPin, Package, Settings, Shield } from 'lucide-react'
+import { BarChart3, BookUser, Calendar, Home, MapPin, Navigation, Package, Settings, Shield } from 'lucide-react'
 import type { IconType } from '../ui/types'
 
 export interface NavItem {
@@ -21,6 +21,7 @@ export const DESKTOP_NAV_ITEMS: NavItem[] = [
   { to: '/insurance', icon: Shield, labelKey: 'nav:insurance' },
   { to: '/poi-finder', icon: MapPin, labelKey: 'nav:findPOI' },
   { to: '/calendar', icon: Calendar, labelKey: 'nav:calendar' },
+  { to: '/track', icon: Navigation, labelKey: 'nav:shareLocation' },
 ]
 
 /** Phone tab bar (D1): four tabs, then More. Mobile keys, so do NOT harmonize
@@ -37,5 +38,6 @@ export const MOBILE_MORE_ITEMS: NavItem[] = [
   { to: '/address-book', icon: BookUser, labelKey: 'nav:contacts' },
   { to: '/insurance', icon: Shield, labelKey: 'nav:insurance' },
   { to: '/poi-finder', icon: MapPin, labelKey: 'nav:poi' },
+  { to: '/track', icon: Navigation, labelKey: 'nav:shareLocation' },
   { to: '/settings', icon: Settings, labelKey: 'nav:settings' },
 ]

@@ -1,0 +1,95 @@
+"""Phone tracker ingest (Traccar / OsmAnd protocol).
+
+My Garage Tracker addition. Point the Traccar Client app's "Server URL" at
+``https://<your server>/api/v1/traccar`` and set its "Device identifier" to the
+identifier shown when you add a phone tracker to a vehicle.
+
+Device auth is the identifier itself (the OsmAnd protocol has nowhere else to
+put a secret), so it's redacted from access logs like the Torque token.
+"""
+
+import json
+import logging
+import re
+from collections.abc import Mapping
+
+from fastapi import APIRouter, Depends, Request, Response
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.database import get_db
+from app.services.livelink_ingest import ingest
+from app.services.livelink_sources.base import HttpEnvelope
+from app.services.livelink_sources.traccar import TraccarModule, parse_query
+from app.services.traccar_service import TraccarService
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/api/v1/traccar", tags=["traccar"])
+
+_IDENTIFIER_RE = re.compile(r"(/api/v1/traccar/?\?[^\s\"]*?\b(?:id|deviceid)=)[^&\s\"]+")
+_MAX_BODY = 64 * 1024
+
+
+def redact_traccar_identifier(text: str) -> str:
+    """Hide the device identifier in a logged ingest URL."""
+    return _IDENTIFIER_RE.sub(r"\1<redacted>", text)
+
+
+class TraccarIdentifierRedactionFilter(logging.Filter):
+    """Redact phone tracker identifiers from access log records."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        redacted = redact_traccar_identifier(message)
+        if redacted != message:
+            record.msg = redacted
+            record.args = ()
+        return True
+
+
+async def _ingest(params: Mapping[str, str], db: AsyncSession) -> Response:
+    position = parse_query(params)
+    if position is None:
+        # Malformed or no fix yet. 200 so the phone doesn't retry it forever.
+        return Response(status_code=200)
+    if await TraccarService(db).resolve_by_identifier(position.identifier) is None:
+        return Response(content="Unknown device", media_type="text/plain", status_code=403)
+
+    outcome = await ingest(
+        TraccarModule(), HttpEnvelope(token=position.identifier, params=params), db
+    )
+    await db.commit()
+    if outcome.reason == "livelink_disabled":
+        logger.warning("Phone tracker data dropped: LiveLink is turned off in Settings")
+    return Response(status_code=200)
+
+
+@router.get("")
+@router.get("/")
+async def traccar_ingest_get(request: Request, db: AsyncSession = Depends(get_db)) -> Response:
+    """OsmAnd protocol over GET: everything in the query string."""
+    return await _ingest(request.query_params, db)
+
+
+@router.post("")
+@router.post("/")
+async def traccar_ingest_post(request: Request, db: AsyncSession = Depends(get_db)) -> Response:
+    """OsmAnd protocol over POST: query string, form body, or JSON body."""
+    params: dict[str, str] = dict(request.query_params)
+    body = await request.body()
+    if body and len(body) <= _MAX_BODY:
+        content_type = request.headers.get("content-type", "")
+        if "json" in content_type or body.lstrip().startswith(b"{"):
+            try:
+                json.loads(body)
+                params["_body"] = body.decode("utf-8", errors="replace")
+            except ValueError:
+                pass
+        else:
+            try:
+                form = await request.form()
+                for key, value in form.items():
+                    params.setdefault(key, str(value))
+            except Exception:
+                pass
+    return await _ingest(params, db)

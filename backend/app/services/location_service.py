@@ -43,8 +43,9 @@ class LocationService:
         speed: Decimal | None = None,
         heading: Decimal | None = None,
         altitude: Decimal | None = None,
+        source: str = "torque",
     ) -> bool:
-        """Insert one `location_points` row (source='torque'), deduping on
+        """Insert one `location_points` row (source defaults to 'torque'), deduping on
         (vin, timestamp, source). Does NOT commit — the caller owns the transaction.
 
         Returns True if a new row was inserted, False if it was a duplicate.
@@ -55,7 +56,7 @@ class LocationService:
             .values(
                 vin=vin,
                 drive_session_id=drive_session_id,
-                source="torque",
+                source=source[:10],
                 timestamp=ts,
                 latitude=latitude,
                 longitude=longitude,

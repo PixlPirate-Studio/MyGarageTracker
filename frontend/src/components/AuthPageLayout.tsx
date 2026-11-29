@@ -54,7 +54,7 @@ export default function AuthPageLayout({
 
         {/* Version Footer */}
         <div className="mt-8 text-center text-xs text-garage-text-muted">
-          MyGarage v{version} &bull; {t('auth.tagline')}
+          My Garage Tracker v{version} &bull; {t('auth.tagline')}
         </div>
       </div>
     </div>

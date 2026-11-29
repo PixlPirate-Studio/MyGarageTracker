@@ -91,7 +91,7 @@ async def test_a_module_claiming_anothers_topic_is_an_error():
 
 def test_the_default_registry_has_the_shipped_modules():
     assert registry.default_registry().valid_kinds() == frozenset(
-        {"wican", "torque", "generic_mqtt"}
+        {"wican", "torque", "generic_mqtt", "traccar"}
     )
 
 

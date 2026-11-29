@@ -174,7 +174,7 @@ const SSO_SENTENCES: Record<string, string> = {
   username_no_password:
     'An account with this username exists but has no password to confirm it. Ask an administrator to allow an SSO relink for it.',
   no_account:
-    'No MyGarage account matches this sign-in, and automatic account creation is off. Ask an administrator to create your account.',
+    'No My Garage Tracker account matches this sign-in, and automatic account creation is off. Ask an administrator to create your account.',
   cancelled: 'Sign-in was cancelled.',
   expired: 'This sign-in took too long or was already used. Please try again.',
   failed: "Single sign-on didn't work. Please try again, or ask an administrator to check the SSO settings.",

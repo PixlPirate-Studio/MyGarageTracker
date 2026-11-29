@@ -148,10 +148,12 @@ def default_registry() -> SourceRegistry:
     """The process-wide registry with every shipped module."""
     from app.services.livelink_sources.generic_mqtt import GenericMqttModule
     from app.services.livelink_sources.torque import TorqueModule
+    from app.services.livelink_sources.traccar import TraccarModule
     from app.services.livelink_sources.wican import WicanModule
 
     reg = SourceRegistry()
     reg.register(WicanModule())
     reg.register(TorqueModule())
     reg.register(GenericMqttModule())
+    reg.register(TraccarModule())
     return reg

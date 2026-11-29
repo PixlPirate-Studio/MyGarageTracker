@@ -44,7 +44,7 @@ describe('MobileTabBar', () => {
     expect(links[3].compareDocumentPosition(buttons[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('opens a More drawer with Contacts, Insurance, POI and Settings', () => {
+  it('opens a More drawer with Contacts, Insurance, POI, Share Location and Settings', () => {
     at('/')
     expect(screen.queryByRole('dialog')).toBeNull()
     const more = screen.getByRole('button', { name: 'More' })
@@ -56,6 +56,7 @@ describe('MobileTabBar', () => {
       ['Contacts', '/address-book'],
       ['Insurance', '/insurance'],
       ['POI', '/poi-finder'],
+      ['Share Location', '/track'],
       ['Settings', '/settings'],
     ])
   })

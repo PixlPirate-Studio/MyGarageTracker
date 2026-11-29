@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useForm, type Resolver } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link } from 'react-router-dom'
-import { Save, Droplets, Pencil, FileText, Radio } from 'lucide-react'
+import { Save, Droplets, Pencil, FileText, Radio, Smartphone } from 'lucide-react'
 import { toast } from 'sonner'
 import FormModalWrapper from '../FormModalWrapper'
 import { Button, Field, Input, NumberInput, Select, Toggle, registerDecimal } from '../ui'
@@ -60,6 +60,8 @@ interface VehicleEditDrawerProps {
   onUploadWindowSticker: () => void
   /** Opens the per-vehicle Torque Pro source drawer, which stacks over this one. */
   onManageTorqueSources: () => void
+  /** My Garage Tracker: open the phone tracker (Traccar Client) drawer. */
+  onManagePhoneTrackers?: () => void
   /** Opens the registration certificate import drawer (#211), which stacks
    *  over this one. Optional: a caller without the flow renders no section. */
   onImportRegistrationCertificate?: () => void
@@ -106,6 +108,7 @@ function VehicleEditForm({
   onDownloadWindowSticker,
   onUploadWindowSticker,
   onManageTorqueSources,
+  onManagePhoneTrackers,
   onImportRegistrationCertificate,
 }: VehicleEditDrawerProps) {
   const { t } = useTranslation('vehicles')
@@ -702,6 +705,16 @@ function VehicleEditForm({
               {t('forms:modal.torque.launchButton')}
             </Button>
           </div>
+          {onManagePhoneTrackers && (
+            <div className="mt-4 flex items-center justify-between gap-4">
+              <p className="text-sm text-text-mute">
+                Show this vehicle on the live map using a phone running the free Traccar Client app.
+              </p>
+              <Button variant="secondary" icon={Smartphone} onClick={onManagePhoneTrackers}>
+                Phone trackers
+              </Button>
+            </div>
+          )}
         </section>
       </form>
       )}

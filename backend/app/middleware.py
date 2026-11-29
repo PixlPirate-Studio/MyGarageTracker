@@ -49,7 +49,7 @@ def _content_security_policy(script_hashes: Sequence[str]) -> str:
         f"script-src {script_src}; "
         "style-src 'self' 'unsafe-inline'; "
         "img-src 'self' data: blob: "
-        "https://tile.openstreetmap.org; "
+        "https://tile.openstreetmap.org https://*.basemaps.cartocdn.com; "
         "font-src 'self'; "
         "connect-src 'self'; "
         "frame-src 'self' blob:; "
@@ -158,6 +158,9 @@ class CSRFProtectionMiddleware:
         "/api/backup/",
         "/api/settings/batch",
         "/api/v1/livelink/ingest",
+        # Phone trackers (Traccar protocol) authenticate with their device
+        # identifier, like the Torque token. No browser session, no CSRF token.
+        "/api/v1/traccar",
         # Inbound webhooks (Home Assistant, n8n, Telegram) authenticate with the
         # shared webhook_ingest_token header. No browser session, no CSRF token,
         # exactly like the livelink ingest path above.
@@ -257,7 +260,7 @@ INGEST_PATH = "/api/v1/livelink/ingest"
 #: the upgrade, and /api/health keeps answering so the container healthcheck does
 #: not fail the maintenance window and trigger a restart.
 #: Ingest routers, closed wholesale: everything under them writes telemetry.
-MAINTENANCE_CLOSED_PREFIXES = ("/api/v1/livelink", "/api/v1/torque")
+MAINTENANCE_CLOSED_PREFIXES = ("/api/v1/livelink", "/api/v1/torque", "/api/v1/traccar")
 
 #: Individual admin routes that write telemetry. The admin router as a whole
 #: must stay OPEN -- the operator uses it to watch the repair and to turn

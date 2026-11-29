@@ -1,0 +1,306 @@
+"""Live tracking API (My Garage Tracker addition).
+
+* ``GET  /api/tracking/live``                      latest position of every vehicle you can see
+* ``POST /api/tracking/browser-ping``              send this browser's GPS fix for a vehicle (testing)
+* ``GET/POST/DELETE /api/vehicles/{vin}/phone-trackers``  manage Traccar-protocol phone trackers
+"""
+
+import logging
+from datetime import datetime
+from decimal import Decimal
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import Select, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.database import get_db
+from app.models.livelink_device import LiveLinkDevice
+from app.models.location_point import LocationPoint
+from app.models.user import User
+from app.models.vehicle import Vehicle
+from app.models.vehicle_share import VehicleShare
+from app.schemas.vehicle import LenientVehicleType
+from app.services.auth import (
+    get_vehicle_for_owner_or_403,
+    get_vehicle_or_403,
+    require_auth,
+    restricted_user,
+)
+from app.services.livelink_service import LiveLinkService
+from app.services.location_service import LocationService
+from app.services.settings_service import SettingsService
+from app.services.traccar_service import TraccarService
+from app.utils.datetime_utils import utc_now
+from app.utils.request_scheme import get_external_base_url
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(tags=["Tracking"])
+
+
+# ---------------------------------------------------------------------------
+# Schemas
+# ---------------------------------------------------------------------------
+
+
+class LivePosition(BaseModel):
+    vin: str
+    nickname: str
+    year: int | None = None
+    make: str | None = None
+    model: str | None = None
+    vehicle_type: LenientVehicleType | None = None
+    latitude: float
+    longitude: float
+    timestamp: datetime
+    speed_kmh: float | None = None
+    heading: float | None = None
+    source: str
+    is_shared: bool = False
+
+
+class LivePositionsResponse(BaseModel):
+    positions: list[LivePosition] = Field(default_factory=list)
+    vehicles_without_location: int = 0
+    server_time: datetime
+
+
+class BrowserPing(BaseModel):
+    vin: str = Field(..., min_length=1, max_length=17)
+    latitude: float = Field(..., ge=-90, le=90)
+    longitude: float = Field(..., ge=-180, le=180)
+    speed_ms: float | None = Field(default=None, ge=0, le=150)
+    heading: float | None = Field(default=None, ge=0, le=360)
+    altitude: float | None = Field(default=None, ge=-1000, le=20000)
+
+
+class PhoneTrackerCreate(BaseModel):
+    label: str | None = Field(default=None, max_length=100)
+
+
+class PhoneTrackerCreateResponse(BaseModel):
+    device_id: str
+    label: str | None = None
+    server_url: str = Field(..., description="Paste into Traccar Client's Server URL")
+    identifier: str = Field(
+        ..., description="Paste into Traccar Client's Device identifier (shown once)"
+    )
+
+
+class PhoneTracker(BaseModel):
+    device_id: str
+    label: str | None = None
+    last_seen: datetime | None = None
+    created_at: datetime
+
+
+class PhoneTrackerListResponse(BaseModel):
+    trackers: list[PhoneTracker] = Field(default_factory=list)
+    livelink_enabled: bool
+    server_url: str
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def _visible(query: Select[tuple[Vehicle]]) -> Select[tuple[Vehicle]]:
+    """Active vehicles, plus archived ones the owner chose to keep visible."""
+    return query.where(
+        (Vehicle.archived_at.is_(None))
+        | ((Vehicle.archived_at.isnot(None)) & (Vehicle.archived_visible.is_(True)))
+    )
+
+
+async def _visible_vehicles(db: AsyncSession, user: User | None) -> list[tuple[Vehicle, bool]]:
+    """(vehicle, is_shared) for every vehicle the caller can see, like the dashboard."""
+    me = restricted_user(user)
+    if me is None:
+        rows = (await db.execute(_visible(select(Vehicle)))).scalars().all()
+        return [(v, False) for v in rows]
+    owned = (
+        (await db.execute(_visible(select(Vehicle).where(Vehicle.user_id == me.id))))
+        .scalars()
+        .all()
+    )
+    shared = (
+        (
+            await db.execute(
+                _visible(
+                    select(Vehicle)
+                    .join(VehicleShare, VehicleShare.vehicle_vin == Vehicle.vin)
+                    .where(VehicleShare.user_id == me.id)
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    seen = {v.vin for v in owned}
+    return [(v, False) for v in owned] + [(v, True) for v in shared if v.vin not in seen]
+
+
+async def _ingest_url(request: Request, db: AsyncSession) -> str:
+    configured = await SettingsService.get(db, "app_base_url")
+    if configured and configured.value and configured.value.strip():
+        base = configured.value.strip().rstrip("/")
+    else:
+        base = get_external_base_url(request)
+    return f"{base}/api/v1/traccar"
+
+
+async def _ensure_livelink_enabled(db: AsyncSession) -> None:
+    """Phone trackers ride the LiveLink pipeline, which has a master switch."""
+    if not await LiveLinkService(db).is_enabled():
+        await SettingsService.set(db, "livelink_enabled", "true", category="livelink")
+
+
+# ---------------------------------------------------------------------------
+# Live map
+# ---------------------------------------------------------------------------
+
+
+@router.get("/api/tracking/live", response_model=LivePositionsResponse)
+async def get_live_positions(
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> LivePositionsResponse:
+    """Latest known position of every vehicle the caller can see."""
+    vehicles = await _visible_vehicles(db, current_user)
+    service = LocationService(db)
+    positions: list[LivePosition] = []
+    missing = 0
+    for vehicle, is_shared in vehicles:
+        if not vehicle.location_tracking_enabled:
+            continue
+        point: LocationPoint | None = await service.get_last_location(vehicle.vin)
+        if point is None:
+            missing += 1
+            continue
+        positions.append(
+            LivePosition(
+                vin=vehicle.vin,
+                nickname=vehicle.nickname,
+                year=vehicle.year,
+                make=vehicle.make,
+                model=vehicle.model,
+                vehicle_type=vehicle.vehicle_type,  # pyright: ignore[reportArgumentType]  # lenient vocab reads the stored str
+                latitude=float(point.latitude),
+                longitude=float(point.longitude),
+                timestamp=point.timestamp,
+                speed_kmh=float(point.speed) if point.speed is not None else None,
+                heading=float(point.heading) if point.heading is not None else None,
+                source=point.source,
+                is_shared=is_shared,
+            )
+        )
+    return LivePositionsResponse(
+        positions=positions, vehicles_without_location=missing, server_time=utc_now()
+    )
+
+
+@router.post("/api/tracking/browser-ping", status_code=204)
+async def browser_ping(
+    payload: BrowserPing,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> None:
+    """Record this browser's GPS fix for a vehicle. Meant for testing the map."""
+    vehicle = await get_vehicle_or_403(
+        payload.vin.upper().strip(), current_user, db, require_write=True
+    )
+    if not vehicle.location_tracking_enabled:
+        raise HTTPException(
+            status_code=409, detail="Location tracking is turned off for this vehicle"
+        )
+    await LocationService(db).record_point(
+        vin=vehicle.vin,
+        device_id="browser",
+        drive_session_id=None,
+        timestamp=utc_now().replace(tzinfo=None),
+        latitude=Decimal(str(round(payload.latitude, 6))),
+        longitude=Decimal(str(round(payload.longitude, 6))),
+        speed=Decimal(str(round(payload.speed_ms * 3.6, 2)))
+        if payload.speed_ms is not None
+        else None,
+        heading=Decimal(str(round(payload.heading, 1))) if payload.heading is not None else None,
+        altitude=Decimal(str(round(payload.altitude, 1))) if payload.altitude is not None else None,
+        source="browser",
+    )
+    await db.commit()
+
+
+# ---------------------------------------------------------------------------
+# Phone trackers (owner only, like Torque sources)
+# ---------------------------------------------------------------------------
+
+
+@router.get("/api/vehicles/{vin}/phone-trackers", response_model=PhoneTrackerListResponse)
+async def list_phone_trackers(
+    vin: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> PhoneTrackerListResponse:
+    vin = vin.upper().strip()
+    await get_vehicle_for_owner_or_403(vin, current_user, db)
+    devices = (
+        (
+            await db.execute(
+                select(LiveLinkDevice)
+                .where(LiveLinkDevice.vin == vin, LiveLinkDevice.kind == "traccar")
+                .order_by(LiveLinkDevice.created_at.desc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return PhoneTrackerListResponse(
+        trackers=[
+            PhoneTracker(
+                device_id=d.device_id, label=d.label, last_seen=d.last_seen, created_at=d.created_at
+            )
+            for d in devices
+        ],
+        livelink_enabled=await LiveLinkService(db).is_enabled(),
+        server_url=await _ingest_url(request, db),
+    )
+
+
+@router.post("/api/vehicles/{vin}/phone-trackers", response_model=PhoneTrackerCreateResponse)
+async def create_phone_tracker(
+    vin: str,
+    payload: PhoneTrackerCreate,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> PhoneTrackerCreateResponse:
+    vin = vin.upper().strip()
+    await get_vehicle_for_owner_or_403(vin, current_user, db)
+    device, identifier = await TraccarService(db).create_source(vin, payload.label)
+    await _ensure_livelink_enabled(db)
+    await db.commit()
+    return PhoneTrackerCreateResponse(
+        device_id=device.device_id,
+        label=device.label,
+        server_url=await _ingest_url(request, db),
+        identifier=identifier,
+    )
+
+
+@router.delete("/api/vehicles/{vin}/phone-trackers/{device_id}", status_code=204)
+async def delete_phone_tracker(
+    vin: str,
+    device_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> None:
+    vin = vin.upper().strip()
+    await get_vehicle_for_owner_or_403(vin, current_user, db)
+    device = await LiveLinkService(db).get_device_by_id(device_id)
+    if device is None or device.vin != vin or device.kind != "traccar":
+        raise HTTPException(status_code=404, detail="Phone tracker not found")
+    await db.delete(device)
+    await db.commit()

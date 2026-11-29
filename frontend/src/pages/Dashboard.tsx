@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
@@ -10,6 +10,9 @@ import ExternalVehicleModal from '../components/modals/ExternalVehicleModal'
 import BulkArchiveModal from '../components/modals/BulkArchiveModal'
 import VehicleWizard from '../components/VehicleWizard'
 import FleetHealthStrip from '../components/FleetHealthStrip'
+
+// My Garage Tracker: live map banner. Lazy so Leaflet stays out of the main bundle.
+const LiveMapBanner = lazy(() => import('../components/maps/LiveMapBanner'))
 import { PageHeader, Dropdown, Button, EmptyState, Card } from '../components/ui'
 import type { DropdownItem } from '../components/ui'
 import type { DashboardResponse, VehicleStatistics } from '../types/dashboard'
@@ -241,6 +244,10 @@ export default function Dashboard() {
           </Card>
         ) : dashboard && hasAnyContent ? (
           <div className="space-y-10">
+            <Suspense fallback={<div className="h-[380px] rounded-xl border border-garage-border bg-garage-surface" />}>
+              <LiveMapBanner />
+            </Suspense>
+
             {dashboard.fleet_health &&
             ownedVehicles.length + sharedVehicles.length > 0 ? (
               <FleetHealthStrip fleet={dashboard.fleet_health} />
