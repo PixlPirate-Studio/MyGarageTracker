@@ -9,28 +9,28 @@
  *
  * The choice is kept in this browser and shared by every map on the site.
  */
-import { useCallback, useSyncExternalStore } from "react";
-import type { Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
-import { paintKiteLook, type KitePaint } from "./kiteLook";
+import { useCallback, useSyncExternalStore } from 'react';
+import type { Map as MapLibreMap, StyleSpecification } from 'maplibre-gl';
+import { paintKiteLook, type KitePaint } from './kiteLook';
 
-export type MapLook = "auto" | "light" | "dark" | "satellite" | "hybrid";
+export type MapLook = 'auto' | 'light' | 'dark' | 'satellite' | 'hybrid';
 
 export const MAP_LOOKS: { id: MapLook; label: string }[] = [
-  { id: "auto", label: "Auto" },
-  { id: "light", label: "Light" },
-  { id: "dark", label: "Dark" },
-  { id: "satellite", label: "Satellite" },
-  { id: "hybrid", label: "Hybrid" },
+  { id: 'auto', label: 'Auto' },
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
+  { id: 'satellite', label: 'Satellite' },
+  { id: 'hybrid', label: 'Hybrid' },
 ];
 
-const STYLE_STREETS = "https://tiles.openfreemap.org/styles/liberty";
-const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
+const STYLE_STREETS = 'https://tiles.openfreemap.org/styles/liberty';
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
 const ESRI_CREDIT =
-  "Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community";
+  'Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community';
 
-function rasterSource(path: string): StyleSpecification["sources"][string] {
+function rasterSource(path: string): StyleSpecification['sources'][string] {
   return {
-    type: "raster",
+    type: 'raster',
     tiles: [`${ESRI}/${path}/MapServer/tile/{z}/{y}/{x}`],
     tileSize: 256,
     maxzoom: 19,
@@ -39,18 +39,18 @@ function rasterSource(path: string): StyleSpecification["sources"][string] {
 }
 
 function aerialStyle(labels: boolean): StyleSpecification {
-  const sources: StyleSpecification["sources"] = {
-    imagery: rasterSource("World_Imagery"),
+  const sources: StyleSpecification['sources'] = {
+    imagery: rasterSource('World_Imagery'),
   };
-  const layers: StyleSpecification["layers"] = [
-    { id: "imagery", type: "raster", source: "imagery" },
+  const layers: StyleSpecification['layers'] = [
+    { id: 'imagery', type: 'raster', source: 'imagery' },
   ];
   if (labels) {
-    sources.roads = rasterSource("Reference/World_Transportation");
-    sources.places = rasterSource("Reference/World_Boundaries_and_Places");
+    sources.roads = rasterSource('Reference/World_Transportation');
+    sources.places = rasterSource('Reference/World_Boundaries_and_Places');
     layers.push(
-      { id: "roads", type: "raster", source: "roads" },
-      { id: "places", type: "raster", source: "places" },
+      { id: 'roads', type: 'raster', source: 'roads' },
+      { id: 'places', type: 'raster', source: 'places' },
     );
   }
   return { version: 8, sources, layers };
@@ -62,9 +62,9 @@ export function styleFor(
   _dark: boolean,
 ): string | StyleSpecification {
   switch (look) {
-    case "satellite":
+    case 'satellite':
       return aerialStyle(false);
-    case "hybrid":
+    case 'hybrid':
       return aerialStyle(true);
     default:
       return STYLE_STREETS;
@@ -73,15 +73,15 @@ export function styleFor(
 
 /** Which Kite paint a street map gets, or null for the aerial photos. */
 export function paintFor(look: MapLook, dark: boolean): KitePaint | null {
-  if (look === "satellite" || look === "hybrid") return null;
-  if (look === "light") return "light";
-  if (look === "dark") return "dark";
-  return dark ? "dark" : "light";
+  if (look === 'satellite' || look === 'hybrid') return null;
+  if (look === 'light') return 'light';
+  if (look === 'dark') return 'dark';
+  return dark ? 'dark' : 'light';
 }
 
 /** A key that changes whenever the map has to be reloaded and repainted. */
 export function lookKey(look: MapLook, dark: boolean): string {
-  return `${JSON.stringify(styleFor(look, dark))}|${paintFor(look, dark) ?? ""}`;
+  return `${JSON.stringify(styleFor(look, dark))}|${paintFor(look, dark) ?? ''}`;
 }
 
 /** Repaint after a style load, when it's a street map. */
@@ -89,8 +89,8 @@ export function applyPaint(map: MapLibreMap, paint: KitePaint | null): void {
   if (paint) paintKiteLook(map, paint);
 }
 
-const KEY = "gt-map-look";
-const EVENT = "gt-map-look-changed";
+const KEY = 'gt-map-look';
+const EVENT = 'gt-map-look-changed';
 
 function readLook(): MapLook {
   try {
@@ -99,15 +99,15 @@ function readLook(): MapLook {
   } catch {
     // Storage blocked: just use the default.
   }
-  return "auto";
+  return 'auto';
 }
 
 function subscribe(onChange: () => void): () => void {
   window.addEventListener(EVENT, onChange);
-  window.addEventListener("storage", onChange);
+  window.addEventListener('storage', onChange);
   return () => {
     window.removeEventListener(EVENT, onChange);
-    window.removeEventListener("storage", onChange);
+    window.removeEventListener('storage', onChange);
   };
 }
 
@@ -116,7 +116,7 @@ export function useMapLook(): [MapLook, (look: MapLook) => void] {
   const look = useSyncExternalStore(
     subscribe,
     readLook,
-    () => "auto" as MapLook,
+    () => 'auto' as MapLook,
   );
   const set = useCallback((next: MapLook) => {
     try {
@@ -132,6 +132,6 @@ export function useMapLook(): [MapLook, (look: MapLook) => void] {
 /** Start MapLibre's "i" credits folded up; it opens when tapped. */
 export function foldAttribution(container: HTMLElement): void {
   container
-    .querySelectorAll(".maplibregl-ctrl-attrib.maplibregl-compact-show")
-    .forEach((el) => el.classList.remove("maplibregl-compact-show"));
+    .querySelectorAll('.maplibregl-ctrl-attrib.maplibregl-compact-show')
+    .forEach((el) => el.classList.remove('maplibregl-compact-show'));
 }
