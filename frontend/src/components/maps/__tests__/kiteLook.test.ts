@@ -54,7 +54,7 @@ describe('fatWidth', () => {
 
 describe('paintKiteLook', () => {
   it('paints the ground, water and roads, and skips unknown keys quietly', () => {
-    const setPaintProperty = vi.fn((id: string) => {
+    const setPaintProperty = vi.fn((id: string, _name?: string, _value?: unknown) => {
       if (id === 'boom') throw new Error('nope');
     });
     const map = {
