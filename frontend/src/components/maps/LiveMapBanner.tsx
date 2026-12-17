@@ -25,7 +25,7 @@ import { UnitConverter } from '../../utils/units'
 // MapLibre runs its tile decoder in a Web Worker. Point it at the bundled
 // worker file, or it looks for one next to the main chunk that isn't there.
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
-import { foldAttribution, styleFor, useMapLook } from './mapStyles'
+import { applyPaint, foldAttribution, lookKey, paintFor, styleFor, useMapLook } from './mapStyles'
 import MapLookPicker from './MapLookPicker'
 
 /** A point newer than this counts as "live". */
@@ -220,6 +220,8 @@ export default function LiveMapBanner(): ReactElement {
   const markersRef = useRef(new Map<string, { marker: MapLibreMarker; update: MarkerUpdate }>())
   const fittedRef = useRef(-1)
   const styleRef = useRef(styleFor(look, dark))
+  const keyRef = useRef(lookKey(look, dark))
+  const paintRef = useRef(paintFor(look, dark))
   const navigateRef = useRef(navigate)
   useEffect(() => {
     navigateRef.current = navigate
@@ -260,6 +262,7 @@ export default function LiveMapBanner(): ReactElement {
         })
         map.addControl(new lib.NavigationControl({ showCompass: false }), 'bottom-right')
         mapRef.current = map
+        map.on('style.load', () => applyPaint(map, paintRef.current))
         map.on('load', () => {
           foldAttribution(container)
           if (!cancelled) setMapReady(true)
@@ -287,12 +290,14 @@ export default function LiveMapBanner(): ReactElement {
 
   // Swap the map's look when it's changed, or when the theme flips under "Follow theme".
   useEffect(() => {
-    const next = styleFor(look, dark)
-    if (JSON.stringify(next) === JSON.stringify(styleRef.current)) return
-    styleRef.current = next
+    const nextKey = lookKey(look, dark)
+    if (nextKey === keyRef.current) return
+    keyRef.current = nextKey
+    styleRef.current = styleFor(look, dark)
+    paintRef.current = paintFor(look, dark)
     const map = mapRef.current
     if (!map) return
-    map.setStyle(next)
+    map.setStyle(styleRef.current, { diff: false })
     map.once('idle', () => foldAttribution(map.getContainer()))
   }, [look, dark])
 

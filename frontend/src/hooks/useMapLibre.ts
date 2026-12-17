@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
-import { foldAttribution, styleFor, useMapLook } from '../components/maps/mapStyles'
+import { applyPaint, foldAttribution, lookKey, paintFor, styleFor, useMapLook } from '../components/maps/mapStyles'
 
 export type MapLib = typeof import('maplibre-gl')
 
@@ -39,6 +39,8 @@ export function useMapLibre(
   const [handle, setHandle] = useState<MapHandle>({ map: null, lib: null, styleVersion: 0, error: null })
   const mapRef = useRef<MapLibreMap | null>(null)
   const styleRef = useRef(styleFor(look, dark))
+  const keyRef = useRef(lookKey(look, dark))
+  const paintRef = useRef(paintFor(look, dark))
   const optionsRef = useRef(options)
 
   useEffect(() => {
@@ -61,6 +63,8 @@ export function useMapLibre(
         mapRef.current = map
         map.once('load', () => foldAttribution(el))
         map.on('style.load', () => {
+          // Repaint first, so page layers added after this sit on the finished map.
+          applyPaint(map, paintRef.current)
           if (!cancelled) setHandle((h) => ({ ...h, map, lib, styleVersion: h.styleVersion + 1 }))
         })
       } catch (err) {
@@ -78,12 +82,15 @@ export function useMapLibre(
   }, [container])
 
   useEffect(() => {
-    const next = styleFor(look, dark)
-    if (JSON.stringify(next) === JSON.stringify(styleRef.current)) return
-    styleRef.current = next
+    const nextKey = lookKey(look, dark)
+    if (nextKey === keyRef.current) return
+    keyRef.current = nextKey
+    styleRef.current = styleFor(look, dark)
+    paintRef.current = paintFor(look, dark)
     const map = mapRef.current
     if (!map) return
-    map.setStyle(next)
+    // A full reload, so the repaint starts from the original road widths.
+    map.setStyle(styleRef.current, { diff: false })
     map.once('idle', () => foldAttribution(map.getContainer()))
   }, [look, dark])
 
