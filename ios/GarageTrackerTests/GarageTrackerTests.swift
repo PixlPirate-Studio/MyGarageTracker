@@ -123,7 +123,8 @@ final class GarageTrackerTests: XCTestCase {
 
     @MainActor
     func testOilLifeAndEconomy() {
-        let context = LocalStore.memory().mainContext
+        let container = LocalStore.memory()
+        let context = container.mainContext
         let car = Car(name: "Test", year: 2014, make: "GMC", model: "Sierra")
         context.insert(car)
         car.odometerKm = 10_000
@@ -138,5 +139,6 @@ final class GarageTrackerTests: XCTestCase {
             fill.car = car
         }
         XCTAssertEqual(car.averageLPer100km!, 12, accuracy: 0.001)
+        withExtendedLifetime(container) {}
     }
 }

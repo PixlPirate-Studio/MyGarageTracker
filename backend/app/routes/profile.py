@@ -32,8 +32,8 @@ from app.services.driver_profile_service import (
 
 router = APIRouter(prefix="/api/profile", tags=["Driver profile"])
 
-MarkerStyle = Literal["photo", "avatar", "vehicle_photo", "make", "icon"]
-MarkerIcon = Literal["auto", "car", "truck", "suv", "motorcycle", "van"]
+MarkerStyle = Literal["photo", "avatar", "vehicle_photo", "make", "icon", "custom"]
+MarkerIcon = Literal["auto", "car", "truck", "suv", "motorcycle", "van", "bus", "bicycle", "walk"]
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
@@ -41,6 +41,8 @@ class DriverProfile(BaseModel):
     user_id: int
     name: str
     avatar_url: str | None = None
+    #: Your own map icon, when you've uploaded one.
+    marker_image_url: str | None = None
     #: One of MarkerStyle / MarkerIcon; plain strings on the way out so an
     #: unexpected stored value is shown, not a 500.
     marker_style: str
@@ -58,6 +60,7 @@ class DriverProfile(BaseModel):
             user_id=info.user_id,
             name=info.name,
             avatar_url=info.avatar_url,
+            marker_image_url=info.marker_image_url,
             marker_style=info.marker_style,
             marker_icon=info.marker_icon,
             marker_color=info.marker_color,
@@ -179,6 +182,51 @@ async def delete_my_avatar(
     await DriverProfileService(db).remove_avatar(user.id)
     await db.commit()
     return await _profile_response(db, user)
+
+
+@router.post("/me/marker-image", response_model=DriverProfile)
+async def upload_my_marker_image(
+    file: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> DriverProfile:
+    """Your own map icon: a picture just for the map, separate from your photo.
+
+    Transparent PNGs keep their transparency. Turns the "My own icon" marker on.
+    """
+    user = _signed_in(current_user)
+    contents = await file.read()
+    await DriverProfileService(db).save_marker_image(user.id, contents)
+    await db.commit()
+    return await _profile_response(db, user)
+
+
+@router.delete("/me/marker-image", response_model=DriverProfile)
+async def delete_my_marker_image(
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> DriverProfile:
+    user = _signed_in(current_user)
+    await DriverProfileService(db).remove_marker_image(user.id)
+    await db.commit()
+    return await _profile_response(db, user)
+
+
+@router.get("/marker-images/{user_id}")
+async def get_marker_image(
+    user_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> FileResponse:
+    profile = await DriverProfileService(db).get_profile(user_id)
+    if profile is None or not profile.marker_image_filename:
+        raise HTTPException(status_code=404, detail="No map icon")
+    path = avatar_dir() / Path(profile.marker_image_filename).name
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="No map icon")
+    return FileResponse(
+        path, media_type="image/png", headers={"Cache-Control": "private, max-age=604800"}
+    )
 
 
 @router.get("/avatars/{user_id}")

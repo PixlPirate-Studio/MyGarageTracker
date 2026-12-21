@@ -162,25 +162,43 @@ actor APIClient {
         try await raw("GET", path, body: nil)
     }
 
-    private func raw(_ method: String, _ path: String, body: [String: Any?]?, retried: Bool = false) async throws -> Data {
+    private func raw(_ method: String, _ path: String, body: [String: Any?]?) async throws -> Data {
+        var data: Data?
+        if let body {
+            data = try JSONSerialization.data(withJSONObject: body.mapValues { $0 ?? NSNull() })
+        }
+        return try await perform(method, path, data: data, contentType: body == nil ? nil : "application/json")
+    }
+
+    private func perform(_ method: String, _ path: String, data body: Data?, contentType: String?, retried: Bool = false) async throws -> Data {
         guard let url = url(for: path) else { throw APIError(status: 0, message: "Bad address") }
         let current = try await freshSession(force: retried)
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("Bearer \(current.accessToken)", forHTTPHeaderField: "Authorization")
         request.setValue(current.csrfToken, forHTTPHeaderField: "X-CSRF-Token")
-        if let body {
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            let clean = body.mapValues { $0 ?? NSNull() }
-            request.httpBody = try JSONSerialization.data(withJSONObject: clean)
+        if let body, let contentType {
+            request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+            request.httpBody = body
         }
         let (data, response) = try await transport(request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         if status == 401 && !retried {
-            return try await raw(method, path, body: body, retried: true)
+            return try await perform(method, path, data: body, contentType: contentType, retried: true)
         }
         guard (200..<300).contains(status) else { throw APIError.from(status: status, data: data) }
         return data
+    }
+
+    /// Upload one file as a form ("file" field), like the website does.
+    func upload<T: Decodable>(_ path: String, file: Data, filename: String, mime: String) async throws -> T {
+        let boundary = "gt-\(UUID().uuidString)"
+        var body = Data()
+        body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(filename)\"\r\nContent-Type: \(mime)\r\n\r\n".utf8))
+        body.append(file)
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+        let data = try await perform("POST", path, data: body, contentType: "multipart/form-data; boundary=\(boundary)")
+        return try ServerDates.decoder.decode(T.self, from: data)
     }
 
     private func transport(_ request: URLRequest) async throws -> (Data, URLResponse) {

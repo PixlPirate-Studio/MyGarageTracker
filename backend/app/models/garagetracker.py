@@ -16,9 +16,9 @@ from app.database import Base
 from app.utils.datetime_utils import utc_now
 
 #: How a person appears on the live map.
-MARKER_STYLES = ("photo", "avatar", "vehicle_photo", "make", "icon")
+MARKER_STYLES = ("photo", "avatar", "vehicle_photo", "make", "icon", "custom")
 #: Vehicle icon choices; "auto" picks from the vehicle type.
-MARKER_ICONS = ("auto", "car", "truck", "suv", "motorcycle", "van")
+MARKER_ICONS = ("auto", "car", "truck", "suv", "motorcycle", "van", "bus", "bicycle", "walk")
 
 
 class UserMapProfile(Base):
@@ -33,6 +33,9 @@ class UserMapProfile(Base):
     #: account's full name. Separate from the login, so changing it never
     #: affects signing in, and an OIDC login doesn't overwrite it.
     display_name: Mapped[str | None] = mapped_column(String(60))
+    #: Your own map icon (a picture you upload just for the map), a PNG under
+    #: <data>/avatars, or None. Shown when marker_style is "custom".
+    marker_image_filename: Mapped[str | None] = mapped_column(String(100))
     #: File name under <data>/avatars, or None for no photo.
     avatar_filename: Mapped[str | None] = mapped_column(String(100))
     marker_style: Mapped[str] = mapped_column(String(16), nullable=False, default="icon")

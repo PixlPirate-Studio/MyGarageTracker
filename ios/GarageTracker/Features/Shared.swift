@@ -63,13 +63,14 @@ extension Color {
 struct ServerImage<Placeholder: View>: View {
     @Environment(AppModel.self) private var app
     let path: String?
+    var contentMode: ContentMode = .fill
     @ViewBuilder var placeholder: () -> Placeholder
     @State private var image: UIImage?
 
     var body: some View {
         Group {
             if let image {
-                Image(uiImage: image).resizable().scaledToFill()
+                Image(uiImage: image).resizable().aspectRatio(contentMode: contentMode)
             } else {
                 placeholder()
             }
@@ -101,15 +102,30 @@ struct PersonAvatar: View {
     }
 }
 
-/// An SF Symbol for a vehicle type.
-func vehicleSymbol(_ type: String?) -> String {
-    switch type?.lowercased() {
-    case "truck": return "truck.pickup.side.fill"
-    case "suv": return "suv.side.fill"
-    case "motorcycle": return "motorcycle"
-    case "van", "minivan": return "bus.fill"
-    case "rv", "fifthwheel", "travel trailer", "trailer": return "box.truck.fill"
-    default: return "car.side.fill"
+/// The icon picture (in Assets) for a vehicle type or map icon choice.
+func vehicleAsset(_ type: String?) -> String {
+    let t = (type ?? "").lowercased()
+    if t.contains("truck") || t.contains("pickup") { return "vehicle-pickup" }
+    if t.contains("suv") { return "vehicle-suv" }
+    if t.contains("motor") { return "vehicle-motorcycle" }
+    if t.contains("bus") || t == "rv" || t.contains("fifthwheel") || t.contains("trailer") { return "vehicle-bus" }
+    if t.contains("van") { return "vehicle-van" }
+    if t.contains("bicycle") || t.contains("bike") { return "vehicle-bicycle" }
+    if t.contains("walk") { return "vehicle-walk" }
+    return "vehicle-car"
+}
+
+/// A vehicle icon that takes the colour around it (black in light mode, white
+/// in dark mode, or white on a coloured marker).
+struct VehicleGlyph: View {
+    let type: String?
+
+    var body: some View {
+        Image(vehicleAsset(type))
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .accessibilityHidden(true)
     }
 }
 
@@ -129,5 +145,69 @@ struct StatPill: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+/// How someone appears on the map: their own map icon, a chosen icon on their
+/// colour, or their photo / initials.
+struct DriverMapIcon: View {
+    let driver: Driver
+    var size: CGFloat = 40
+
+    var body: some View {
+        if driver.markerStyle == "custom", let url = driver.markerImageUrl {
+            ServerImage(path: url, contentMode: .fit) {
+                PersonAvatar(driver: driver, size: size)
+            }
+            .frame(width: size * 1.15, height: size * 1.15)
+            .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+            .accessibilityLabel(driver.name)
+        } else if driver.markerStyle == "icon" {
+            ZStack {
+                Circle().fill(Color(hex: driver.markerColor) ?? .indigo)
+                VehicleGlyph(type: driver.markerIcon == "auto" ? nil : driver.markerIcon)
+                    .frame(width: size * 0.62, height: size * 0.62)
+                    .foregroundStyle(.white)
+            }
+            .frame(width: size, height: size)
+            .overlay(Circle().stroke(.white, lineWidth: max(2, size * 0.07)))
+            .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+            .accessibilityLabel(driver.name)
+        } else {
+            PersonAvatar(driver: driver, size: size)
+        }
+    }
+}
+
+/// Your own map icon, kept on this phone (and sent to a family server when connected).
+enum MyMapIcon {
+    static var file: URL {
+        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder.appendingPathComponent("my-map-icon.png")
+    }
+
+    static func load() -> UIImage? {
+        guard let data = try? Data(contentsOf: file) else { return nil }
+        return UIImage(data: data)
+    }
+
+    /// Fit within 256 px, keep transparency, save as PNG.
+    static func save(_ data: Data) -> Data? {
+        guard let image = UIImage(data: data) else { return nil }
+        let scale = min(1, 256 / max(image.size.width, image.size.height, 1))
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let format = UIGraphicsImageRendererFormat()
+        format.opaque = false
+        format.scale = 1
+        let png = UIGraphicsImageRenderer(size: size, format: format).pngData { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }
+        try? png.write(to: file, options: .atomic)
+        return png
+    }
+
+    static func remove() {
+        try? FileManager.default.removeItem(at: file)
     }
 }

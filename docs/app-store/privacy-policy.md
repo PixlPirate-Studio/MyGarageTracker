@@ -2,8 +2,9 @@
 
 _Last updated: December 21, 2026_
 
-GarageTracker is a self-hosted app. You (or someone in your household) run the GarageTracker
-server on your own computer, and the GarageTracker app connects only to that server.
+GarageTracker keeps your garage (vehicles, service, fuel, reminders, trips) on your iPhone. If you
+choose, it can also connect to a GarageTracker family server that you or someone in your
+household runs; that's optional.
 
 ## What the developer collects
 
@@ -11,28 +12,40 @@ server on your own computer, and the GarageTracker app connects only to that ser
 does not receive your data, and has no way to see it. There are no analytics, advertising,
 tracking or crash-reporting services in the app.
 
-## What the app sends, and where
+## What stays on your iPhone
 
-Everything below goes **only to the GarageTracker server address you sign in to**. That server
-belongs to you or your household, not to the developer.
+Your vehicles and their photos, service records, fill-ups, reminders, recorded trips (routes),
+where you parked, and the numbers read from your OBD2 dongle. Deleting the app deletes them.
 
-- **Your location**, if you turn on "Send this phone's location". It is sent in the background
-  so your household can see where you are and get arrive/leave alerts. You can turn it off at
-  any time in the app's Settings, or in iPhone Settings.
-- **Your phone's battery level**, with each location update, so your family can see when your
-  phone is about to die.
-- **Your sign-in**: your username and password are sent once to your server to sign in. The
-  app keeps only a sign-in key (in the iPhone keychain), never your password.
-- **Your phone's name** (for example "Jared's iPhone"), so you can see and sign out phones from
-  the website.
+## What leaves your iPhone, and where
 
-The app shows your household's vehicles, photos and locations, which it downloads from your
-server.
+- **VIN lookups**: when you tap "Look up this VIN", the VIN (and nothing else) is sent to the
+  U.S. National Highway Traffic Safety Administration's free vPIC service to get the year, make
+  and model.
+- **Only if you connect a family server**, these go to **that server's address and nowhere
+  else** (it belongs to you or your household, not the developer):
+  - **Your location**, if you turn on "Send this phone's location", sent in the background so
+    your household can see where you are and get arrive/leave alerts. Turn it off at any time.
+  - **Your phone's battery level and OBD2 numbers** (fuel level, engine speed, coolant
+    temperature, battery voltage, odometer) with each location update.
+  - **Your sign-in**: your username and password are sent once to sign in. The app keeps only a
+    sign-in key (in the iPhone keychain), never your password.
+  - **Your phone's name**, so you can see and sign out phones from the website.
+
+## Location
+
+Used to record your drives and remember where you parked (kept on your iPhone), and, if you
+share it, to show your family where you are (sent only to your family server).
+
+## Bluetooth
+
+Used only to talk to the OBD2 dongle plugged into your vehicle.
 
 ## Camera
 
-The camera is used only to scan the sign-in QR code shown on your server's website. No photos
-or video are saved or sent.
+The camera is used to scan your VIN, fuel receipts, and the sign-in QR code from your family
+server. Receipt pictures are read on your iPhone and not kept. Vehicle photos you choose stay
+on your iPhone.
 
 ## Demo mode
 

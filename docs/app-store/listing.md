@@ -7,9 +7,9 @@ Copy each box into App Store Connect exactly. The limits Apple allows are in bra
 | Field | Value |
 | --- | --- |
 | Name [30] | `GarageTracker` |
-| Subtitle [30] | `Family locator & car care` |
-| Primary category | Navigation |
-| Secondary category | Utilities |
+| Subtitle [30] | `Car care, OBD2 & drive log` |
+| Primary category | Utilities |
+| Secondary category | Navigation |
 | Content rights | No, it does not contain, show, or access third-party content |
 | Age rating | Answer **None** / **No** to every question → **4+** |
 | Bundle ID | `com.pixlpirate.garagetracker` |
@@ -21,46 +21,42 @@ Copy each box into App Store Connect exactly. The limits Apple allows are in bra
 **Promotional text** [170] (can be changed any time without review)
 
 ```
-See your family and vehicles on one live map, get alerts when they arrive and leave, and keep every car's service history. All on a server you own. No subscriptions.
+Service records, reminders, MPG, check-engine codes and live data from a cheap OBD2 dongle, every drive logged. All on your iPhone. No account, no subscription.
 ```
 
 **Description** [4000]
 
 ```
-GarageTracker puts your whole household on one private map: where everyone is, where every vehicle is, and what each car needs next. It runs on your own server, so your location is never sold, shared or stored by anyone else. No subscriptions, no ads, no accounts with us.
-
-LIVE FAMILY MAP
-• See everyone who shares their location, with their photo
-• "Sam at Home", "Alex · 42 mph": know who's driving and who's arrived
-• Every vehicle on the map, with its photo and who's driving it
-• Apple Maps with Map, Hybrid and Satellite views, in light and dark mode
-
-ARRIVE AND LEAVE ALERTS
-• Save places like Home, Work and School on your server
-• Get a notification when someone arrives or leaves
+GarageTracker keeps every vehicle you own in great shape, records your drives, and reads your car's computer through a cheap OBD2 dongle. Everything stays on your iPhone. No account, no subscription, no ads.
 
 YOUR GARAGE
-• A tile for every vehicle with its photo, service records, fill-ups and reminders
-• Odometer and fuel economy at a glance
-• Overdue maintenance stands out, so oil changes don't get missed
+• Add a vehicle by typing or scanning its VIN: year, make, model and engine fill in for you
+• Log service, oil changes, tires and repairs, with costs and shops
+• Oil life at a glance, based on miles since your last oil change
+• Reminders for anything (oil, registration, inspection) by date or mileage, with notifications
+• Snap the fuel receipt or pump: gallons, price and total are read for you
+• Miles per gallon from your fill-ups
 
-LOCATION SHARING THAT'S EASY ON BATTERY
-• Shares in the background, and rests the GPS while you're not moving
-• Battery saver mode for even less drain
-• "This phone also moves" your usual vehicle, only while you're driving it
-• Points are saved while you have no signal and sent later
-• Turn sharing off any time
+OBD2 DONGLE (OPTIONAL)
+• Works with Bluetooth LE dongles like Vgate iCar Pro BLE, OBDLink CX and Veepeak BLE
+• Live speed, RPM, fuel level, coolant temperature, battery voltage and instant MPG
+• Read check-engine codes in plain English, and clear them when the problem's fixed
+• Connects by itself every time you start the car
+• Warns you about low fuel and new check-engine codes
 
-PRIVATE BY DESIGN
-• You run the free GarageTracker server (one Docker container) at home or anywhere you like
-• The app talks only to your server; the developer receives nothing
-• Sign in once by scanning a QR code from your server's website
+YOUR DRIVES
+• Every drive recorded automatically with the dongle: route, distance, time, top speed, fuel used
+• Remembers where you parked, with walking directions back
+
+FAMILY (OPTIONAL)
+Run the free, open-source GarageTracker server at home to add:
+• A live family map with everyone's photo: "Sam at Home", "Alex · 42 mph"
+• Arrive and leave alerts for places like Home, Work and School
+• Your garage on a website too
+The app talks only to your own server; the developer never receives your data.
 
 TRY IT FIRST
-Tap "Try the demo" to explore with made-up data, no server needed.
-
-WHAT YOU NEED
-GarageTracker needs a GarageTracker server, which is free and open source. Setup instructions: github.com/PixlPirate-Studio/MyGarageTracker
+Tap "Try the demo" to explore with made-up vehicles and a pretend dongle.
 
 Continued use of GPS running in the background can decrease battery life.
 ```
@@ -70,7 +66,7 @@ Continued use of GPS running in the background can decrease battery life.
 **Keywords** [100]
 
 ```
-family,locator,location,share,car,maintenance,vehicle,gps,tracker,selfhosted,fuel,service,garage
+obd2,obd,car,maintenance,mpg,fuel,check engine,vin,oil change,trip,log,garage,family,locator
 ```
 
 | Field | Value |
@@ -103,15 +99,17 @@ user, not used for tracking.
 **Notes** (paste this):
 
 ```
-GarageTracker is a self-hosted app: each household runs their own free GarageTracker server (an open-source Docker container) and the app connects only to that server. There is no central service and no account with the developer.
+GarageTracker works on its own: tap "Get started" to add a vehicle (type or scan a VIN, or just type a make and model), log service and fuel, and set reminders. Everything is stored on the device.
 
-To review without a server: on the first screen tap "Try the demo". Demo mode shows the full app (live map with people and a moving vehicle, garage, vehicle pages, settings) using made-up data built into the app. Nothing is sent anywhere in Demo mode.
+To see every feature with sample data, tap "Try the demo" on the first screen. Demo mode includes a simulated OBD2 dongle (Drive tab), recorded trips, a garage, and a family map. Nothing is sent anywhere in Demo mode.
 
-Background location (UIBackgroundModes: location): when the user turns on "Send this phone's location" in Settings, the app sends the phone's location to the user's own server so their family can see where they are on the map and receive arrive/leave alerts for places like Home. This is the app's core feature (a family locator like Life360 or Find My). Location goes only to the server address the user signed in to. The user can turn it off at any time in the app or in iPhone Settings. Battery use is limited: GPS rests while the phone is still (a region fence wakes it), and a battery saver mode uses significant-change updates only.
+OBD2 (Bluetooth): the app connects to Bluetooth LE OBD2 dongles (ELM327-compatible, such as Vgate iCar Pro BLE or OBDLink CX) to read live engine data and trouble codes. bluetooth-central background mode lets it reconnect when the user starts their car.
 
-Camera: used only to scan the sign-in QR code from the user's server website.
+Background location (UIBackgroundModes: location): used to record drives while the car is on (route, distance, where it was parked), kept on the device. If the user optionally connects their own self-hosted GarageTracker family server and turns on "Send this phone's location", their location is also sent to that server so their family can see them and get arrive/leave alerts. Location only ever goes to the server address the user signs in to. Both can be turned off at any time.
 
-Server source code and setup instructions: https://github.com/PixlPirate-Studio/MyGarageTracker
+The family server is optional, open source and self-hosted (one Docker container): https://github.com/PixlPirate-Studio/MyGarageTracker . There is no account with the developer.
+
+Camera: scanning a VIN, fuel receipts (read on device, not kept), and the family server's sign-in QR code.
 ```
 
 ## Screenshots
@@ -119,10 +117,11 @@ Server source code and setup instructions: https://github.com/PixlPirate-Studio/
 Upload the **6.9-inch** set (1320 × 2868 pixels, from the iPhone Pro Max simulator). Apple
 scales them down for smaller iPhones, so one set is enough. Order:
 
-1. Map (people and vehicles)
-2. Garage (vehicle tiles)
-3. A vehicle page
-4. Settings (location sharing)
-5. Welcome screen (connect to your server / try the demo)
+1. Garage (vehicle tiles with fuel, oil life, reminders)
+2. A vehicle page (health, reminders, service, fuel)
+3. Drive (live OBD2 gauges and check-engine codes)
+4. Map (parked vehicles and family)
+5. Welcome screen
+6. Settings
 
 The "iPhone app" workflow makes these automatically from Demo mode. See SUBMITTING.md, step 6.

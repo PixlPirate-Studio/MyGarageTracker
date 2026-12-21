@@ -29,6 +29,9 @@ final class AppModel {
     private(set) var refreshError: String?
     private(set) var trackerVin: String?
 
+    /// Your own map icon (on this phone; also on the family server when connected).
+    private(set) var myMapIcon: UIImage? = MyMapIcon.load()
+
     /// A QR code or link that arrived while the app was open or launching.
     var pendingPair: PairLink?
 
@@ -297,6 +300,26 @@ final class AppModel {
         )
         trackerVin = info.vin
         defaults.set(info.vin, forKey: Key.trackerVin)
+    }
+
+    /// Use a picture as your map icon. Shown at your spot on the map, and to
+    /// your family when a server is connected.
+    func setMyMapIcon(_ data: Data) async throws {
+        guard let png = MyMapIcon.save(data) else {
+            throw APIError(status: 0, message: "That picture couldn't be read.")
+        }
+        myMapIcon = UIImage(data: png)
+        if let client, !isDemo {
+            profile = try await client.upload("/api/profile/me/marker-image", file: png, filename: "map-icon.png", mime: "image/png")
+        }
+    }
+
+    func removeMyMapIcon() async {
+        MyMapIcon.remove()
+        myMapIcon = nil
+        if let client, !isDemo {
+            profile = try? await client.send("DELETE", "/api/profile/me/marker-image", body: [:])
+        }
     }
 
     /// The website address for something ("/vehicles/VIN"), to open in Safari.

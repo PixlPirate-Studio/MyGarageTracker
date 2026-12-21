@@ -84,9 +84,9 @@ struct CarPhoto: View {
                     endPoint: .bottomTrailing
                 )
                 .overlay(
-                    Image(systemName: vehicleSymbol(car.vehicleType))
-                        .font(.system(size: height * 0.38))
-                        .foregroundStyle(.white.opacity(0.85))
+                    VehicleGlyph(type: car.vehicleType)
+                        .frame(width: height * 0.62, height: height * 0.5)
+                        .foregroundStyle(.white.opacity(0.9))
                 )
             }
         }

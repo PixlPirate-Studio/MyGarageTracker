@@ -43,7 +43,7 @@ struct CarEditView: View {
     @State private var message: String?
     @State private var scanning = false
 
-    private let types = ["Car", "Truck", "SUV", "Van", "Motorcycle", "RV", "Other"]
+    private let types = ["Car", "Truck", "SUV", "Van", "Motorcycle", "Bus", "RV", "Other"]
 
     var body: some View {
         NavigationStack {

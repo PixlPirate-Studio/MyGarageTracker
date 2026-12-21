@@ -7,6 +7,8 @@ export interface Driver {
   user_id: number
   name: string
   avatar_url: string | null
+  /** Their own map icon, when uploaded (used when marker_style is "custom"). */
+  marker_image_url?: string | null
   marker_style: string
   marker_icon: string
   marker_color: string | null

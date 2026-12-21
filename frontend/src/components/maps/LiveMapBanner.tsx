@@ -75,11 +75,13 @@ function metersBetween(aLat: number, aLon: number, bLat: number, bLon: number): 
 /** People always show as themselves: their photo, or their initials. */
 function personLook(person: LivePerson, fallbackColor: string): MarkerLook {
   const color = person.driver.marker_color || fallbackColor
+  if (person.driver.marker_style === 'custom' && person.driver.marker_image_url) {
+    return { kind: 'custom', shape: 'circle', color, imageUrl: person.driver.marker_image_url }
+  }
   if (person.driver.avatar_url) return { kind: 'image', shape: 'circle', color, imageUrl: person.driver.avatar_url }
   return { kind: 'initials', shape: 'circle', color, text: initials(person.driver.name) }
 }
 
-const SVG_NS = 'http://www.w3.org/2000/svg'
 
 type MarkerUpdate = (look: MarkerLook, driving: boolean, live: boolean, label: string) => void
 
@@ -136,39 +138,40 @@ function buildMarkerElement(onClick: () => void): { root: HTMLButtonElement; upd
   return {
     root,
     update: (look, driving, live, label) => {
-      badge.style.background = look.color
+      const custom = look.kind === 'custom'
+      badge.style.background = custom ? 'transparent' : look.color
+      badge.style.borderColor = custom ? 'transparent' : '#fff'
       badge.style.borderRadius = look.shape === 'circle' ? '50%' : '9px'
       badge.style.width = look.kind === 'text' ? 'auto' : '32px'
       badge.style.padding = look.kind === 'text' ? '0 7px' : '0'
       badge.style.opacity = live ? '1' : '0.7'
-      badge.style.boxShadow = driving ? `0 0 0 6px ${look.color}55` : '0 2px 6px rgba(0,0,0,0.35)'
-      const key = `${look.kind}|${look.imageUrl ?? ''}|${look.text ?? ''}|${look.iconPath ?? ''}`
+      badge.style.boxShadow = custom
+        ? 'none'
+        : driving
+          ? `0 0 0 6px ${look.color}55`
+          : '0 2px 6px rgba(0,0,0,0.35)'
+      const key = `${look.kind}|${look.imageUrl ?? ''}|${look.text ?? ''}|${look.iconUrl ?? ''}`
       if (key !== lastKey) {
         lastKey = key
         badge.replaceChildren()
-        if (look.kind === 'image' && look.imageUrl) {
+        if ((look.kind === 'image' || look.kind === 'custom') && look.imageUrl) {
           const img = document.createElement('img')
           img.src = withBase(look.imageUrl)
           img.alt = ''
-          Object.assign(img.style, { width: '100%', height: '100%', objectFit: 'cover' })
-          badge.appendChild(img)
-        } else if (look.kind === 'icon' && look.iconPath) {
-          const svg = document.createElementNS(SVG_NS, 'svg')
-          svg.setAttribute('width', '18')
-          svg.setAttribute('height', '18')
-          svg.setAttribute('viewBox', '0 0 24 24')
-          svg.setAttribute('aria-hidden', 'true')
-          const path = document.createElementNS(SVG_NS, 'path')
-          path.setAttribute('d', look.iconPath)
-          Object.assign(path.style, {
-            fill: 'none',
-            stroke: '#fff',
-            strokeWidth: '2',
-            strokeLinecap: 'round',
-            strokeLinejoin: 'round',
+          Object.assign(img.style, {
+            width: '100%',
+            height: '100%',
+            objectFit: look.kind === 'custom' ? 'contain' : 'cover',
+            filter: look.kind === 'custom' ? 'drop-shadow(0 1px 2px rgba(0,0,0,0.5))' : '',
           })
-          svg.appendChild(path)
-          badge.appendChild(svg)
+          badge.appendChild(img)
+        } else if (look.kind === 'icon' && look.iconUrl) {
+          const img = document.createElement('img')
+          img.src = look.iconUrl
+          img.alt = ''
+          img.setAttribute('aria-hidden', 'true')
+          Object.assign(img.style, { width: '20px', height: '20px', objectFit: 'contain' })
+          badge.appendChild(img)
         } else {
           badge.textContent = look.text ?? ''
         }

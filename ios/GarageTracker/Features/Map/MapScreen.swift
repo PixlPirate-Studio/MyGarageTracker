@@ -40,7 +40,21 @@ struct MapScreen: View {
         NavigationStack {
             ZStack(alignment: .bottom) {
                 Map(position: $camera) {
-                    UserAnnotation()
+                    UserAnnotation { _ in
+                        if let icon = app.myMapIcon {
+                            Image(uiImage: icon)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 46, height: 46)
+                                .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+                        } else {
+                            ZStack {
+                                Circle().fill(.white).frame(width: 22, height: 22)
+                                Circle().fill(Color.brand).frame(width: 16, height: 16)
+                            }
+                            .shadow(color: .black.opacity(0.3), radius: 2)
+                        }
+                    }
                     ForEach(app.live.positions) { position in
                         Annotation(position.nickname, coordinate: position.coordinate, anchor: .leading) {
                             Button {
@@ -197,8 +211,8 @@ struct VehicleMarker: View {
                 ServerImage(path: position.vehiclePhotoUrl) {
                     ZStack {
                         Circle().fill(Color(hex: driver?.markerColor) ?? Color.brand)
-                        Image(systemName: vehicleSymbol(position.vehicleType))
-                            .font(.system(size: 17, weight: .semibold))
+                        VehicleGlyph(type: position.vehicleType)
+                            .frame(width: 26, height: 26)
                             .foregroundStyle(.white)
                     }
                 }
@@ -208,7 +222,7 @@ struct VehicleMarker: View {
                 .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
 
                 if let driver {
-                    PersonAvatar(driver: driver, size: 20, ring: .white)
+                    DriverMapIcon(driver: driver, size: 20)
                         .offset(x: 6, y: 4)
                 }
             }
@@ -229,8 +243,8 @@ struct ParkedCarMarker: View {
                 } else {
                     ZStack {
                         Circle().fill(Color.brand)
-                        Image(systemName: vehicleSymbol(car.vehicleType))
-                            .font(.system(size: 17, weight: .semibold))
+                        VehicleGlyph(type: car.vehicleType)
+                            .frame(width: 26, height: 26)
                             .foregroundStyle(.white)
                     }
                 }
@@ -256,7 +270,7 @@ struct PersonMarker: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            PersonAvatar(driver: person.driver, size: 40)
+            DriverMapIcon(driver: person.driver, size: 40)
             MarkerLabel(text: MapLabel.person(person))
         }
         .accessibilityElement(children: .combine)
@@ -292,7 +306,7 @@ private struct PeopleStrip: View {
                             Card(title: vehicle.nickname, detail: vehicle.atPlace.map { "At \($0)" } ?? Format.ago(vehicle.timestamp)) {
                                 ZStack {
                                     Circle().fill(Color.brand.opacity(0.15))
-                                    Image(systemName: vehicleSymbol(vehicle.vehicleType)).foregroundStyle(Color.brand)
+                                    VehicleGlyph(type: vehicle.vehicleType).frame(width: 22, height: 22).foregroundStyle(Color.brand)
                                 }
                                 .frame(width: 34, height: 34)
                             }

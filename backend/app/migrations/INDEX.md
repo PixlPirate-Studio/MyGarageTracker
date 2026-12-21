@@ -179,3 +179,4 @@ migrations must swallow their own operational errors.
 | `901_garagetracker_places` | GarageTracker: places (geofences), presence and arrive/leave events. |
 | `902_garagetracker_people` | **FATAL**: GarageTracker: people tracking (Life360-style location history). |
 | `903_garagetracker_display_name` | **FATAL**: GarageTracker: a display name separate from the login. |
+| `904_garagetracker_marker_image` | **FATAL**: GarageTracker: your own map icon. |

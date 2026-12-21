@@ -46,6 +46,7 @@ class DriverInfo:
     marker_icon: str
     marker_color: str | None
     share_location: bool = True
+    marker_image_url: str | None = None
 
 
 def account_name(user: User) -> str:
@@ -70,6 +71,12 @@ def avatar_url(user_id: int, filename: str | None) -> str | None:
     return f"/api/profile/avatars/{user_id}?v={Path(filename).stem}"
 
 
+def marker_image_url(user_id: int, filename: str | None) -> str | None:
+    if not filename:
+        return None
+    return f"/api/profile/marker-images/{user_id}?v={Path(filename).stem}"
+
+
 def to_driver_info(user: User, profile: UserMapProfile | None) -> DriverInfo:
     return DriverInfo(
         user_id=user.id,
@@ -79,6 +86,9 @@ def to_driver_info(user: User, profile: UserMapProfile | None) -> DriverInfo:
         marker_icon=profile.marker_icon if profile else "auto",
         marker_color=profile.marker_color if profile else None,
         share_location=profile.share_location if profile else True,
+        marker_image_url=marker_image_url(
+            user.id, profile.marker_image_filename if profile else None
+        ),
     )
 
 
@@ -146,6 +156,52 @@ class DriverProfileService:
         if old and old != filename:
             (folder / Path(old).name).unlink(missing_ok=True)
         return profile
+
+    async def save_marker_image(self, user_id: int, contents: bytes) -> UserMapProfile:
+        """A person's own map icon: kept whole (not cropped), transparency kept."""
+        if not contents:
+            raise HTTPException(status_code=400, detail="The file is empty")
+        if len(contents) > MAX_AVATAR_BYTES:
+            raise HTTPException(status_code=413, detail="The picture is too large (20 MB max)")
+        try:
+            with Image.open(io.BytesIO(contents)) as raw:
+                image = ImageOps.exif_transpose(raw).convert("RGBA")
+        except (UnidentifiedImageError, OSError, ValueError) as err:
+            raise HTTPException(
+                status_code=400, detail="That file isn't a picture this server can read"
+            ) from err
+        image.thumbnail((AVATAR_SIZE, AVATAR_SIZE), Image.Resampling.LANCZOS)
+
+        folder = avatar_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        filename = f"m{user_id}-{secrets.token_hex(6)}.png"
+        try:
+            image.save(folder / filename, format="PNG")
+        except OSError as err:
+            logger.error("Could not write map icon: %s", err)
+            raise HTTPException(
+                status_code=500,
+                detail="Could not save the picture. Check that the container can write to its data folder.",
+            ) from err
+
+        profile = await self.get_or_create_profile(user_id)
+        old = profile.marker_image_filename
+        profile.marker_image_filename = filename
+        profile.marker_style = "custom"
+        profile.updated_at = utc_now()
+        if old and old != filename:
+            (folder / Path(old).name).unlink(missing_ok=True)
+        return profile
+
+    async def remove_marker_image(self, user_id: int) -> None:
+        profile = await self.get_profile(user_id)
+        if profile is None or not profile.marker_image_filename:
+            return
+        (avatar_dir() / Path(profile.marker_image_filename).name).unlink(missing_ok=True)
+        profile.marker_image_filename = None
+        if profile.marker_style == "custom":
+            profile.marker_style = "photo" if profile.avatar_filename else "icon"
+        profile.updated_at = utc_now()
 
     async def remove_avatar(self, user_id: int) -> None:
         profile = await self.get_profile(user_id)

@@ -1,51 +1,68 @@
 /**
  * How a vehicle looks on the live map (GarageTracker).
  *
- * The driver chooses one of five styles: their photo, an avatar (initials),
- * the vehicle's photo, the vehicle make, or a vehicle icon in a colour. The
+ * The driver chooses one of six styles: their photo, their own map icon (a
+ * picture just for the map), an avatar (initials), the vehicle's photo, the
+ * vehicle make, or a vehicle icon in a colour. The
  * map markers (plain DOM, for MapLibre) and the settings preview (React)
  * both read the same choices from here, so they always match.
  */
 import type { Driver } from '../../services/trackingService'
+import { withBase } from '../../utils/basePath'
 
-export type MarkerStyle = 'photo' | 'avatar' | 'vehicle_photo' | 'make' | 'icon'
-export type MarkerIcon = 'auto' | 'car' | 'truck' | 'suv' | 'motorcycle' | 'van'
+export type MarkerStyle = 'photo' | 'custom' | 'avatar' | 'vehicle_photo' | 'make' | 'icon'
+export type MarkerIcon = 'auto' | 'car' | 'truck' | 'suv' | 'motorcycle' | 'van' | 'bus' | 'bicycle' | 'walk'
 
 export const MARKER_STYLES: { id: MarkerStyle; title: string; hint: string }[] = [
   { id: 'photo', title: 'My photo', hint: 'Your face on the map' },
+  { id: 'custom', title: 'My own icon', hint: 'A picture just for the map' },
   { id: 'avatar', title: 'Avatar', hint: 'Your initials in a colour' },
   { id: 'vehicle_photo', title: 'Vehicle photo', hint: 'The main photo of the vehicle' },
   { id: 'make', title: 'Vehicle make', hint: 'A badge with the brand name, like GMC' },
-  { id: 'icon', title: 'Vehicle icon', hint: 'A car, truck, SUV, bike or van' },
+  { id: 'icon', title: 'Icon', hint: 'A car, truck, SUV, van, bike, bus or walking' },
 ]
 
-export const ICON_PATHS: Record<Exclude<MarkerIcon, 'auto'>, string> = {
-  car: 'M3 16v-3l2-5h14l2 5v3H3zM7 16v2M17 16v2',
-  truck: 'M2 16V8h11v8M13 11h5l3 3v2h-8M6 18a1.5 1.5 0 1 0 0-.1M17 18a1.5 1.5 0 1 0 0-.1',
-  suv: 'M2 16v-4l2-5h13l4 5v4H2zM6 16v2M17 16v2M8 7v5M14 7v5',
-  motorcycle: 'M5 17a3 3 0 1 0 0-.1M19 17a3 3 0 1 0 0-.1M5 17l5-6h5l4 6M13 7h3',
-  van: 'M2 16V7h13l6 5v4H2zM6 16v2M17 16v2M15 7v5',
+/** White icon pictures in public/map-icons, drawn on the marker's colour. */
+const ICON_FILES: Record<Exclude<MarkerIcon, 'auto'>, string> = {
+  car: 'car',
+  truck: 'pickup',
+  suv: 'suv',
+  van: 'van',
+  motorcycle: 'motorcycle',
+  bus: 'bus',
+  bicycle: 'bicycle',
+  walk: 'walk',
 }
+
+export const ICON_KEYS = Object.keys(ICON_FILES) as Array<Exclude<MarkerIcon, 'auto'>>
 
 export const ICON_LABELS: Record<Exclude<MarkerIcon, 'auto'>, string> = {
   car: 'Car',
   truck: 'Truck',
   suv: 'SUV',
-  motorcycle: 'Motorcycle',
   van: 'Van',
+  motorcycle: 'Motorcycle',
+  bus: 'Bus',
+  bicycle: 'Bicycle',
+  walk: 'Walking',
+}
+
+export function iconUrl(icon: Exclude<MarkerIcon, 'auto'>): string {
+  return withBase(`/map-icons/${ICON_FILES[icon]}.png`)
 }
 
 // Marker colours are data-encoding (which vehicle or person is which).
 export const MARKER_COLORS = ['#2563eb', '#dc2626', '#16a34a', '#ea580c', '#7c3aed', '#0891b2', '#db2777', '#4b5563']
 
-export function iconPathFor(icon: MarkerIcon, vehicleType: string | null): string {
-  if (icon !== 'auto') return ICON_PATHS[icon]
+export function iconUrlFor(icon: MarkerIcon, vehicleType: string | null): string {
+  if (icon !== 'auto' && icon in ICON_FILES) return iconUrl(icon)
   const type = (vehicleType ?? '').toLowerCase()
-  if (type.includes('truck')) return ICON_PATHS.truck
-  if (type.includes('motor')) return ICON_PATHS.motorcycle
-  if (type.includes('van')) return ICON_PATHS.van
-  if (type.includes('suv')) return ICON_PATHS.suv
-  return ICON_PATHS.car
+  if (type.includes('truck') || type.includes('pickup')) return iconUrl('truck')
+  if (type.includes('motor')) return iconUrl('motorcycle')
+  if (type.includes('bus') || type.includes('rv')) return iconUrl('bus')
+  if (type.includes('van')) return iconUrl('van')
+  if (type.includes('suv')) return iconUrl('suv')
+  return iconUrl('car')
 }
 
 export function initials(name: string): string {
@@ -58,13 +75,14 @@ export function initials(name: string): string {
 
 /** What one marker should draw, worked out from the driver's choice and what's available. */
 export interface MarkerLook {
-  kind: 'image' | 'initials' | 'text' | 'icon'
+  /** custom: the person's own map icon, drawn as-is (transparency kept). */
+  kind: 'image' | 'custom' | 'initials' | 'text' | 'icon'
   /** Round for people, rounded square for a vehicle photo or make badge. */
   shape: 'circle' | 'rounded'
   color: string
   imageUrl?: string
   text?: string
-  iconPath?: string
+  iconUrl?: string
 }
 
 export function resolveLook(options: {
@@ -78,9 +96,13 @@ export function resolveLook(options: {
   const style = (driver?.marker_style ?? 'icon') as MarkerStyle
   const icon = (driver?.marker_icon ?? 'auto') as MarkerIcon
   const color = driver?.marker_color || fallbackColor
-  const iconLook: MarkerLook = { kind: 'icon', shape: 'circle', color, iconPath: iconPathFor(icon, vehicleType) }
+  const iconLook: MarkerLook = { kind: 'icon', shape: 'circle', color, iconUrl: iconUrlFor(icon, vehicleType) }
 
   switch (style) {
+    case 'custom':
+      if (driver?.marker_image_url) return { kind: 'custom', shape: 'circle', color, imageUrl: driver.marker_image_url }
+      if (driver?.avatar_url) return { kind: 'image', shape: 'circle', color, imageUrl: driver.avatar_url }
+      return driver ? { kind: 'initials', shape: 'circle', color, text: initials(driver.name) } : iconLook
     case 'photo':
       if (driver?.avatar_url) return { kind: 'image', shape: 'circle', color, imageUrl: driver.avatar_url }
       if (driver) return { kind: 'initials', shape: 'circle', color, text: initials(driver.name) }

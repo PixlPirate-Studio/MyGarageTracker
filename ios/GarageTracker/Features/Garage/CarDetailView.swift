@@ -232,7 +232,7 @@ struct CarDetailView: View {
             let spot = CLLocationCoordinate2D(latitude: lat, longitude: lon)
             Section("Parked") {
                 Map(initialPosition: .region(MKCoordinateRegion(center: spot, latitudinalMeters: 500, longitudinalMeters: 500))) {
-                    Marker(car.title, systemImage: vehicleSymbol(car.vehicleType), coordinate: spot)
+                    Marker(car.title, image: vehicleAsset(car.vehicleType), coordinate: spot)
                 }
                 .frame(height: 180)
                 .listRowInsets(EdgeInsets())

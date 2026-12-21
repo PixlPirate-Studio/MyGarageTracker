@@ -52,6 +52,8 @@ class Driver(BaseModel):
     user_id: int
     name: str
     avatar_url: str | None = None
+    #: Their own map icon, if they uploaded one (shown when marker_style is "custom").
+    marker_image_url: str | None = None
     marker_style: str = "icon"
     marker_icon: str = "auto"
     marker_color: str | None = None
@@ -64,6 +66,7 @@ class Driver(BaseModel):
             user_id=info.user_id,
             name=info.name,
             avatar_url=info.avatar_url,
+            marker_image_url=info.marker_image_url,
             marker_style=info.marker_style,
             marker_icon=info.marker_icon,
             marker_color=info.marker_color,

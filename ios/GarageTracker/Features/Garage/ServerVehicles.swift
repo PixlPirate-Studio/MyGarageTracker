@@ -18,8 +18,8 @@ struct VehicleCard: View {
                         endPoint: .bottomTrailing
                     )
                     .overlay(
-                        Image(systemName: vehicleSymbol(vehicle.vehicleType))
-                            .font(.system(size: 64))
+                        VehicleGlyph(type: vehicle.vehicleType)
+                            .frame(width: 110, height: 85)
                             .foregroundStyle(.white.opacity(0.85))
                     )
                 }
@@ -104,7 +104,7 @@ struct VehicleDetailView: View {
                         Map(initialPosition: .region(MKCoordinateRegion(
                             center: position.coordinate, latitudinalMeters: 700, longitudinalMeters: 700
                         ))) {
-                            Marker(vehicle.title, systemImage: vehicleSymbol(vehicle.vehicleType), coordinate: position.coordinate)
+                            Marker(vehicle.title, image: vehicleAsset(vehicle.vehicleType), coordinate: position.coordinate)
                         }
                         .frame(height: 200)
                         .listRowInsets(EdgeInsets())

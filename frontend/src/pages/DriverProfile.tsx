@@ -14,8 +14,9 @@ import MarkerBadge from '../components/maps/MarkerBadge'
 import MyPhoneCard from '../components/profile/MyPhoneCard'
 import PhoneAppCard from '../components/profile/PhoneAppCard'
 import {
+  ICON_KEYS,
   ICON_LABELS,
-  ICON_PATHS,
+  iconUrl,
   MARKER_COLORS,
   MARKER_STYLES,
   initials,
@@ -41,6 +42,34 @@ export default function DriverProfile(): ReactElement {
   const [color, setColor] = useState<string | null>(null)
   const [sample, setSample] = useState<SampleVehicle>({ make: null, type: null, photoUrl: null })
   const fileRef = useRef<HTMLInputElement | null>(null)
+  const iconFileRef = useRef<HTMLInputElement | null>(null)
+  const [uploadingIcon, setUploadingIcon] = useState(false)
+
+  const uploadIcon = async (file: File | undefined): Promise<void> => {
+    if (!file) return
+    setUploadingIcon(true)
+    try {
+      const updated = await profileService.uploadMarkerImage(file)
+      setProfile(updated)
+      setStyle('custom')
+      toast.success('Map icon saved')
+    } catch {
+      toast.error('Could not use that picture')
+    } finally {
+      setUploadingIcon(false)
+      if (iconFileRef.current) iconFileRef.current.value = ''
+    }
+  }
+
+  const removeIcon = async (): Promise<void> => {
+    try {
+      const updated = await profileService.removeMarkerImage()
+      setProfile(updated)
+      setStyle(updated.marker_style)
+    } catch {
+      toast.error('Could not remove the map icon')
+    }
+  }
   const [editingName, setEditingName] = useState(false)
   const [nameDraft, setNameDraft] = useState('')
   const [savingName, setSavingName] = useState(false)
@@ -89,6 +118,7 @@ export default function DriverProfile(): ReactElement {
               user_id: profile.user_id,
               name: profile.name,
               avatar_url: profile.avatar_url,
+              marker_image_url: profile.marker_image_url,
               marker_style: style,
               marker_icon: icon,
               marker_color: color,
@@ -307,6 +337,34 @@ export default function DriverProfile(): ReactElement {
             {style === 'photo' && !profile.avatar_url && (
               <p className="text-xs text-garage-text-muted">Add a photo above. Until then your initials show.</p>
             )}
+            {style === 'custom' && (
+              <div className="space-y-2 rounded-lg border border-garage-border bg-garage-bg p-3">
+                <p className="text-xs text-garage-text-muted">
+                  Any picture: a cartoon of you, your gamer icon, a logo you made. Transparent PNGs keep their
+                  shape. Everyone who can see you on the map sees it.
+                </p>
+                <input
+                  ref={iconFileRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => void uploadIcon(e.target.files?.[0])}
+                />
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="primary" icon={Camera} loading={uploadingIcon} onClick={() => iconFileRef.current?.click()}>
+                    {profile.marker_image_url ? 'Change map icon' : 'Upload map icon'}
+                  </Button>
+                  {profile.marker_image_url && (
+                    <Button variant="secondary" icon={Trash2} onClick={() => void removeIcon()}>
+                      Remove
+                    </Button>
+                  )}
+                </div>
+                {!profile.marker_image_url && (
+                  <p className="text-xs text-garage-text-muted">Until you upload one, your photo or initials show.</p>
+                )}
+              </div>
+            )}
             {style === 'vehicle_photo' && (
               <p className="text-xs text-garage-text-muted">
                 Uses the main photo of the vehicle you're driving, or its icon if it has none.
@@ -327,7 +385,7 @@ export default function DriverProfile(): ReactElement {
                   >
                     Match vehicle
                   </button>
-                  {(Object.keys(ICON_PATHS) as Array<keyof typeof ICON_PATHS>).map((key) => (
+                  {ICON_KEYS.map((key) => (
                     <button
                       key={key}
                       type="button"
@@ -339,9 +397,21 @@ export default function DriverProfile(): ReactElement {
                         icon === key ? 'border-primary text-garage-text' : 'border-garage-border text-garage-text-muted'
                       }`}
                     >
-                      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                        <path d={ICON_PATHS[key]} />
-                      </svg>
+                      <span
+                        aria-hidden="true"
+                        className="h-6 w-6"
+                        style={{
+                          backgroundColor: 'currentColor',
+                          WebkitMaskImage: `url(${iconUrl(key)})`,
+                          maskImage: `url(${iconUrl(key)})`,
+                          WebkitMaskSize: 'contain',
+                          maskSize: 'contain',
+                          WebkitMaskRepeat: 'no-repeat',
+                          maskRepeat: 'no-repeat',
+                          WebkitMaskPosition: 'center',
+                          maskPosition: 'center',
+                        }}
+                      />
                     </button>
                   ))}
                 </div>

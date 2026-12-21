@@ -16,6 +16,8 @@ export interface DriverProfile {
   user_id: number
   name: string
   avatar_url: string | null
+  /** Your own map icon, when uploaded. */
+  marker_image_url: string | null
   marker_style: MarkerStyle
   marker_icon: MarkerIcon
   marker_color: string | null
@@ -73,6 +75,23 @@ export const profileService = {
         })
       ).data,
     )
+  },
+
+  /** A picture just for the map (transparent PNGs stay transparent). */
+  async uploadMarkerImage(file: File): Promise<DriverProfile> {
+    const form = new FormData()
+    form.append('file', file)
+    return announce(
+      (
+        await api.post<DriverProfile>('/profile/me/marker-image', form, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        })
+      ).data,
+    )
+  },
+
+  async removeMarkerImage(): Promise<DriverProfile> {
+    return announce((await api.delete<DriverProfile>('/profile/me/marker-image')).data)
   },
 
   async removeAvatar(): Promise<DriverProfile> {

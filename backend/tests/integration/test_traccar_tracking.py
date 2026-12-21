@@ -639,3 +639,39 @@ async def test_my_phone_can_also_move_a_vehicle_while_driving(
     )
     assert cleared.json()["vin"] is None
     await client.delete(f"/api/profile/me/trackers/{device_id}", headers=auth_headers)
+
+
+@pytest.mark.asyncio
+async def test_own_map_icon_keeps_transparency_and_shows_to_others(
+    client, auth_headers, test_user, phone_tracker
+):
+    """Upload a map icon separate from the photo; everyone's map gets it."""
+    import io
+
+    from PIL import Image
+
+    picture = io.BytesIO()
+    Image.new("RGBA", (600, 300), (255, 0, 0, 0)).save(picture, format="PNG")
+    resp = await client.post(
+        "/api/profile/me/marker-image",
+        files={"file": ("icon.png", picture.getvalue(), "image/png")},
+        headers=auth_headers,
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["marker_style"] == "custom"
+    assert body["marker_image_url"].startswith(f"/api/profile/marker-images/{test_user['id']}")
+
+    image = await client.get(body["marker_image_url"], headers=auth_headers)
+    assert image.status_code == 200
+    with Image.open(io.BytesIO(image.content)) as saved:
+        assert saved.mode == "RGBA"
+        assert max(saved.size) <= 256
+
+    _, vin, _ = phone_tracker
+    live = (await client.get("/api/tracking/live", headers=auth_headers)).json()
+    assert live["drivers"][vin]["marker_image_url"] == body["marker_image_url"]
+
+    gone = await client.delete("/api/profile/me/marker-image", headers=auth_headers)
+    assert gone.json()["marker_image_url"] is None
+    assert gone.json()["marker_style"] != "custom"

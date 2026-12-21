@@ -58,6 +58,10 @@ struct Driver: Decodable, Hashable {
     let avatarUrl: String?
     let markerColor: String?
     let seenAt: Date?
+    /// "photo", "custom" (their own map icon), "avatar", "icon"...
+    var markerStyle: String? = nil
+    var markerIcon: String? = nil
+    var markerImageUrl: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case userId = "user_id"
@@ -65,6 +69,9 @@ struct Driver: Decodable, Hashable {
         case avatarUrl = "avatar_url"
         case markerColor = "marker_color"
         case seenAt = "seen_at"
+        case markerStyle = "marker_style"
+        case markerIcon = "marker_icon"
+        case markerImageUrl = "marker_image_url"
     }
 
     var firstName: String { name.split(separator: " ").first.map(String.init) ?? name }
@@ -273,12 +280,16 @@ struct Profile: Decodable {
     let name: String
     let avatarUrl: String?
     var shareLocation: Bool
+    var markerStyle: String? = nil
+    var markerImageUrl: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case userId = "user_id"
         case name
         case avatarUrl = "avatar_url"
         case shareLocation = "share_location"
+        case markerStyle = "marker_style"
+        case markerImageUrl = "marker_image_url"
     }
 }
 
