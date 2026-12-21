@@ -2,9 +2,9 @@
 
 # GarageTracker
 
-Self-hosted vehicle maintenance **plus live GPS tracking** for the whole household.
-Vehicle tiles, service history, reminders, fuel, tires and documents, with a live map
-at the top of the dashboard showing where every vehicle is right now.
+Self-hosted vehicle maintenance **plus live location sharing** for the whole household.
+Vehicle tiles, service history, reminders, fuel and documents, a live map of every
+person and vehicle, and arrive/leave alerts. Free, private, no subscriptions.
 
 [![Build](https://github.com/PixlPirate-Studio/MyGarageTracker/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/PixlPirate-Studio/MyGarageTracker/actions/workflows/docker-publish.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -13,35 +13,127 @@ at the top of the dashboard showing where every vehicle is right now.
 
 ---
 
+GarageTracker has two parts:
+
+1. **The server**, which you run yourself (one Docker container). It keeps all your data and
+   is also the website.
+2. **The GarageTracker iPhone app**, which signs in to *your* server, shows the live map and
+   your garage, and shares your location. It never talks to anyone else's server.
+
+Nobody else hosts your data, and there's no account to make with us.
+
 ## What it does
 
-- **Live map** on the dashboard: one marker per vehicle, refreshed every 15 seconds, showing speed while driving and "parked" or last-seen time otherwise.
-- **Phone trackers**: any phone running the free **Traccar Client** app (iPhone or Android) can report its location for a vehicle. The GarageTracker phone app (coming later) will use the same connection and add live OBD2 data from a Bluetooth dongle.
-- **Share Location** test page: share a browser's location for a vehicle while the page is open, to try the map without installing anything.
-- Everything from MyGarage: VIN decoding, service visits, reminders, fuel and receipts, tires, recalls, insurance, documents, multi-user households, LiveLink OBD2 devices and more.
+- **Live map** of everyone sharing their location and every vehicle, with photos, speed while
+  driving, and "at Home" when someone is at a saved place.
+- **Places** (Home, Work, School) with arrive and leave alerts sent to your phone through
+  ntfy, Pushover, Gotify and other notification services.
+- **Timeline**: where a person or vehicle went on any day.
+- **Garage**: VIN decoding, service visits, reminders, fuel and receipts, tires, recalls,
+  insurance, documents, photos and multi-user households (everything from MyGarage).
+- **Phone tracking** from the GarageTracker app, or from the free Traccar Client app.
 
-Your data stays on your server. Nothing is sent to anyone else.
+## 1. Run the server
 
-## Install on Unraid
+You need a computer that stays on (a home server, NAS, Raspberry Pi 4/5, or a small cloud
+server) with Docker installed.
 
-1. Copy `unraid/my-garage-tracker.xml` to `/boot/config/plugins/dockerMan/templates-user/` on your Unraid flash drive.
-2. In Unraid, go to **Docker → Add Container**, choose **GarageTracker** from the template list, and click **Apply**.
-3. Open `http://<your-unraid-ip>:8686` and create your account.
+### Docker Compose
 
-Or with Docker Compose, see `compose.example.yml`.
+Save this as `compose.yml`, then run `docker compose up -d`:
 
-The image is `ghcr.io/pixlpirate-studio/mygaragetracker:latest`. It is rebuilt automatically every time code is pushed to `main`.
+```yaml
+services:
+  garagetracker:
+    image: ghcr.io/pixlpirate-studio/mygaragetracker:latest
+    container_name: garagetracker
+    ports:
+      - "8686:8686"
+    volumes:
+      - ./data:/data
+    environment:
+      TZ: "America/New_York"   # your time zone
+      # PUID: "1000"           # the user and group that own ./data
+      # PGID: "1000"
+    restart: unless-stopped
+```
 
-## Track a vehicle with your phone
+### Docker run
 
-Your server has to be reachable from the phone when you're away from home, for example through a Cloudflare tunnel to port 8686.
+```sh
+docker run -d --name garagetracker -p 8686:8686 \
+  -v /path/to/garagetracker:/data -e TZ=America/New_York \
+  --restart unless-stopped ghcr.io/pixlpirate-studio/mygaragetracker:latest
+```
 
-1. Open a vehicle, click **Edit**, scroll to **Connected devices** and click **Phone trackers**.
-2. Click **Add phone tracker**. Copy the **Server URL** and the **Device identifier** (the identifier is only shown once).
-3. Install **Traccar Client** from the App Store or Google Play. Paste the Server URL and Device identifier into its settings.
-4. Set location access to **Always**, then turn tracking on.
-5. Go back to the dashboard. The vehicle appears on the live map after the phone's first update.
+### Unraid
+
+**Docker → Add Container**, then fill in:
+
+| Field | Value |
+| --- | --- |
+| Name | `GarageTracker` |
+| Repository | `ghcr.io/pixlpirate-studio/mygaragetracker:latest` |
+| Icon URL | `https://raw.githubusercontent.com/PixlPirate-Studio/MyGarageTracker/main/docs/app-store/icon.png` |
+| WebUI | `http://[IP]:[PORT:8686]` |
+| Port | Container port `8686`, host port `8686` |
+| Path | Container path `/data`, host path `/mnt/user/appdata/garagetracker` |
+| Variables | `PUID` = `99`, `PGID` = `100`, `TZ` = your time zone |
+
+Click **Apply**.
+
+### First start
+
+1. Open `http://<server-ip>:8686` and create your account.
+2. Go to **Settings → System → Authentication Mode** and choose **Local**, so everyone signs in.
+   (The phone app needs this.)
+3. Add the rest of your household under **Settings → Users**.
+
+## 2. Make it reachable from your phone
+
+The app has to reach your server when you're away from home too. Use an address with
+**https**, for example:
+
+- a **Cloudflare Tunnel** (free) pointing at `http://<server-ip>:8686`, or
+- your own reverse proxy (Nginx Proxy Manager, Caddy, Traefik, SWAG) with a certificate, or
+- **Tailscale** on the server and every phone.
+
+At home only, the app also works with the server's local address (like `http://192.168.1.20:8686`).
+
+## 3. Connect the iPhone app
+
+1. Install **GarageTracker** from the App Store.
+2. Either tap **Connect to my server**, type your server's address, and sign in, or on the
+   website open **My driver profile → Phone app → Connect the app** and scan the QR code.
+3. In the app's **Settings**, turn on **Send this phone's location** and allow location
+   **Always**.
+4. Optional: pick the vehicle you usually drive under **This phone also moves**. It follows
+   your phone only while you're driving.
+
+Want to look around first? Tap **Try the demo** in the app. It uses made-up data and needs no server.
+
+### No iPhone app? Traccar Client works too
+
+On the website: **My driver profile → My phone → Add my phone**, then paste the Server URL
+and device identifier into the free **Traccar Client** app (iPhone or Android).
+
+## Updating
+
+Pull the new image and recreate the container (`docker compose pull && docker compose up -d`,
+or **Apply** in Unraid). Your data in `/data` is kept.
+
+## Privacy
+
+Everything stays on your server. The app sends your location only to the server you sign in
+to, and the developer receives nothing. See the [privacy policy](docs/app-store/privacy-policy.md).
+
+## Building the iPhone app yourself
+
+The app is in [`ios/`](ios). See [docs/app-store/SUBMITTING.md](docs/app-store/SUBMITTING.md).
 
 ## Credits
 
-GarageTracker is built on [MyGarage](https://github.com/homelabforge/mygarage) by HomelabForge (MIT license); the original license notice is kept in [LICENSE](LICENSE). Phone tracking speaks the open protocol used by [Traccar](https://www.traccar.org/) (Apache 2.0) so Traccar Client works with it. See [NOTICE.md](NOTICE.md).
+GarageTracker is built on [MyGarage](https://github.com/homelabforge/mygarage) by HomelabForge
+(MIT license); the original license notice is kept in [LICENSE](LICENSE). Phone tracking speaks
+the open protocol used by [Traccar](https://www.traccar.org/) (Apache 2.0) so Traccar Client
+works with it. See [NOTICE.md](NOTICE.md).

@@ -53,3 +53,46 @@ jobs:
             -destination "id=$SIM" \
             -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO test | tail -n 80
+
+  screenshots:
+    # App Store screenshots of the demo, on the biggest iPhone simulator.
+    needs: build
+    runs-on: [self-hosted, macOS]
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Make the Xcode project
+        run: |
+          export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+          xcodegen generate
+
+      - name: Take the screenshots
+        run: |
+          set -o pipefail
+          # Apple's required size is the 6.9" iPhone (Pro Max).
+          SIM=$(xcrun simctl list devices available | grep -E '^\s+iPhone [0-9]+ Pro Max' | tail -n 1 | sed -E 's/^ +(.*) \(([0-9A-F-]+)\).*/\2/')
+          if [ -z "$SIM" ]; then
+            SIM=$(xcrun simctl list devices available | grep -E '^\s+iPhone' | tail -n 1 | sed -E 's/^ +(.*) \(([0-9A-F-]+)\).*/\2/')
+          fi
+          echo "Using simulator $SIM"
+          xcrun simctl boot "$SIM" || true
+          xcrun simctl bootstatus "$SIM" -b
+          xcrun simctl status_bar "$SIM" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+          rm -rf build/Shots.xcresult shots
+          xcodebuild -project GarageTracker.xcodeproj -scheme Screenshots \
+            -destination "id=$SIM" \
+            -derivedDataPath build/DerivedData \
+            -resultBundlePath build/Shots.xcresult \
+            CODE_SIGNING_ALLOWED=NO test | tail -n 40
+          mkdir -p shots
+          xcrun xcresulttool export attachments --path build/Shots.xcresult --output-path shots
+          ls -la shots
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: ios/shots

@@ -49,7 +49,14 @@ final class AppModel {
 
     func start() {
         guard phase == .starting else { return }
-        if defaults.bool(forKey: Key.demo) {
+        // For automated screenshots: "-demo" opens the demo, "-welcome" the first screen.
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-welcome") {
+            for key in [Key.server, Key.demo] { defaults.removeObject(forKey: key) }
+            phase = .welcome
+            return
+        }
+        if arguments.contains("-demo") || defaults.bool(forKey: Key.demo) {
             enterDemo()
             return
         }

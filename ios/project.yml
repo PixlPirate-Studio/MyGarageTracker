@@ -45,6 +45,17 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: com.pixlpirate.garagetracker.tests
+  GarageTrackerUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [GarageTrackerUITests]
+    dependencies:
+      - target: GarageTracker
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.pixlpirate.garagetracker.uitests
+        TEST_TARGET_NAME: GarageTracker
 schemes:
   GarageTracker:
     build:
@@ -53,3 +64,10 @@ schemes:
         GarageTrackerTests: [test]
     test:
       targets: [GarageTrackerTests]
+  Screenshots:
+    build:
+      targets:
+        GarageTracker: all
+        GarageTrackerUITests: [test]
+    test:
+      targets: [GarageTrackerUITests]
