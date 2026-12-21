@@ -13,6 +13,8 @@ from app.models.external_vehicle import ExternalVehicle
 from app.models.financing import FinancingRecord
 from app.models.fuel import FuelRecord
 from app.models.garagetracker import (
+    AppDevice,
+    AppPairCode,
     PersonPlaceEvent,
     PersonPoint,
     PersonPresence,
@@ -149,4 +151,6 @@ __all__ = [
     "PlacePresence",
     "UserMapProfile",
     "VehicleLastDriver",
+    "AppDevice",
+    "AppPairCode",
 ]

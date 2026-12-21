@@ -164,6 +164,11 @@ class CSRFProtectionMiddleware:
         # Phone trackers (Traccar protocol) authenticate with their device
         # identifier, like the Torque token. No browser session, no CSRF token.
         "/api/v1/traccar",
+        # The phone app signs in with a password, a QR code or its device key,
+        # never a cookie, so a cross-site form can't ride along.
+        "/api/app/login",
+        "/api/app/pair",
+        "/api/app/session",
         # Inbound webhooks (Home Assistant, n8n, Telegram) authenticate with the
         # shared webhook_ingest_token header. No browser session, no CSRF token,
         # exactly like the livelink ingest path above.

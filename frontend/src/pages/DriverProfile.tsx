@@ -12,6 +12,7 @@ import { vehicleService } from '../services/vehicleService'
 import { withBase } from '../utils/basePath'
 import MarkerBadge from '../components/maps/MarkerBadge'
 import MyPhoneCard from '../components/profile/MyPhoneCard'
+import PhoneAppCard from '../components/profile/PhoneAppCard'
 import {
   ICON_LABELS,
   ICON_PATHS,
@@ -387,6 +388,8 @@ export default function DriverProfile(): ReactElement {
             </div>
           </div>
         </Card>
+
+        <PhoneAppCard />
 
         <MyPhoneCard
           sharing={profile.share_location}

@@ -299,6 +299,57 @@ async def create_my_tracker(
     )
 
 
+class MyTrackerVehicle(BaseModel):
+    #: The vehicle this phone also moves while you drive it, or null for none.
+    vin: str | None = Field(default=None, max_length=17)
+
+
+@router.put("/me/trackers/{device_id}/vehicle", response_model=MyTracker)
+async def set_my_tracker_vehicle(
+    device_id: str,
+    payload: MyTrackerVehicle,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> MyTracker:
+    """Let your phone also move a vehicle, only while you're driving it.
+
+    You always show on the map as yourself; the vehicle only follows while
+    the phone is moving at driving speed. Null stops it moving any vehicle.
+    """
+    from app.models.garagetracker import PhoneTrackerDriver
+    from app.routes.tracking import _ensure_livelink_enabled
+    from app.services.auth import get_vehicle_or_403
+    from app.services.livelink_service import LiveLinkService
+
+    user = _signed_in(current_user)
+    link = await db.get(PhoneTrackerDriver, device_id)
+    device = await LiveLinkService(db).get_device_by_id(device_id) if link else None
+    if link is None or link.user_id != user.id or device is None:
+        raise HTTPException(status_code=404, detail="Phone tracker not found")
+    vehicle = None
+    if payload.vin:
+        vehicle = await get_vehicle_or_403(
+            payload.vin.upper().strip(), current_user, db, require_write=True
+        )
+    device.vin = vehicle.vin if vehicle else None
+    link.vehicle_mode = "driving"
+    if vehicle:
+        await _ensure_livelink_enabled(db)
+    await db.commit()
+    return MyTracker(
+        device_id=device.device_id,
+        label=device.label,
+        vin=device.vin,
+        vehicle_name=(
+            vehicle.nickname
+            or f"{vehicle.year or ''} {vehicle.make or ''} {vehicle.model or ''}".strip()
+        )
+        if vehicle
+        else None,
+        last_seen=device.last_seen,
+    )
+
+
 @router.delete("/me/trackers/{device_id}", status_code=204)
 async def delete_my_tracker(
     device_id: str,

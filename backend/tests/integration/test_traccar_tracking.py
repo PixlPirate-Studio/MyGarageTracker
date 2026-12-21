@@ -611,3 +611,31 @@ async def test_display_name_changes_without_touching_the_login(
     )
     assert cleared.json()["display_name"] is None
     assert cleared.json()["name"] == cleared.json()["account_name"]
+
+
+@pytest.mark.asyncio
+async def test_my_phone_can_also_move_a_vehicle_while_driving(
+    client, auth_headers, db_session, test_user, phone_tracker
+):
+    """The app's own tracker shows you, and follows your vehicle only while driving."""
+    from app.models.garagetracker import PhoneTrackerDriver
+
+    _, vin, _ = phone_tracker
+    made = await client.post(
+        "/api/profile/me/trackers", json={"label": "Jared's iPhone"}, headers=auth_headers
+    )
+    device_id = made.json()["device_id"]
+    linked = await client.put(
+        f"/api/profile/me/trackers/{device_id}/vehicle", json={"vin": vin}, headers=auth_headers
+    )
+    assert linked.status_code == 200, linked.text
+    assert linked.json()["vin"] == vin
+    link = await db_session.get(PhoneTrackerDriver, device_id)
+    await db_session.refresh(link)
+    assert link.vehicle_mode == "driving"
+
+    cleared = await client.put(
+        f"/api/profile/me/trackers/{device_id}/vehicle", json={"vin": None}, headers=auth_headers
+    )
+    assert cleared.json()["vin"] is None
+    await client.delete(f"/api/profile/me/trackers/{device_id}", headers=auth_headers)

@@ -460,6 +460,7 @@ from app.routes import (
     warranty_router,
     window_sticker_router,
 )
+from app.routes.app_devices import router as app_devices_router
 from app.routes.auth import router as auth_router
 from app.routes.family import router as family_router
 from app.routes.livelink import router as livelink_ingest_router
@@ -542,6 +543,7 @@ app.include_router(traccar_router)
 app.include_router(tracking_router)
 app.include_router(profile_router)
 app.include_router(places_router)
+app.include_router(app_devices_router)
 logging.getLogger("granian.access").addFilter(TraccarIdentifierRedactionFilter())
 app.include_router(quick_entry_router)
 app.include_router(widget_router)

@@ -182,3 +182,35 @@ class PersonPlaceEvent(Base):
     #: The vehicle they were in, when known.
     vin: Mapped[str | None] = mapped_column(String(17))
     at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now, index=True)
+
+
+class AppDevice(Base):
+    """A signed-in GarageTracker phone app.
+
+    The app keeps a long-lived device key (only its SHA-256 is stored) and
+    trades it for a short session whenever it needs one, so phones stay signed
+    in without keeping a password. Removing the row signs that phone out.
+    """
+
+    __tablename__ = "gt_app_devices"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    key_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class AppPairCode(Base):
+    """A one-time code shown as a QR code on the website, to sign in the app."""
+
+    __tablename__ = "gt_app_pair_codes"
+
+    code_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
