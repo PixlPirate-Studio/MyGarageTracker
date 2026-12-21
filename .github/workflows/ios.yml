@@ -1,8 +1,9 @@
 name: iPhone app
 
-# Builds and tests the iPhone app on your own Mac (a self-hosted runner).
-# Nothing is signed or uploaded here; that's done from Xcode once the Apple
-# developer account is ready (see docs/app-store/SUBMITTING.md).
+# Builds and tests the iPhone app, and makes the App Store screenshots, on
+# GitHub's own Macs (free for public repos). Nothing is signed or uploaded
+# here; that's done from Xcode once the Apple developer account is ready
+# (see docs/app-store/SUBMITTING.md).
 
 on:
   push:
@@ -16,7 +17,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: [self-hosted, macOS]
+    runs-on: macos-26
     timeout-minutes: 40
     defaults:
       run:
@@ -57,7 +58,7 @@ jobs:
   screenshots:
     # App Store screenshots of the demo, on the biggest iPhone simulator.
     needs: build
-    runs-on: [self-hosted, macOS]
+    runs-on: macos-26
     timeout-minutes: 40
     defaults:
       run:
