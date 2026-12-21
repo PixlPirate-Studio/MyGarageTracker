@@ -161,6 +161,8 @@ extension DemoData {
         trip.fuelUsedLiters = 2.3
         trip.route = demoRoute
         trip.car = truck
+        trip.hardBrakes = 1
+        trip.speedingSeconds = 45
 
         try? context.save()
     }

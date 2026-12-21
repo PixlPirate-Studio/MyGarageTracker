@@ -352,3 +352,61 @@ enum ServerDates {
         return d
     }()
 }
+
+/// GET /api/driving/report
+struct DrivingReport: Decodable {
+    let userId: Int
+    let name: String
+    let days: Int
+    let drives: Int
+    let distanceKm: Double
+    let maxSpeedKmh: Double
+    let hardBrakes: Int
+    let rapidAccels: Int
+    let speedingSeconds: Int
+    let phoneSeconds: Int
+    let score: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case name, days, drives, score
+        case userId = "user_id"
+        case distanceKm = "distance_km"
+        case maxSpeedKmh = "max_speed_kmh"
+        case hardBrakes = "hard_brakes"
+        case rapidAccels = "rapid_accels"
+        case speedingSeconds = "speeding_seconds"
+        case phoneSeconds = "phone_seconds"
+    }
+
+    static let demo = DrivingReport(
+        userId: 1, name: "Alex Rivera", days: 7, drives: 12, distanceKm: 286, maxSpeedKmh: 121,
+        hardBrakes: 2, rapidAccels: 1, speedingSeconds: 140, phoneSeconds: 0, score: 91
+    )
+}
+
+/// GET /api/tracking/history (just the route).
+struct HistoryDay: Decodable {
+    struct Point: Decodable {
+        let latitude: Double
+        let longitude: Double
+    }
+
+    let points: [Point]
+}
+
+/// GET /api/circles
+struct CircleMember: Decodable, Hashable {
+    let userId: Int
+    let name: String
+
+    enum CodingKeys: String, CodingKey {
+        case name
+        case userId = "user_id"
+    }
+}
+
+struct CircleInfo: Decodable, Hashable, Identifiable {
+    let id: Int
+    let name: String
+    let members: [CircleMember]
+}

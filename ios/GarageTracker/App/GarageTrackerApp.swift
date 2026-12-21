@@ -42,10 +42,18 @@ struct RootView: View {
                 try? await Task.sleep(for: .seconds(app.isDemo ? 3 : 15))
             }
         }
+        // A possible crash: ask "Are you OK?" over everything.
+        .fullScreenCover(isPresented: crashBinding) {
+            CrashAlertView()
+        }
         // A sign-in QR code scanned with the iPhone camera.
         .sheet(item: pairBinding) { link in
             PairConfirmView(link: link)
         }
+    }
+
+    private var crashBinding: Binding<Bool> {
+        Binding(get: { app.safety.crashAt != nil }, set: { if !$0 { app.safety.cancelCrash() } })
     }
 
     private var refreshKey: String { "\(app.phase)-\(scenePhase)-\(app.isDemo)" }
@@ -70,6 +78,8 @@ struct MainTabs: View {
                 .tabItem { Label("Garage", systemImage: "car.2.fill") }
             DriveScreen()
                 .tabItem { Label("Drive", systemImage: "gauge.with.dots.needle.67percent") }
+            SafetyScreen()
+                .tabItem { Label("Safety", systemImage: "sos") }
             SettingsScreen()
                 .tabItem { Label("Settings", systemImage: "gearshape.fill") }
         }

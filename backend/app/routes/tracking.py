@@ -352,12 +352,11 @@ async def _live_people(db: AsyncSession, current_user: User | None) -> list[Live
     """Latest position of each person who shares their location."""
     from app.models.garagetracker import PersonPresence, Place
     from app.services.person_tracking_service import PersonTrackingService
+    from app.services.safety_service import visible_user_ids
 
     people = PersonTrackingService(db)
-    active = set((await db.execute(select(User.id).where(User.is_active.is_(True)))).scalars())
-    sharing = await people.sharing_user_ids(active)
-    if current_user is not None:
-        sharing.add(current_user.id)  # you always see yourself
+    # Sharing people, narrowed to your circles once there are any; always you.
+    sharing = await visible_user_ids(db, current_user)
     latest = await people.latest_points(sharing)
     if not latest:
         return []

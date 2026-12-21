@@ -471,6 +471,7 @@ from app.routes.places import router as places_router
 from app.routes.poi import router as poi_router
 from app.routes.profile import router as profile_router
 from app.routes.quick_entry import router as quick_entry_router
+from app.routes.safety import router as safety_router
 from app.routes.search import router as search_router
 from app.routes.torque import TorqueTokenRedactionFilter
 from app.routes.torque import router as torque_router
@@ -544,6 +545,7 @@ app.include_router(tracking_router)
 app.include_router(profile_router)
 app.include_router(places_router)
 app.include_router(app_devices_router)
+app.include_router(safety_router)
 logging.getLogger("granian.access").addFilter(TraccarIdentifierRedactionFilter())
 app.include_router(quick_entry_router)
 app.include_router(widget_router)

@@ -53,6 +53,9 @@ EVENT_SETTINGS_MAP = {
     "def_low": ("ntfy_enabled", "notify_def_low"),
     # GarageTracker: a vehicle arrived at or left a place
     "place_alert": ("ntfy_enabled", "notify_place_alerts"),
+    # GarageTracker: SOS, possible crash, check-in, speeding; and low battery
+    "safety_alert": ("ntfy_enabled", "notify_safety_alerts"),
+    "low_battery": ("ntfy_enabled", "notify_low_battery"),
 }
 
 # Priority mapping for different event types
@@ -70,6 +73,8 @@ EVENT_PRIORITY_MAP = {
     "livelink_firmware_update": "low",
     "def_low": "high",
     "place_alert": "default",
+    "safety_alert": "high",
+    "low_battery": "default",
 }
 
 # Tags mapping for different event types (emoji names for ntfy)
@@ -87,6 +92,8 @@ EVENT_TAGS_MAP = {
     "livelink_firmware_update": ["arrow_up", "satellite"],
     "def_low": ["warning", "droplet"],
     "place_alert": ["round_pushpin", "car"],
+    "safety_alert": ["rotating_light", "sos"],
+    "low_battery": ["battery", "warning"],
 }
 
 

@@ -7,6 +7,16 @@ struct MapScreen: View {
     @Environment(AppModel.self) private var app
     @State private var camera: MapCameraPosition = .automatic
     @Query(sort: \Car.createdAt) private var cars: [Car]
+    @State private var selected: LivePerson?
+    @State private var circles: [CircleInfo] = []
+    @AppStorage("map.circle") private var circleId = 0
+
+    /// People on the map, narrowed to the chosen circle.
+    private var shownPeople: [LivePerson] {
+        guard circleId != 0, let circle = circles.first(where: { $0.id == circleId }) else { return app.peopleOnMap }
+        let members = Set(circle.members.map(\.userId))
+        return app.peopleOnMap.filter { members.contains($0.driver.userId) }
+    }
 
     /// Vehicles on this phone with a parked spot, unless the server already shows them.
     private var parkedCars: [Car] {
@@ -78,10 +88,11 @@ struct MapScreen: View {
                         }
                         .annotationTitles(.hidden)
                     }
-                    ForEach(app.peopleOnMap) { person in
+                    ForEach(shownPeople) { person in
                         Annotation(person.driver.name, coordinate: person.coordinate, anchor: .leading) {
                             Button {
                                 focus(on: person.coordinate)
+                                selected = person
                             } label: {
                                 PersonMarker(person: person)
                             }
@@ -98,6 +109,20 @@ struct MapScreen: View {
                 }
 
                 VStack(spacing: 10) {
+                    ForEach(app.safety.urgent) { event in
+                        Button {
+                            if let spot = event.coordinate { focus(on: spot) }
+                        } label: {
+                            Label(event.title + " · " + Format.ago(event.createdAt), systemImage: "exclamationmark.triangle.fill")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .padding(12)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(.red, in: RoundedRectangle(cornerRadius: 14))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Spacer()
                     if let error = app.refreshError {
                         Label(error, systemImage: "wifi.exclamationmark")
                             .font(.footnote)
@@ -112,12 +137,17 @@ struct MapScreen: View {
                             .padding(12)
                             .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
                     }
-                    PeopleStrip(focus: focus(on:))
+                    PeopleStrip(focus: focus(on:), select: { selected = $0 }, people: shownPeople)
                 }
                 .padding(.horizontal)
                 .padding(.bottom, 8)
             }
             .navigationTitle(app.isDemo ? "Map (demo)" : "Map")
+            .sheet(item: $selected) { person in
+                PersonDetailView(person: person)
+                    .presentationDetents([.medium, .large])
+            }
+            .task(id: app.isConnected || app.isDemo) { circles = await app.circles() }
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
@@ -128,6 +158,22 @@ struct MapScreen: View {
                         Image(systemName: "person.3.fill")
                     }
                     .accessibilityLabel("Show everyone")
+                }
+                if circles.count > 0 {
+                    ToolbarItem(placement: .principal) {
+                        Menu {
+                            Picker("Circle", selection: $circleId) {
+                                Text("Everyone").tag(0)
+                                ForEach(circles) { circle in Text(circle.name).tag(circle.id) }
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text(circles.first { $0.id == circleId }?.name ?? "Everyone").font(.headline)
+                                Image(systemName: "chevron.down").font(.caption.bold())
+                            }
+                            .foregroundStyle(.primary)
+                        }
+                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -282,9 +328,10 @@ struct PersonMarker: View {
 private struct PeopleStrip: View {
     @Environment(AppModel.self) private var app
     let focus: (CLLocationCoordinate2D) -> Void
+    let select: (LivePerson) -> Void
+    let people: [LivePerson]
 
     var body: some View {
-        let people = app.live.people
         let vehicles = app.live.positions
         if !people.isEmpty || !vehicles.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
@@ -292,6 +339,7 @@ private struct PeopleStrip: View {
                     ForEach(people) { person in
                         Button {
                             focus(person.coordinate)
+                            select(person)
                         } label: {
                             Card(title: person.driver.firstName, detail: detail(person)) {
                                 PersonAvatar(driver: person.driver, size: 34)

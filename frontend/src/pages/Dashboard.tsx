@@ -13,6 +13,7 @@ import FleetHealthStrip from '../components/FleetHealthStrip'
 
 // GarageTracker: live map banner. Lazy so Leaflet stays out of the main bundle.
 const LiveMapBanner = lazy(() => import('../components/maps/LiveMapBanner'))
+const SafetyBanner = lazy(() => import('../components/safety/SafetyBanner'))
 import { PageHeader, Dropdown, Button, EmptyState, Card } from '../components/ui'
 import type { DropdownItem } from '../components/ui'
 import type { DashboardResponse, VehicleStatistics } from '../types/dashboard'
@@ -246,6 +247,9 @@ export default function Dashboard() {
           </Card>
         ) : dashboard && hasAnyContent ? (
           <div className="space-y-10">
+            <Suspense fallback={null}>
+              <SafetyBanner />
+            </Suspense>
             <Suspense fallback={<div className="h-[380px] rounded-xl border border-garage-border bg-garage-surface" />}>
               <LiveMapBanner />
             </Suspense>

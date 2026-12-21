@@ -1,4 +1,5 @@
 import Foundation
+import CoreLocation
 import Observation
 import SwiftData
 import UIKit
@@ -37,6 +38,7 @@ final class AppModel {
 
     let tracking = TrackingService()
     let drive = DriveService()
+    let safety = SafetyCenter()
 
     /// The garage on this phone, and a throwaway one for Demo mode.
     @ObservationIgnored let localStore = LocalStore.main()
@@ -73,6 +75,12 @@ final class AppModel {
             return
         }
         tracking.extraItems = { [weak self] in self?.drive.telemetryItems() ?? [] }
+        safety.app = self
+        drive.onPossibleCrash = { [weak self] spot in self?.safety.possibleCrash(at: spot) }
+        drive.onTripSaved = { [weak self] trip in
+            guard let self else { return }
+            Task { await self.upload(trip) }
+        }
         if arguments.contains("-demo") || defaults.bool(forKey: Key.demo) {
             enterDemo()
             return
@@ -253,6 +261,7 @@ final class AppModel {
     // MARK: - Data
 
     func refresh() async {
+        await safety.refresh()
         if isDemo {
             live = DemoData.live()
             lastRefresh = Date()
@@ -270,6 +279,7 @@ final class AppModel {
             lastRefresh = Date()
             refreshError = nil
             tracking.flush()
+            await uploadPendingTrips()
         } catch let error as APIError where error.status == 401 {
             refreshError = "This phone was signed out of your server. Sign in again in Settings."
         } catch {
@@ -300,6 +310,68 @@ final class AppModel {
         )
         trackerVin = info.vin
         defaults.set(info.vin, forKey: Key.trackerVin)
+    }
+
+    // MARK: - Driving reports
+
+    /// Send a finished drive's safety numbers to the family server.
+    func upload(_ trip: Trip) async {
+        guard let client, !isDemo, !trip.uploaded, let end = trip.end else { return }
+        let iso = ISO8601DateFormatter()
+        let body: [String: Any?] = [
+            "client_id": trip.id.uuidString,
+            "vin": (trip.car?.serverVIN ?? trip.car?.vin).flatMap { $0.isEmpty || $0.hasPrefix("DEMO") ? nil : $0 },
+            "started_at": iso.string(from: trip.start),
+            "ended_at": iso.string(from: end),
+            "distance_km": min(5000, trip.distanceKm),
+            "max_speed_kmh": min(400, trip.maxSpeedKmh),
+            "hard_brakes": trip.hardBrakes,
+            "rapid_accels": trip.rapidAccels,
+            "speeding_seconds": Int(trip.speedingSeconds),
+            "phone_seconds": Int(trip.phoneSeconds),
+            "score": trip.score,
+        ]
+        do {
+            try await client.sendNoContent("POST", "/api/driving/trips", body: body)
+            trip.uploaded = true
+            try? localStore.mainContext.save()
+        } catch {
+            // Tried again on the next refresh.
+        }
+    }
+
+    private func uploadPendingTrips() async {
+        let pending = (try? localStore.mainContext.fetch(FetchDescriptor<Trip>()))?.filter { !$0.uploaded && $0.end != nil } ?? []
+        for trip in pending.prefix(20) { await upload(trip) }
+    }
+
+    /// A family member's driving report from the server.
+    func drivingReport(userId: Int?) async -> DrivingReport? {
+        if isDemo { return DrivingReport.demo }
+        guard let client else { return nil }
+        let path = userId.map { "/api/driving/report?user_id=\($0)" } ?? "/api/driving/report"
+        return try? await client.get(path)
+    }
+
+    /// A person's route on a day, from the server.
+    func history(userId: Int, date: Date) async -> [CLLocationCoordinate2D] {
+        if isDemo {
+            return DemoData.demoRoute.map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) }
+        }
+        guard let client else { return [] }
+        let day = DateFormatter()
+        day.dateFormat = "yyyy-MM-dd"
+        let offset = -TimeZone.current.secondsFromGMT(for: date) / 60
+        let path = "/api/tracking/history?user_id=\(userId)&date=\(day.string(from: date))&tz_offset_minutes=\(offset)"
+        guard let result: HistoryDay = try? await client.get(path) else { return [] }
+        return result.points.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+    }
+
+    /// Circles on the family server.
+    func circles() async -> [CircleInfo] {
+        if isDemo { return [CircleInfo(id: 1, name: "Family", members: [CircleMember(userId: 1, name: "Alex Rivera"), CircleMember(userId: 2, name: "Sam Rivera"), CircleMember(userId: 3, name: "Jordan Rivera")])] }
+        guard let client else { return [] }
+        return (try? await client.get("/api/circles")) ?? []
     }
 
     /// Use a picture as your map icon. Shown at your spot on the map, and to

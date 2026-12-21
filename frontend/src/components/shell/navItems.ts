@@ -1,4 +1,4 @@
-import { BarChart3, BookUser, Calendar, Home, MapPin, MapPinned, Navigation, Package, Route, Settings, Shield } from 'lucide-react'
+import { BarChart3, BookUser, Calendar, Home, MapPin, MapPinned, Navigation, Package, Route, Settings, Shield, Users } from 'lucide-react'
 import type { IconType } from '../ui/types'
 
 export interface NavItem {
@@ -23,6 +23,7 @@ export const DESKTOP_NAV_ITEMS: NavItem[] = [
   { to: '/calendar', icon: Calendar, labelKey: 'nav:calendar' },
   { to: '/timeline', icon: Route, labelKey: 'nav:timeline' },
   { to: '/places', icon: MapPinned, labelKey: 'nav:places' },
+  { to: '/circles', icon: Users, labelKey: 'nav:circles' },
   { to: '/track', icon: Navigation, labelKey: 'nav:shareLocation' },
 ]
 
@@ -42,6 +43,7 @@ export const MOBILE_MORE_ITEMS: NavItem[] = [
   { to: '/poi-finder', icon: MapPin, labelKey: 'nav:poi' },
   { to: '/timeline', icon: Route, labelKey: 'nav:timeline' },
   { to: '/places', icon: MapPinned, labelKey: 'nav:places' },
+  { to: '/circles', icon: Users, labelKey: 'nav:circles' },
   { to: '/track', icon: Navigation, labelKey: 'nav:shareLocation' },
   { to: '/settings', icon: Settings, labelKey: 'nav:settings' },
 ]

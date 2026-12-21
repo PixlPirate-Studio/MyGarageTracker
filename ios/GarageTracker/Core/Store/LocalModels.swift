@@ -199,6 +199,20 @@ final class Trip {
     var distanceKm: Double = 0
     var maxSpeedKmh: Double = 0
     var fuelUsedLiters: Double?
+
+    // Driving safety, Life360-style.
+    var hardBrakes: Int = 0
+    var rapidAccels: Int = 0
+    var speedingSeconds: Double = 0
+    var phoneSeconds: Double = 0
+    /// Sent to the family server already?
+    var uploaded: Bool = false
+
+    /// 0 to 100: start at 100, lose points for each event and minute of speeding or phone use.
+    var score: Int {
+        let penalty = Double(hardBrakes) * 5 + Double(rapidAccels) * 3 + speedingSeconds / 60 * 2 + phoneSeconds / 60 * 4
+        return max(0, min(100, Int((100 - penalty).rounded())))
+    }
     /// The route: [[latitude, longitude, seconds since start], ...] as JSON.
     @Attribute(.externalStorage) var routeData: Data?
     var car: Car?

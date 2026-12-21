@@ -485,6 +485,24 @@ DEFAULT_SETTINGS: dict[str, SettingSeed] = {
         "description": "Days before warranty expiration to notify",
         "encrypted": False,
     },
+    "notify_safety_alerts": {
+        "value": "true",
+        "category": "notifications",
+        "description": "Notify on SOS, possible crashes, check-ins and speeding (GarageTracker)",
+        "encrypted": False,
+    },
+    "notify_low_battery": {
+        "value": "true",
+        "category": "notifications",
+        "description": "Notify when someone's phone battery gets low (GarageTracker)",
+        "encrypted": False,
+    },
+    "speed_alert_kmh": {
+        "value": "0",
+        "category": "notifications",
+        "description": "Alert when someone drives faster than this (km/h); 0 for off (GarageTracker)",
+        "encrypted": False,
+    },
     "notify_place_alerts": {
         "value": "true",
         "category": "notifications",

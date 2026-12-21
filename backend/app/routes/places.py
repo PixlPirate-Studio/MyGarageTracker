@@ -241,13 +241,9 @@ async def list_place_events(
 
 
 async def _visible_people(db: AsyncSession, current_user: User | None) -> set[int]:
-    from app.services.person_tracking_service import PersonTrackingService
+    from app.services.safety_service import visible_user_ids
 
-    active = set((await db.execute(select(User.id).where(User.is_active.is_(True)))).scalars())
-    visible = await PersonTrackingService(db).sharing_user_ids(active)
-    if current_user is not None:
-        visible.add(current_user.id)
-    return visible
+    return await visible_user_ids(db, current_user)
 
 
 async def _person_events_out(

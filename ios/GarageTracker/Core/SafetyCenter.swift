@@ -1,0 +1,289 @@
+import CoreLocation
+import Foundation
+import Observation
+import UserNotifications
+
+/// A safety alert from the family server.
+struct SafetyEvent: Decodable, Identifiable, Hashable {
+    let id: Int
+    let userId: Int
+    let name: String
+    let avatarUrl: String?
+    let kind: String
+    let latitude: Double?
+    let longitude: Double?
+    let message: String
+    let createdAt: Date
+    let resolvedAt: Date?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, kind, latitude, longitude, message
+        case userId = "user_id"
+        case avatarUrl = "avatar_url"
+        case createdAt = "created_at"
+        case resolvedAt = "resolved_at"
+    }
+
+    var isUrgent: Bool {
+        (kind == "sos" || kind == "crash") && resolvedAt == nil && Date().timeIntervalSince(createdAt) < 6 * 3600
+    }
+
+    var title: String {
+        switch kind {
+        case "sos": return "\(name) needs help (SOS)"
+        case "crash": return "\(name): possible crash"
+        case "checkin": return "\(name) checked in"
+        case "low_battery": return "\(name)'s phone battery is low"
+        case "speeding": return "\(name) was speeding"
+        default: return name
+        }
+    }
+
+    var symbol: String {
+        switch kind {
+        case "sos", "crash": return "exclamationmark.triangle.fill"
+        case "checkin": return "mappin.and.ellipse"
+        case "low_battery": return "battery.25percent"
+        case "speeding": return "gauge.with.dots.needle.100percent"
+        default: return "bell"
+        }
+    }
+
+    var coordinate: CLLocationCoordinate2D? {
+        guard let latitude, let longitude else { return nil }
+        return .init(latitude: latitude, longitude: longitude)
+    }
+}
+
+/// Someone to text in an emergency (kept on this phone).
+struct EmergencyContact: Codable, Hashable, Identifiable {
+    var id: String { phone }
+    let name: String
+    let phone: String
+}
+
+/// SOS, crash alerts, check-ins and the family's safety alerts.
+@MainActor
+@Observable
+final class SafetyCenter {
+    private(set) var events: [SafetyEvent] = []
+    private(set) var contacts: [EmergencyContact] = []
+    /// A possible crash waiting for "I'm OK": when it happened.
+    private(set) var crashAt: Date?
+    private(set) var lastSent: SafetyEvent?
+
+    @ObservationIgnored weak var app: AppModel?
+    @ObservationIgnored private var seen = Set<Int>()
+    @ObservationIgnored private var crashTask: Task<Void, Never>?
+    @ObservationIgnored private var lastCrashSpot: CLLocation?
+    private let locator = OneShotLocation()
+
+    static let crashWait: TimeInterval = 60
+
+    init() {
+        if let data = UserDefaults.standard.data(forKey: "safety.contacts"),
+           let saved = try? JSONDecoder().decode([EmergencyContact].self, from: data) {
+            contacts = saved
+        }
+    }
+
+    var urgent: [SafetyEvent] { events.filter(\.isUrgent) }
+
+    // MARK: - Contacts
+
+    func addContact(_ contact: EmergencyContact) {
+        guard !contacts.contains(contact) else { return }
+        contacts.append(contact)
+        saveContacts()
+    }
+
+    func removeContact(_ contact: EmergencyContact) {
+        contacts.removeAll { $0 == contact }
+        saveContacts()
+    }
+
+    private func saveContacts() {
+        UserDefaults.standard.set(try? JSONEncoder().encode(contacts), forKey: "safety.contacts")
+    }
+
+    /// The text for emergency contacts, with a map link.
+    func emergencyText(kind: String, at location: CLLocation?) -> String {
+        let name = app?.profile?.name ?? "I"
+        let what = kind == "crash" ? "may have been in a car crash" : "need help"
+        var text = name == "I" ? "I \(what)." : "\(name) \(what) (sent from GarageTracker)."
+        if let c = location?.coordinate {
+            text += String(format: " Location: https://maps.apple.com/?ll=%.5f,%.5f", c.latitude, c.longitude)
+        }
+        return text
+    }
+
+    // MARK: - Sending
+
+    func currentLocation() async -> CLLocation? {
+        if let fix = app?.drive.lastFix, Date().timeIntervalSince(fix.timestamp) < 120 { return fix }
+        return await locator.fetch()
+    }
+
+    /// Tell the family (through the server) that you need help.
+    @discardableResult
+    func sendSOS(kind: String = "sos", location: CLLocation? = nil, message: String = "") async -> String? {
+        let spot: CLLocation?
+        if let location { spot = location } else { spot = await currentLocation() }
+        guard let app, let client = app.client, !app.isDemo else {
+            return app?.isDemo == true ? nil : "No family server connected: text your emergency contacts or call 911."
+        }
+        do {
+            let event: SafetyEvent = try await client.send(
+                "POST", "/api/safety/sos",
+                body: [
+                    "kind": kind, "message": message,
+                    "latitude": spot?.coordinate.latitude, "longitude": spot?.coordinate.longitude,
+                ]
+            )
+            lastSent = event
+            await refresh()
+            return nil
+        } catch {
+            return (error as? LocalizedError)?.errorDescription ?? "Couldn't reach your server."
+        }
+    }
+
+    func checkIn(message: String = "") async -> String? {
+        guard let app, let client = app.client, !app.isDemo else {
+            return app?.isDemo == true ? nil : "Check-ins go to your family server. Connect one in Settings."
+        }
+        let spot = await currentLocation()
+        do {
+            let _: SafetyEvent = try await client.send(
+                "POST", "/api/safety/checkin",
+                body: ["message": message, "latitude": spot?.coordinate.latitude, "longitude": spot?.coordinate.longitude]
+            )
+            await refresh()
+            return nil
+        } catch {
+            return (error as? LocalizedError)?.errorDescription ?? "Couldn't reach your server."
+        }
+    }
+
+    /// End your own SOS or crash alert.
+    func imOK(_ event: SafetyEvent? = nil) async {
+        guard let target = event ?? lastSent, let client = app?.client else { return }
+        let _: SafetyEvent? = try? await client.send("POST", "/api/safety/events/\(target.id)/ok", body: [:])
+        lastSent = nil
+        await refresh()
+    }
+
+    // MARK: - Crash
+
+    /// The phone felt a crash. Ask first; send the alert if nobody answers.
+    func possibleCrash(at spot: CLLocation?) {
+        guard crashAt == nil else { return }
+        crashAt = Date()
+        lastCrashSpot = spot
+        let content = UNMutableNotificationContent()
+        content.title = "Were you in a crash?"
+        content.body = "Open GarageTracker and tap I'm OK, or your family is alerted in a minute."
+        content.sound = .default
+        content.interruptionLevel = .timeSensitive
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "crash-check", content: content, trigger: nil))
+        crashTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(Self.crashWait))
+            guard let self, !Task.isCancelled, self.crashAt != nil else { return }
+            self.crashAt = nil
+            let problem = await self.sendSOS(kind: "crash", location: self.lastCrashSpot)
+            Notifier.now(
+                id: "crash-sent",
+                title: problem == nil ? "Your family was alerted" : "Crash alert not sent",
+                body: problem ?? "Tap to tell them you're OK."
+            )
+        }
+    }
+
+    /// "I'm OK" before the countdown ends.
+    func cancelCrash() {
+        crashTask?.cancel()
+        crashTask = nil
+        crashAt = nil
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["crash-check"])
+    }
+
+    /// Ask for help now instead of waiting.
+    func crashNeedHelp() async {
+        crashTask?.cancel()
+        crashTask = nil
+        crashAt = nil
+        _ = await sendSOS(kind: "crash", location: lastCrashSpot)
+    }
+
+    // MARK: - Family alerts
+
+    func refresh() async {
+        guard let app else { return }
+        if app.isDemo {
+            events = Self.demoEvents
+            return
+        }
+        guard let client = app.client else {
+            events = []
+            return
+        }
+        guard let fresh: [SafetyEvent] = try? await client.get("/api/safety/events?hours=48") else { return }
+        let myId = app.profile?.userId
+        // A local notification for new urgent alerts about someone else.
+        for event in fresh where event.isUrgent && event.userId != myId && !seen.contains(event.id) && !seen.isEmpty {
+            Notifier.now(id: "safety-\(event.id)", title: event.title, body: event.message.isEmpty ? "Open GarageTracker to see where." : event.message)
+        }
+        seen.formUnion(fresh.map(\.id))
+        if seen.isEmpty { seen.insert(-1) }
+        events = fresh
+    }
+
+    static var demoEvents: [SafetyEvent] {
+        let now = Date()
+        return [
+            SafetyEvent(id: 1, userId: 2, name: "Sam Rivera", avatarUrl: nil, kind: "checkin", latitude: 39.7684, longitude: -86.1581, message: "Home safe", createdAt: now.addingTimeInterval(-1500), resolvedAt: nil),
+            SafetyEvent(id: 2, userId: 3, name: "Jordan Rivera", avatarUrl: nil, kind: "low_battery", latitude: nil, longitude: nil, message: "14% left.", createdAt: now.addingTimeInterval(-4000), resolvedAt: nil),
+        ]
+    }
+}
+
+/// One location fix, now.
+final class OneShotLocation: NSObject, CLLocationManagerDelegate {
+    private let manager = CLLocationManager()
+    private var waiting: [CheckedContinuation<CLLocation?, Never>] = []
+
+    override init() {
+        super.init()
+        manager.delegate = self
+        manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+    }
+
+    @MainActor
+    func fetch() async -> CLLocation? {
+        if manager.authorizationStatus == .denied || manager.authorizationStatus == .restricted { return manager.location }
+        if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
+        return await withCheckedContinuation { continuation in
+            waiting.append(continuation)
+            manager.requestLocation()
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(10))
+                self?.finish(self?.manager.location)
+            }
+        }
+    }
+
+    private func finish(_ location: CLLocation?) {
+        let all = waiting
+        waiting = []
+        for continuation in all { continuation.resume(returning: location) }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        let fix = locations.last
+        DispatchQueue.main.async { self.finish(fix) }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        DispatchQueue.main.async { self.finish(manager.location) }
+    }
+}

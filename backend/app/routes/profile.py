@@ -32,7 +32,7 @@ from app.services.driver_profile_service import (
 
 router = APIRouter(prefix="/api/profile", tags=["Driver profile"])
 
-MarkerStyle = Literal["photo", "avatar", "vehicle_photo", "make", "icon", "custom"]
+MarkerStyle = Literal["photo", "avatar", "vehicle_photo", "icon", "custom"]
 MarkerIcon = Literal["auto", "car", "truck", "suv", "motorcycle", "van", "bus", "bicycle", "walk"]
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 

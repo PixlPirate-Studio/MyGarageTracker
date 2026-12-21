@@ -141,4 +141,24 @@ final class GarageTrackerTests: XCTestCase {
         XCTAssertEqual(car.averageLPer100km!, 12, accuracy: 0.001)
         withExtendedLifetime(container) {}
     }
+
+    @MainActor
+    func testTripScore() {
+        let container = LocalStore.memory()
+        let trip = Trip()
+        container.mainContext.insert(trip)
+        defer { withExtendedLifetime(container) {} }
+        XCTAssertEqual(trip.score, 100)
+        trip.hardBrakes = 2
+        trip.speedingSeconds = 120
+        XCTAssertEqual(trip.score, 86)
+        trip.phoneSeconds = 6000
+        XCTAssertEqual(trip.score, 0)
+    }
+
+    func testSafetyEventDecoding() throws {
+        let json = #"[{"id":3,"user_id":2,"name":"Sam","avatar_url":null,"kind":"sos","latitude":39.9,"longitude":-85.4,"message":"","created_at":"2026-12-21T20:00:00","resolved_at":null}]"#
+        let events = try ServerDates.decoder.decode([SafetyEvent].self, from: Data(json.utf8))
+        XCTAssertEqual(events.first?.title, "Sam needs help (SOS)")
+    }
 }

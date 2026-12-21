@@ -58,6 +58,7 @@ describe('MobileTabBar', () => {
       ['POI', '/poi-finder'],
       ['Timeline', '/timeline'],
       ['Places', '/places'],
+      ['Circles', '/circles'],
       ['Share Location', '/track'],
       ['Settings', '/settings'],
     ])

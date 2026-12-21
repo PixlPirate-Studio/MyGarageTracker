@@ -12,6 +12,28 @@ struct DriveScreen: View {
     @State private var confirmClear = false
 
     private var drive: DriveService { app.drive }
+
+    private var weekTrips: [Trip] {
+        let since = Date().addingTimeInterval(-7 * 86_400)
+        return trips.filter { $0.start >= since && $0.end != nil }
+    }
+
+    /// This phone's own drives, in the same shape as a family member's report.
+    private var weekReport: DrivingReport {
+        let list = weekTrips
+        let distance = list.reduce(0) { $0 + $1.distanceKm }
+        let weight = list.reduce(0) { $0 + max($1.distanceKm, 0.1) }
+        let score = list.isEmpty ? nil : Int((list.reduce(0) { $0 + Double($1.score) * max($1.distanceKm, 0.1) } / weight).rounded())
+        return DrivingReport(
+            userId: 0, name: "", days: 7, drives: list.count, distanceKm: distance,
+            maxSpeedKmh: list.map(\.maxSpeedKmh).max() ?? 0,
+            hardBrakes: list.reduce(0) { $0 + $1.hardBrakes },
+            rapidAccels: list.reduce(0) { $0 + $1.rapidAccels },
+            speedingSeconds: Int(list.reduce(0) { $0 + $1.speedingSeconds }),
+            phoneSeconds: Int(list.reduce(0) { $0 + $1.phoneSeconds }),
+            score: score
+        )
+    }
     private var obd: OBDManager { app.drive.obd }
 
     var body: some View {
@@ -23,6 +45,21 @@ struct DriveScreen: View {
                     codesSection
                 }
                 tripSection
+                if !weekTrips.isEmpty {
+                    DrivingReportSection(report: weekReport, title: "Your driving, last 7 days")
+                }
+                Section {
+                    Picker("Speeding means faster than", selection: Binding(
+                        get: { Int((Units.displaySpeed(kmh: drive.speedingKmh) / 5).rounded() * 5) },
+                        set: { drive.speedingKmh = Units.miles ? Double($0) * Units.kmPerMile : Double($0) }
+                    )) {
+                        ForEach(Units.miles ? [65, 70, 75, 80, 85, 90] : [100, 110, 120, 130, 140], id: \.self) { v in
+                            Text("\(v) \(Units.speedUnit)").tag(v)
+                        }
+                    }
+                } footer: {
+                    Text("Each drive gets a score out of 100. Hard braking, fast starts, speeding and using your phone while moving lower it.")
+                }
                 if !trips.isEmpty {
                     Section("Trips") {
                         ForEach(trips.prefix(30)) { trip in
@@ -273,7 +310,7 @@ struct TripRow: View {
     }
 
     private var details: String {
-        var parts = [Format.distance(km: trip.distanceKm), Duration.seconds(trip.duration).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))]
+        var parts = [Format.distance(km: trip.distanceKm), Duration.seconds(trip.duration).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated)), "Score \(trip.score)"]
         if showCar, let car = trip.car { parts.insert(car.title, at: 0) }
         if let fuel = trip.fuelUsedLiters, fuel > 0, trip.distanceKm > 0 {
             parts.append(Format.economy(lPer100km: fuel / trip.distanceKm * 100))
@@ -306,6 +343,15 @@ struct TripDetailView: View {
                 LabeledContent("Time", value: Duration.seconds(trip.duration).formatted(.units(allowed: [.hours, .minutes], width: .wide)))
                 LabeledContent("Average speed", value: Format.speed(kmh: trip.averageSpeedKmh))
                 LabeledContent("Top speed", value: Format.speed(kmh: trip.maxSpeedKmh))
+                LabeledContent("Score", value: "\(trip.score) / 100")
+                LabeledContent("Hard braking", value: "\(trip.hardBrakes)")
+                LabeledContent("Fast starts", value: "\(trip.rapidAccels)")
+                if trip.speedingSeconds >= 1 {
+                    LabeledContent("Speeding", value: Duration.seconds(trip.speedingSeconds).formatted(.units(allowed: [.minutes, .seconds], width: .abbreviated)))
+                }
+                if trip.phoneSeconds >= 1 {
+                    LabeledContent("Phone use", value: Duration.seconds(trip.phoneSeconds).formatted(.units(allowed: [.minutes, .seconds], width: .abbreviated)))
+                }
                 if let fuel = trip.fuelUsedLiters, fuel > 0 {
                     LabeledContent("Fuel used", value: "\(Units.number(Units.displayVolume(liters: fuel), digits: 2)) \(Units.volumeUnit)")
                     if trip.distanceKm > 0 {

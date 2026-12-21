@@ -1,4 +1,5 @@
 import CoreLocation
+import CoreMotion
 import Foundation
 import Observation
 import SwiftData
@@ -17,6 +18,21 @@ final class DriveService {
     private(set) var tripStart: Date?
     private(set) var tripDistanceKm = 0.0
     private(set) var tripMaxSpeedKmh = 0.0
+    private(set) var tripHardBrakes = 0
+    private(set) var tripRapidAccels = 0
+    private(set) var tripSpeedingSeconds = 0.0
+    private(set) var tripPhoneSeconds = 0.0
+
+    /// Speeding means faster than this (km/h). Default 80 mph.
+    var speedingKmh: Double {
+        get { UserDefaults.standard.object(forKey: "drive.speedingKmh") as? Double ?? 128.75 }
+        set { UserDefaults.standard.set(newValue, forKey: "drive.speedingKmh") }
+    }
+
+    /// Called when the phone feels a crash-like impact while driving.
+    @ObservationIgnored var onPossibleCrash: (@MainActor (CLLocation?) -> Void)?
+    /// Called with each finished trip (to send its summary to the family server).
+    @ObservationIgnored var onTripSaved: (@MainActor (Trip) -> Void)?
     private(set) var lastFix: CLLocation?
 
     @ObservationIgnored private var context: ModelContext?
@@ -27,6 +43,11 @@ final class DriveService {
     @ObservationIgnored private var lastFuelSample: Date?
     @ObservationIgnored private var warnedLowFuel = false
     @ObservationIgnored private var lastSave = Date.distantPast
+    @ObservationIgnored private let motion = CMMotionManager()
+    @ObservationIgnored private var lastSpeedSample: (time: Date, ms: Double)?
+    @ObservationIgnored private var harshUntil = Date.distantPast
+    @ObservationIgnored private var lastCrashCheck = Date.distantPast
+    @ObservationIgnored private var phoneInUseSince: Date?
 
     var isRecording: Bool { tripStart != nil }
 
@@ -40,6 +61,24 @@ final class DriveService {
         obd.onUpdate = { [weak self] live in self?.obdUpdate(live) }
         obd.onVIN = { [weak self] vin in self?.learnedVIN(vin) }
         obd.onCodes = { [weak self] codes in self?.learnedCodes(codes) }
+        // Phone use while driving: the screen unlocked while moving.
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.phoneInUseSince = Date() }
+        }
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.protectedDataWillBecomeUnavailableNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.phoneLocked() }
+        }
+    }
+
+    private func phoneLocked() {
+        guard let since = phoneInUseSince else { return }
+        phoneInUseSince = nil
+        guard isRecording, (lastSpeedSample?.ms ?? 0) > 4 else { return }
+        tripPhoneSeconds += Date().timeIntervalSince(since)
     }
 
     /// Point the service at the garage being shown (the real one, or the demo).
@@ -152,6 +191,13 @@ final class DriveService {
         tripStart = Date()
         tripDistanceKm = 0
         tripMaxSpeedKmh = 0
+        tripHardBrakes = 0
+        tripRapidAccels = 0
+        tripSpeedingSeconds = 0
+        tripPhoneSeconds = 0
+        lastSpeedSample = nil
+        phoneInUseSince = UIApplication.shared.isProtectedDataAvailable && UIApplication.shared.applicationState == .active ? Date() : nil
+        startCrashWatch()
         fuelUsedLiters = 0
         lastFuelSample = nil
         warnedLowFuel = false
@@ -177,7 +223,9 @@ final class DriveService {
     /// Stop recording and save the trip (and where the car was left).
     func finishTrip() {
         location.stopUpdatingLocation()
+        motion.stopDeviceMotionUpdates()
         guard let start = tripStart else { return }
+        phoneLocked()
         tripStart = nil
         let car = activeCar
         if let car, let fix = lastFix {
@@ -195,6 +243,12 @@ final class DriveService {
             trip.fuelUsedLiters = fuelUsedLiters > 0 ? fuelUsedLiters : nil
             trip.route = route
             trip.car = car
+            trip.hardBrakes = tripHardBrakes
+            trip.rapidAccels = tripRapidAccels
+            trip.speedingSeconds = tripSpeedingSeconds
+            trip.phoneSeconds = tripPhoneSeconds
+            try? context.save()
+            onTripSaved?(trip)
             // No odometer from the car? Add the trip to it.
             if let car, obd.live.odometerKm == nil, car.odometerKm > 0 {
                 car.noteOdometer(car.odometerKm + tripDistanceKm)
@@ -217,7 +271,63 @@ final class DriveService {
                 route.append([fix.coordinate.latitude, fix.coordinate.longitude, fix.timestamp.timeIntervalSince(start)])
             }
             if fix.speed > 0 { tripMaxSpeedKmh = max(tripMaxSpeedKmh, fix.speed * 3.6) }
+            if fix.speed >= 0, fix.speedAccuracy >= 0, fix.speedAccuracy < 3 { speedSample(fix.speed, at: fix.timestamp) }
         }
+    }
+
+    // MARK: - Driving safety
+
+    /// Hard braking and fast starts from the change in speed; speeding by time.
+    private func speedSample(_ ms: Double, at time: Date) {
+        defer { lastSpeedSample = (time, ms) }
+        guard let last = lastSpeedSample else { return }
+        let dt = time.timeIntervalSince(last.time)
+        guard dt > 0.5, dt < 5 else { return }
+        if ms * 3.6 > speedingKmh { tripSpeedingSeconds += dt }
+        let change = (ms - last.ms) / dt
+        // About 8 mph per second: firmer than normal driving. One count per event.
+        guard time > harshUntil else { return }
+        if change <= -3.5, last.ms > 4 {
+            tripHardBrakes += 1
+            harshUntil = time.addingTimeInterval(4)
+        } else if change >= 3.5 {
+            tripRapidAccels += 1
+            harshUntil = time.addingTimeInterval(4)
+        }
+    }
+
+    /// Watch for crash-like impacts: a very hard jolt while going at speed,
+    /// then stopped soon after.
+    private func startCrashWatch() {
+        let enabled = UserDefaults.standard.object(forKey: "safety.crashDetection") as? Bool ?? true
+        guard enabled, motion.isDeviceMotionAvailable, !obd.isSimulated else { return }
+        motion.deviceMotionUpdateInterval = 1.0 / 50
+        motion.startDeviceMotionUpdates(to: .main) { [weak self] data, _ in
+            guard let data else { return }
+            let a = data.userAcceleration
+            let g = (a.x * a.x + a.y * a.y + a.z * a.z).squareRoot()
+            guard g > 4.0 else { return }
+            MainActor.assumeIsolated { self?.impact() }
+        }
+    }
+
+    private func impact() {
+        guard Date().timeIntervalSince(lastCrashCheck) > 120 else { return }
+        let wasMoving = (lastSpeedSample?.ms ?? 0) * 3.6 > 25
+        guard wasMoving else { return }
+        lastCrashCheck = Date()
+        // Give it a few seconds: a real crash ends with the car stopped.
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(8))
+            guard let self else { return }
+            let speedNow = self.lastFix.map { max(0, $0.speed) * 3.6 } ?? 0
+            if speedNow < 10 { self.onPossibleCrash?(self.lastFix) }
+        }
+    }
+
+    /// Pretend crash, for trying the alert.
+    func testCrashAlert() {
+        onPossibleCrash?(lastFix)
     }
 
     // MARK: - For the family server

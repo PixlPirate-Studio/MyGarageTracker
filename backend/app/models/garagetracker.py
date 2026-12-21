@@ -16,7 +16,8 @@ from app.database import Base
 from app.utils.datetime_utils import utc_now
 
 #: How a person appears on the live map.
-MARKER_STYLES = ("photo", "avatar", "vehicle_photo", "make", "icon", "custom")
+#: "make" (a brand-name badge) was retired; stored values fall back to the icon.
+MARKER_STYLES = ("photo", "avatar", "vehicle_photo", "icon", "custom")
 #: Vehicle icon choices; "auto" picks from the vehicle type.
 MARKER_ICONS = ("auto", "car", "truck", "suv", "motorcycle", "van", "bus", "bicycle", "walk")
 
@@ -217,3 +218,78 @@ class AppPairCode(Base):
         Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class Circle(Base):
+    """A group of people who see each other (Family, Friends...).
+
+    With no circles at all, everyone on the server sees everyone (the old
+    behaviour). Once circles exist, you see the people who share a circle with you.
+    """
+
+    __tablename__ = "gt_circles"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    created_by: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+
+
+class CircleMember(Base):
+    __tablename__ = "gt_circle_members"
+
+    circle_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("gt_circles.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+
+
+#: What a safety event is about.
+SAFETY_KINDS = ("sos", "crash", "checkin", "low_battery", "speeding")
+
+
+class SafetyEvent(Base):
+    """SOS, a possible crash, a check-in, low battery or speeding."""
+
+    __tablename__ = "gt_safety_events"
+    __table_args__ = (Index("ix_gt_safety_events_user_created", "user_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    latitude: Mapped[float | None] = mapped_column(Float)
+    longitude: Mapped[float | None] = mapped_column(Float)
+    message: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+    #: When the person said they're OK (SOS and crash only).
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class DriveSummary(Base):
+    """One drive's safety numbers, sent by the phone app after the drive."""
+
+    __tablename__ = "gt_drive_summaries"
+    __table_args__ = (Index("ix_gt_drive_summaries_user_start", "user_id", "started_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    #: The phone's own id for the trip, so sending twice doesn't count twice.
+    client_id: Mapped[str] = mapped_column(String(40), nullable=False)
+    vin: Mapped[str | None] = mapped_column(String(17))
+    started_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    ended_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    distance_km: Mapped[float] = mapped_column(Float, nullable=False, default=0)
+    max_speed_kmh: Mapped[float] = mapped_column(Float, nullable=False, default=0)
+    hard_brakes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    rapid_accels: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    speeding_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    phone_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    score: Mapped[int] = mapped_column(Integer, nullable=False, default=100)

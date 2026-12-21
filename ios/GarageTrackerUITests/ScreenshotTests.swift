@@ -30,16 +30,20 @@ final class ScreenshotTests: XCTestCase {
         pause(3)
         snap("4-drive")
 
+        app.tabBars.buttons["Safety"].tap()
+        pause(2)
+        snap("5-safety")
+
         app.tabBars.buttons["Settings"].tap()
         pause(2)
-        snap("6-settings")
+        snap("7-settings")
 
         app.terminate()
         let welcome = XCUIApplication()
         welcome.launchArguments = ["-welcome"]
         welcome.launch()
         pause(2)
-        snap("5-welcome")
+        snap("6-welcome")
     }
 
     private func pause(_ seconds: UInt32) {

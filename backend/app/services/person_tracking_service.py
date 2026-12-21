@@ -43,6 +43,14 @@ class PersonTrackingService:
         source: str,
         vin: str | None,
     ) -> None:
+        previous = (
+            await self.db.execute(
+                select(PersonPoint.battery_pct)
+                .where(PersonPoint.user_id == user_id)
+                .order_by(PersonPoint.timestamp.desc())
+                .limit(1)
+            )
+        ).scalar()
         self.db.add(
             PersonPoint(
                 user_id=user_id,
@@ -62,6 +70,21 @@ class PersonTrackingService:
                 )
         except Exception:
             logger.exception("Person place check failed for user %s", user_id)
+        try:
+            async with self.db.begin_nested():
+                from app.services.safety_service import SafetyService
+
+                await SafetyService(self.db).check_point(
+                    user_id,
+                    latitude=latitude,
+                    longitude=longitude,
+                    battery_pct=battery_pct,
+                    previous_battery=previous,
+                    speed_kmh=speed_kmh,
+                    at=timestamp,
+                )
+        except Exception:
+            logger.exception("Safety check failed for user %s", user_id)
 
     async def should_follow_vehicle(
         self,
