@@ -1,0 +1,297 @@
+import Foundation
+import Observation
+import UIKit
+
+/// Everything the screens share: which server, who's signed in, the latest
+/// map and garage data, and the location tracker.
+@MainActor
+@Observable
+final class AppModel {
+    enum Phase { case starting, welcome, ready }
+
+    /// What a sign-in QR code holds: garagetracker://pair?server=...&code=...
+    struct PairLink: Equatable {
+        let server: URL
+        let code: String
+    }
+
+    var phase: Phase = .starting
+    private(set) var isDemo = false
+    private(set) var serverURL: URL?
+    private(set) var client: APIClient?
+
+    private(set) var live = LiveResponse(positions: [], serverTime: Date(), drivers: [:], people: [])
+    private(set) var vehicles: [GarageVehicle] = []
+    private(set) var profile: Profile?
+    private(set) var lastRefresh: Date?
+    private(set) var refreshError: String?
+    private(set) var trackerVin: String?
+
+    /// A QR code or link that arrived while the app was open or launching.
+    var pendingPair: PairLink?
+
+    let tracking = TrackingService()
+
+    @ObservationIgnored private let images = NSCache<NSString, UIImage>()
+    private var defaults: UserDefaults { .standard }
+
+    private enum Key {
+        static let server = "server.url"
+        static let demo = "demo.on"
+        static let deviceId = "app.deviceId"
+        static let trackerId = "tracker.deviceId"
+        static let trackerVin = "tracker.vin"
+        static let deviceKey = "app.deviceKey"
+        static let trackerIdentifier = "tracker.identifier"
+    }
+
+    // MARK: - Starting up
+
+    func start() {
+        guard phase == .starting else { return }
+        if defaults.bool(forKey: Key.demo) {
+            enterDemo()
+            return
+        }
+        guard let text = defaults.string(forKey: Key.server), let url = URL(string: text),
+              let key = Keychain.get(Key.deviceKey)
+        else {
+            phase = .welcome
+            return
+        }
+        serverURL = url
+        client = APIClient(server: url, deviceKey: key)
+        trackerVin = defaults.string(forKey: Key.trackerVin)
+        configureTracking()
+        phase = .ready
+        Task { await refresh() }
+    }
+
+    private func configureTracking() {
+        guard let serverURL, let identifier = Keychain.get(Key.trackerIdentifier) else {
+            tracking.configure(ingestURL: nil, identifier: nil)
+            return
+        }
+        tracking.configure(ingestURL: Self.ingestURL(for: serverURL), identifier: identifier)
+    }
+
+    nonisolated static func ingestURL(for server: URL) -> URL? {
+        URL(string: server.absoluteString + "/api/v1/traccar")
+    }
+
+    // MARK: - Pairing links
+
+    nonisolated static func parsePairLink(_ url: URL) -> PairLink? {
+        guard url.scheme?.lowercased() == "garagetracker",
+              let parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        else { return nil }
+        let query = parts.queryItems ?? []
+        guard let serverText = query.first(where: { $0.name == "server" })?.value,
+              let code = query.first(where: { $0.name == "code" })?.value, !code.isEmpty,
+              let server = APIClient.normalize(serverText)
+        else { return nil }
+        return PairLink(server: server, code: code)
+    }
+
+    func open(_ url: URL) {
+        if let link = Self.parsePairLink(url) { pendingPair = link }
+    }
+
+    // MARK: - Signing in
+
+    var deviceName: String { UIDevice.current.name }
+
+    /// Check a typed address is a GarageTracker server that's ready for the app.
+    func check(serverText: String) async throws -> URL {
+        guard let url = APIClient.normalize(serverText) else {
+            throw APIError(status: 0, message: "Type your server's address, like garage.example.com")
+        }
+        let info = try await APIClient.info(server: url)
+        if info.apiVersion > 1 {
+            throw APIError(status: 0, message: "Your server is newer than this app. Update GarageTracker from the App Store.")
+        }
+        if !info.signInReady {
+            throw APIError(
+                status: 0,
+                message: "Sign-in is turned off on that server. On the website, open Settings, System, Authentication Mode, and choose Local. Then try again."
+            )
+        }
+        return url
+    }
+
+    func signIn(server: URL, username: String, password: String) async throws {
+        let client = APIClient(server: server, deviceKey: nil)
+        let signed = try await client.login(username: username, password: password, deviceName: deviceName)
+        await finishSignIn(server: server, client: client, signed: signed)
+    }
+
+    func pair(_ link: PairLink) async throws {
+        _ = try await check(serverText: link.server.absoluteString)
+        let client = APIClient(server: link.server, deviceKey: nil)
+        let signed = try await client.pair(code: link.code, deviceName: deviceName)
+        await finishSignIn(server: link.server, client: client, signed: signed)
+    }
+
+    private func finishSignIn(server: URL, client: APIClient, signed: SignedIn) async {
+        Keychain.set(signed.deviceKey, for: Key.deviceKey)
+        defaults.set(server.absoluteString, forKey: Key.server)
+        defaults.set(signed.deviceId, forKey: Key.deviceId)
+        defaults.set(false, forKey: Key.demo)
+        isDemo = false
+        serverURL = server
+        self.client = client
+
+        // This phone's own tracker, so it can share your location.
+        if Keychain.get(Key.trackerIdentifier) == nil {
+            let made: TrackerCreated? = try? await client.send(
+                "POST", "/api/profile/me/trackers", body: ["label": "GarageTracker app (\(deviceName))"]
+            )
+            if let made {
+                Keychain.set(made.identifier, for: Key.trackerIdentifier)
+                defaults.set(made.deviceId, forKey: Key.trackerId)
+            }
+        }
+        configureTracking()
+        phase = .ready
+        await refresh()
+    }
+
+    func startDemo() {
+        defaults.set(true, forKey: Key.demo)
+        enterDemo()
+    }
+
+    private func enterDemo() {
+        isDemo = true
+        serverURL = nil
+        client = nil
+        tracking.configure(ingestURL: nil, identifier: nil)
+        profile = DemoData.profile
+        vehicles = DemoData.vehicles
+        live = DemoData.live()
+        lastRefresh = Date()
+        refreshError = nil
+        phase = .ready
+    }
+
+    func signOut() async {
+        if let client {
+            if let tracker = defaults.string(forKey: Key.trackerId) {
+                try? await client.sendNoContent("PUT", "/api/profile/me/trackers/\(tracker)/vehicle", body: ["vin": nil])
+                try? await client.sendNoContent("DELETE", "/api/profile/me/trackers/\(tracker)")
+            }
+            let deviceId = defaults.integer(forKey: Key.deviceId)
+            if deviceId > 0 { try? await client.sendNoContent("DELETE", "/api/app/devices/\(deviceId)") }
+        }
+        tracking.reset()
+        Keychain.set(nil, for: Key.deviceKey)
+        Keychain.set(nil, for: Key.trackerIdentifier)
+        for key in [Key.server, Key.demo, Key.deviceId, Key.trackerId, Key.trackerVin] {
+            defaults.removeObject(forKey: key)
+        }
+        isDemo = false
+        client = nil
+        serverURL = nil
+        profile = nil
+        vehicles = []
+        live = LiveResponse(positions: [], serverTime: Date(), drivers: [:], people: [])
+        trackerVin = nil
+        images.removeAllObjects()
+        phase = .welcome
+    }
+
+    // MARK: - Data
+
+    func refresh() async {
+        if isDemo {
+            live = DemoData.live()
+            lastRefresh = Date()
+            return
+        }
+        guard let client else { return }
+        do {
+            async let liveCall: LiveResponse = client.get("/api/tracking/live")
+            async let garageCall: Dashboard = client.get("/api/dashboard")
+            async let profileCall: Profile = client.get("/api/profile/me")
+            let (newLive, garage, me) = try await (liveCall, garageCall, profileCall)
+            live = newLive
+            vehicles = garage.vehicles
+            profile = me
+            lastRefresh = Date()
+            refreshError = nil
+            tracking.flush()
+        } catch let error as APIError where error.status == 401 {
+            refreshError = "This phone was signed out of your server. Sign in again in Settings."
+        } catch {
+            refreshError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    func setSharing(_ on: Bool) async throws {
+        if isDemo {
+            profile?.shareLocation = on
+            return
+        }
+        guard let client else { return }
+        profile = try await client.send("PUT", "/api/profile/me/sharing", body: ["share_location": on])
+    }
+
+    /// Let this phone also move a vehicle while you drive it (nil for none).
+    func setTrackerVehicle(_ vin: String?) async throws {
+        if isDemo {
+            trackerVin = vin
+            return
+        }
+        guard let client, let tracker = defaults.string(forKey: Key.trackerId) else {
+            throw APIError(status: 0, message: "This phone isn't set up to share its location yet.")
+        }
+        let info: TrackerInfo = try await client.send(
+            "PUT", "/api/profile/me/trackers/\(tracker)/vehicle", body: ["vin": vin]
+        )
+        trackerVin = info.vin
+        defaults.set(info.vin, forKey: Key.trackerVin)
+    }
+
+    /// The website address for something ("/vehicles/VIN"), to open in Safari.
+    func webURL(_ path: String = "") -> URL? {
+        guard let serverURL else { return nil }
+        return URL(string: serverURL.absoluteString + path)
+    }
+
+    /// A photo from the server, signed in, cached for this run.
+    func image(_ path: String?) async -> UIImage? {
+        guard let path, !path.isEmpty, let client else { return nil }
+        if let cached = images.object(forKey: path as NSString) { return cached }
+        guard let data = try? await client.data(path), let image = UIImage(data: data) else { return nil }
+        images.setObject(image, forKey: path as NSString)
+        return image
+    }
+
+    // MARK: - Lookups for the screens
+
+    func vehicle(_ vin: String) -> GarageVehicle? { vehicles.first { $0.vin == vin } }
+
+    func position(_ vin: String) -> LivePosition? { live.positions.first { $0.vin == vin } }
+
+    func driver(for vin: String) -> Driver? { live.drivers[vin] ?? position(vin)?.driver }
+
+    /// People to draw on the map: riders in a vehicle that's on the map show as the vehicle.
+    var peopleOnMap: [LivePerson] {
+        live.people.filter { person in
+            guard let vin = person.inVin, let ride = position(vin) else { return true }
+            let a = CLLocationShim.distance(person.latitude, person.longitude, ride.latitude, ride.longitude)
+            return a > 150
+        }
+    }
+}
+
+/// Great-circle distance in metres, without making CLLocation objects.
+enum CLLocationShim {
+    static func distance(_ lat1: Double, _ lon1: Double, _ lat2: Double, _ lon2: Double) -> Double {
+        let r = Double.pi / 180
+        let dLat = (lat2 - lat1) * r
+        let dLon = (lon2 - lon1) * r
+        let h = sin(dLat / 2) * sin(dLat / 2) + cos(lat1 * r) * cos(lat2 * r) * sin(dLon / 2) * sin(dLon / 2)
+        return 2 * 6_371_000 * asin(min(1, sqrt(h)))
+    }
+}

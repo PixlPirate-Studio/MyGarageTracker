@@ -1,0 +1,72 @@
+import SwiftUI
+
+@main
+struct GarageTrackerApp: App {
+    @State private var app = AppModel()
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(app)
+                .onOpenURL { url in app.open(url) }
+                .task { app.start() }
+        }
+    }
+}
+
+struct RootView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        Group {
+            switch app.phase {
+            case .starting:
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color("LaunchBackground"))
+            case .welcome:
+                WelcomeView()
+            case .ready:
+                MainTabs()
+            }
+        }
+        // Keep the map and garage fresh while the app is on screen.
+        .task(id: refreshKey) {
+            guard app.phase == .ready, scenePhase == .active else { return }
+            while !Task.isCancelled {
+                await app.refresh()
+                try? await Task.sleep(for: .seconds(app.isDemo ? 3 : 15))
+            }
+        }
+        // A sign-in QR code scanned with the iPhone camera.
+        .sheet(item: pairBinding) { link in
+            PairConfirmView(link: link)
+        }
+    }
+
+    private var refreshKey: String { "\(app.phase)-\(scenePhase)-\(app.isDemo)" }
+
+    private var pairBinding: Binding<AppModel.PairLink?> {
+        Binding(get: { app.pendingPair }, set: { app.pendingPair = $0 })
+    }
+}
+
+extension AppModel.PairLink: Identifiable {
+    var id: String { server.absoluteString + code }
+}
+
+struct MainTabs: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        TabView {
+            MapScreen()
+                .tabItem { Label("Map", systemImage: "map.fill") }
+            GarageScreen()
+                .tabItem { Label("Garage", systemImage: "car.2.fill") }
+            SettingsScreen()
+                .tabItem { Label("Settings", systemImage: "gearshape.fill") }
+        }
+    }
+}

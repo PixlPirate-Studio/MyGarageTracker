@@ -1,0 +1,279 @@
+import MapKit
+import SwiftUI
+
+/// The live map: everyone sharing their location and every vehicle.
+struct MapScreen: View {
+    @Environment(AppModel.self) private var app
+    @State private var camera: MapCameraPosition = .automatic
+    @AppStorage("map.look") private var look = MapLook.standard.rawValue
+
+    enum MapLook: String, CaseIterable, Identifiable {
+        case standard, hybrid, satellite
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .standard: return "Map"
+            case .hybrid: return "Hybrid"
+            case .satellite: return "Satellite"
+            }
+        }
+        var style: MapStyle {
+            switch self {
+            case .standard: return .standard(elevation: .realistic, pointsOfInterest: .excludingAll)
+            case .hybrid: return .hybrid(elevation: .realistic, pointsOfInterest: .excludingAll)
+            case .satellite: return .imagery(elevation: .realistic)
+            }
+        }
+    }
+
+    private var currentLook: MapLook { MapLook(rawValue: look) ?? .standard }
+
+    var body: some View {
+        NavigationStack {
+            ZStack(alignment: .bottom) {
+                Map(position: $camera) {
+                    UserAnnotation()
+                    ForEach(app.live.positions) { position in
+                        Annotation(position.nickname, coordinate: position.coordinate, anchor: .leading) {
+                            Button {
+                                focus(on: position.coordinate)
+                            } label: {
+                                VehicleMarker(position: position, driver: app.driver(for: position.vin))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .annotationTitles(.hidden)
+                    }
+                    ForEach(app.peopleOnMap) { person in
+                        Annotation(person.driver.name, coordinate: person.coordinate, anchor: .leading) {
+                            Button {
+                                focus(on: person.coordinate)
+                            } label: {
+                                PersonMarker(person: person)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .annotationTitles(.hidden)
+                    }
+                }
+                .mapStyle(currentLook.style)
+                .mapControls {
+                    MapUserLocationButton()
+                    MapCompass()
+                    MapScaleView()
+                }
+
+                VStack(spacing: 10) {
+                    if let error = app.refreshError {
+                        Label(error, systemImage: "wifi.exclamationmark")
+                            .font(.footnote)
+                            .padding(10)
+                            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    } else if app.live.positions.isEmpty && app.live.people.isEmpty {
+                        Text("Nobody is on the map yet. Turn on location sharing in Settings, and ask your family to do the same.")
+                            .font(.footnote)
+                            .multilineTextAlignment(.center)
+                            .padding(12)
+                            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    PeopleStrip(focus: focus(on:))
+                }
+                .padding(.horizontal)
+                .padding(.bottom, 8)
+            }
+            .navigationTitle(app.isDemo ? "Map (demo)" : "Map")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        withAnimation { camera = .automatic }
+                    } label: {
+                        Image(systemName: "person.3.fill")
+                    }
+                    .accessibilityLabel("Show everyone")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Picker("Map look", selection: $look) {
+                            ForEach(MapLook.allCases) { option in
+                                Text(option.title).tag(option.rawValue)
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "map")
+                    }
+                    .accessibilityLabel("Map look")
+                }
+            }
+        }
+    }
+
+    private func focus(on coordinate: CLLocationCoordinate2D) {
+        withAnimation(.easeInOut) {
+            camera = .region(MKCoordinateRegion(center: coordinate, latitudinalMeters: 900, longitudinalMeters: 900))
+        }
+    }
+}
+
+// MARK: - Labels
+
+enum MapLabel {
+    static let liveWindow: TimeInterval = 5 * 60
+
+    /// "Alex · 32 mph", "Alex at Home", "The Truck · Parked", "Sam · 2 hr. ago"
+    static func vehicle(_ position: LivePosition, driver: Driver?, now: Date = Date()) -> String {
+        let who = driver?.firstName ?? position.nickname
+        let s = status(at: position.timestamp, speedKmh: position.speedKmh, place: position.atPlace, now: now, parked: true)
+        return who + (s.isPlace ? " at " : " · ") + s.text
+    }
+
+    static func person(_ person: LivePerson, now: Date = Date()) -> String {
+        let s = status(at: person.timestamp, speedKmh: person.speedKmh, place: person.atPlace, now: now, parked: false)
+        return person.driver.firstName + (s.isPlace ? " at " : " · ") + s.text
+    }
+
+    /// "32 mph", "At Home", "Parked" or "2 hr. ago", on its own.
+    static func vehicleStatus(_ position: LivePosition, now: Date = Date()) -> String {
+        let s = status(at: position.timestamp, speedKmh: position.speedKmh, place: position.atPlace, now: now, parked: true)
+        return s.isPlace ? "At \(s.text)" : s.text
+    }
+
+    private static func status(
+        at time: Date, speedKmh: Double?, place: String?, now: Date, parked: Bool
+    ) -> (text: String, isPlace: Bool) {
+        let live = now.timeIntervalSince(time) < liveWindow
+        if live, let speed = speedKmh, speed >= 5 { return (Format.speed(kmh: speed), false) }
+        if let place, !place.isEmpty { return (place, true) }
+        if live && parked { return ("Parked", false) }
+        return (Format.ago(time, now: now), false)
+    }
+}
+
+// MARK: - Markers
+
+private struct MarkerLabel: View {
+    let text: String
+    var body: some View {
+        Text(text)
+            .font(.caption.weight(.semibold))
+            .lineLimit(1)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(.regularMaterial, in: Capsule())
+            .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
+    }
+}
+
+struct VehicleMarker: View {
+    let position: LivePosition
+    let driver: Driver?
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ZStack(alignment: .bottomTrailing) {
+                ServerImage(path: position.vehiclePhotoUrl) {
+                    ZStack {
+                        Circle().fill(Color(hex: driver?.markerColor) ?? Color.brand)
+                        Image(systemName: vehicleSymbol(position.vehicleType))
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(.white)
+                    }
+                }
+                .frame(width: 42, height: 42)
+                .clipShape(Circle())
+                .overlay(Circle().stroke(.white, lineWidth: 3))
+                .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+
+                if let driver {
+                    PersonAvatar(driver: driver, size: 20, ring: .white)
+                        .offset(x: 6, y: 4)
+                }
+            }
+            MarkerLabel(text: MapLabel.vehicle(position, driver: driver))
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct PersonMarker: View {
+    let person: LivePerson
+
+    var body: some View {
+        HStack(spacing: 6) {
+            PersonAvatar(driver: person.driver, size: 40)
+            MarkerLabel(text: MapLabel.person(person))
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Everyone, along the bottom
+
+private struct PeopleStrip: View {
+    @Environment(AppModel.self) private var app
+    let focus: (CLLocationCoordinate2D) -> Void
+
+    var body: some View {
+        let people = app.live.people
+        let vehicles = app.live.positions
+        if !people.isEmpty || !vehicles.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(people) { person in
+                        Button {
+                            focus(person.coordinate)
+                        } label: {
+                            Card(title: person.driver.firstName, detail: detail(person)) {
+                                PersonAvatar(driver: person.driver, size: 34)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    ForEach(vehicles) { vehicle in
+                        Button {
+                            focus(vehicle.coordinate)
+                        } label: {
+                            Card(title: vehicle.nickname, detail: vehicle.atPlace.map { "At \($0)" } ?? Format.ago(vehicle.timestamp)) {
+                                ZStack {
+                                    Circle().fill(Color.brand.opacity(0.15))
+                                    Image(systemName: vehicleSymbol(vehicle.vehicleType)).foregroundStyle(Color.brand)
+                                }
+                                .frame(width: 34, height: 34)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(4)
+            }
+        }
+    }
+
+    private func detail(_ person: LivePerson) -> String {
+        var parts: [String] = []
+        if let place = person.atPlace { parts.append("At \(place)") } else { parts.append(Format.ago(person.timestamp)) }
+        if let battery = person.batteryPct { parts.append("\(Int(battery))%") }
+        return parts.joined(separator: " · ")
+    }
+
+    private struct Card<Icon: View>: View {
+        let title: String
+        let detail: String
+        @ViewBuilder var icon: () -> Icon
+
+        var body: some View {
+            HStack(spacing: 10) {
+                icon()
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            .padding(.vertical, 8)
+            .padding(.horizontal, 12)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
+        }
+    }
+}

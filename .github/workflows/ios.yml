@@ -1,0 +1,55 @@
+name: iPhone app
+
+# Builds and tests the iPhone app on your own Mac (a self-hosted runner).
+# Nothing is signed or uploaded here; that's done from Xcode once the Apple
+# developer account is ready (see docs/app-store/SUBMITTING.md).
+
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: [self-hosted, macOS]
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Make sure XcodeGen is installed
+        run: |
+          export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen --version
+
+      - name: Make the Xcode project
+        run: |
+          export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+          xcodegen generate
+
+      - name: Build for the Simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project GarageTracker.xcodeproj -scheme GarageTracker \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 80
+
+      - name: Run the tests
+        run: |
+          set -o pipefail
+          SIM=$(xcrun simctl list devices available | grep -E '^\s+iPhone' | head -n 1 | sed -E 's/^ +(.*) \(([0-9A-F-]+)\).*/\2/')
+          if [ -z "$SIM" ]; then echo "No iPhone simulator installed; skipping tests."; exit 0; fi
+          echo "Testing on simulator $SIM"
+          xcodebuild -project GarageTracker.xcodeproj -scheme GarageTracker \
+            -destination "id=$SIM" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO test | tail -n 80

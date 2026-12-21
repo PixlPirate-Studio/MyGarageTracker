@@ -1,0 +1,6 @@
+# Made by XcodeGen from project.yml
+GarageTracker.xcodeproj/
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
