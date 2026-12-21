@@ -17,35 +17,18 @@ before it opens.
 
 ---
 
-## Step 1: Let your Mac build the app for GitHub
+## Step 1: Nothing to do: GitHub builds the app
 
-Every time app code is pushed, GitHub asks your Mac to build and test it (the **iPhone app**
-workflow under the repo's **Actions** tab).
+Every time app code is pushed, GitHub builds the app on one of its own Macs, runs its tests,
+and makes the screenshots (the **iPhone app** workflow under the repo's **Actions** tab). It's
+free because the repo is public, and it doesn't use your Mac. Your Mac is only needed for
+Steps 2 and 5.
 
-If that run says **"Waiting for a runner"**, your Mac's runner is linked to a different repo.
-Add one for this repo:
+For Step 2 you need XcodeGen on your Mac once (it makes the Xcode project file):
 
-1. On GitHub open **MyGarageTracker → Settings → Actions → Runners → New self-hosted runner**.
-2. Pick **macOS** and the **ARM64** type (Apple chip) or **x64** (Intel).
-3. On the Mac, open **Terminal** and paste the commands GitHub shows, one block at a time.
-   When it asks for a name, call it `MacBook`. Press Return for everything else.
-4. Last, run these so it keeps running after restarts:
-
-   ```sh
-   ./svc.sh install
-   ./svc.sh start
-   ```
-
-5. Install XcodeGen once (it makes the Xcode project file):
-
-   ```sh
-   brew install xcodegen
-   ```
-
-6. In Xcode, open **Settings → Components** and make sure an **iOS** simulator is installed.
-
-The next push (or **Actions → iPhone app → Run workflow**) builds the app, runs its tests, and
-makes the screenshots.
+```sh
+brew install xcodegen
+```
 
 ## Step 2: Try it on your own iPhone now (free, no developer account)
 

@@ -69,6 +69,7 @@ jobs:
       - name: Make the Xcode project
         run: |
           export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+          command -v xcodegen >/dev/null || brew install xcodegen
           xcodegen generate
 
       - name: Take the screenshots
