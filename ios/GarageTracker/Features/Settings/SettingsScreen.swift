@@ -13,13 +13,20 @@ struct SettingsScreen: View {
     var body: some View {
         NavigationStack {
             Form {
-                accountSection
-                locationSection
+                if app.isConnected || app.isDemo {
+                    accountSection
+                    locationSection
+                } else {
+                    serverSection
+                }
+                phoneSection
                 aboutSection
 
-                Section {
-                    Button(app.isDemo ? "Leave the demo" : "Sign out", role: .destructive) {
-                        confirmSignOut = true
+                if app.isConnected || app.isDemo {
+                    Section {
+                        Button(app.isDemo ? "Leave the demo" : "Disconnect from the family server", role: .destructive) {
+                            confirmSignOut = true
+                        }
                     }
                 }
             }
@@ -30,21 +37,55 @@ struct SettingsScreen: View {
                 Text(error ?? "")
             }
             .confirmationDialog(
-                app.isDemo ? "Leave the demo?" : "Sign out of your server?",
+                app.isDemo ? "Leave the demo?" : "Disconnect from your family server?",
                 isPresented: $confirmSignOut,
                 titleVisibility: .visible
             ) {
-                Button(app.isDemo ? "Leave the demo" : "Sign out", role: .destructive) {
+                Button(app.isDemo ? "Leave the demo" : "Disconnect", role: .destructive) {
                     Task { await app.signOut() }
                 }
             } message: {
-                Text(app.isDemo ? "You can connect to your own server next." : "This phone stops sharing its location. Your data stays on your server.")
+                Text(app.isDemo ? "You can set up your own garage next." : "This phone stops sharing its location with your family. Your garage on this phone stays.")
             }
         }
     }
 
     private var errorShown: Binding<Bool> {
         Binding(get: { error != nil }, set: { if !$0 { error = nil } })
+    }
+
+    // MARK: - Not connected
+
+    @ViewBuilder private var serverSection: some View {
+        Section {
+            NavigationLink {
+                ConnectView()
+            } label: {
+                Label("Connect a family server", systemImage: "server.rack")
+            }
+        } header: {
+            Text("Family")
+        } footer: {
+            Text("Everything else works without one. A GarageTracker server (free, runs at home) lets your family see each other on the map, get arrive and leave alerts, and use the website. iCloud family sharing, with no server, is coming in a later version.")
+        }
+    }
+
+    // MARK: - This phone
+
+    @ViewBuilder private var phoneSection: some View {
+        Section {
+            Button {
+                Notifier.askPermission()
+                if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+            } label: {
+                Label("Notifications", systemImage: "bell.badge")
+            }
+            LabeledContent("Units", value: Units.miles ? (Units.gallons ? "Miles, gallons" : "Miles, litres") : "Kilometres, litres")
+        } header: {
+            Text("This phone")
+        } footer: {
+            Text("Reminders, low fuel and check-engine alerts come as notifications. Units follow your iPhone's region.")
+        }
     }
 
     // MARK: - Account
@@ -180,6 +221,9 @@ struct CreditsView: View {
         List {
             Section {
                 Text("GarageTracker's server is built on MyGarage by homelabforge (MIT License), with live tracking ideas from Traccar (Apache License 2.0). Thank you to both projects.")
+            }
+            Section("Vehicle lookups") {
+                Text("VIN details come from the U.S. National Highway Traffic Safety Administration's free vPIC service.")
             }
             Section("Maps") {
                 Text("Maps in this app are Apple Maps. The website uses OpenFreeMap and OpenStreetMap data (© OpenStreetMap contributors).")

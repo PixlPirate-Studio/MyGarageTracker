@@ -13,6 +13,8 @@ struct TrackPoint: Codable {
     let altitude: Double?
     let accuracy: Double
     let battery: Double?
+    /// OBD2 numbers sent along with this point (fuel, rpm, odometer...).
+    var extras: [String: String]? = nil
 }
 
 /// Sends this phone's location to the person's own GarageTracker server,
@@ -33,6 +35,9 @@ final class TrackingService {
     private(set) var lastError: String?
     private(set) var isResting = false
     private(set) var isConfigured = false
+
+    /// Extra fields for each report, e.g. OBD2 numbers while the car is on.
+    @ObservationIgnored var extraItems: (@MainActor () -> [URLQueryItem])?
 
     private let manager = CLLocationManager()
     private let proxy = LocationProxy()
@@ -235,7 +240,8 @@ final class TrackingService {
                 course: location.course >= 0 ? location.course : nil,
                 altitude: location.verticalAccuracy >= 0 ? location.altitude : nil,
                 accuracy: location.horizontalAccuracy,
-                battery: level >= 0 ? Double(level * 100) : nil
+                battery: level >= 0 ? Double(level * 100) : nil,
+                extras: extrasNow()
             )
         )
         if pending.count > Self.maxPending { pending.removeFirst(pending.count - Self.maxPending) }
@@ -274,6 +280,13 @@ final class TrackingService {
         }
     }
 
+    private func extrasNow() -> [String: String]? {
+        guard let items = extraItems?(), !items.isEmpty else { return nil }
+        var out: [String: String] = [:]
+        for item in items { out[item.name] = item.value ?? "" }
+        return out
+    }
+
     private func endBackgroundTask() {
         guard backgroundTask != .invalid else { return }
         UIApplication.shared.endBackgroundTask(backgroundTask)
@@ -295,6 +308,9 @@ final class TrackingService {
         if let course = point.course { items.append(URLQueryItem(name: "bearing", value: String(format: "%.0f", course))) }
         if let altitude = point.altitude { items.append(URLQueryItem(name: "altitude", value: String(format: "%.0f", altitude))) }
         if let battery = point.battery { items.append(URLQueryItem(name: "batt", value: String(format: "%.0f", battery))) }
+        for (name, value) in (point.extras ?? [:]).sorted(by: { $0.key < $1.key }) {
+            items.append(URLQueryItem(name: name, value: value))
+        }
         parts.queryItems = (parts.queryItems ?? []) + items
         guard let url = parts.url else { return nil }
         var request = URLRequest(url: url)

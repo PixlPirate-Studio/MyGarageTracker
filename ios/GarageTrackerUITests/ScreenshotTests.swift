@@ -26,9 +26,13 @@ final class ScreenshotTests: XCTestCase {
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
 
+        app.tabBars.buttons["Drive"].tap()
+        pause(3)
+        snap("4-drive")
+
         app.tabBars.buttons["Settings"].tap()
         pause(2)
-        snap("4-settings")
+        snap("6-settings")
 
         app.terminate()
         let welcome = XCUIApplication()

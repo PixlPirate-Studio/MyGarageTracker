@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 @main
@@ -29,11 +30,13 @@ struct RootView: View {
                 WelcomeView()
             case .ready:
                 MainTabs()
+                    .modelContainer(app.store)
+                    .id(app.isDemo)
             }
         }
         // Keep the map and garage fresh while the app is on screen.
         .task(id: refreshKey) {
-            guard app.phase == .ready, scenePhase == .active else { return }
+            guard app.phase == .ready, scenePhase == .active, app.isConnected || app.isDemo else { return }
             while !Task.isCancelled {
                 await app.refresh()
                 try? await Task.sleep(for: .seconds(app.isDemo ? 3 : 15))
@@ -65,6 +68,8 @@ struct MainTabs: View {
                 .tabItem { Label("Map", systemImage: "map.fill") }
             GarageScreen()
                 .tabItem { Label("Garage", systemImage: "car.2.fill") }
+            DriveScreen()
+                .tabItem { Label("Drive", systemImage: "gauge.with.dots.needle.67percent") }
             SettingsScreen()
                 .tabItem { Label("Settings", systemImage: "gearshape.fill") }
         }

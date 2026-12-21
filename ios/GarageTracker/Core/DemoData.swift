@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import SwiftData
 
 /// Made-up people and vehicles for Demo mode: lets anyone (and App Review)
 /// try the app without a server. Nothing here is sent anywhere.
@@ -85,4 +86,88 @@ enum DemoData {
     }
 
     static let profile = Profile(userId: 1, name: "Alex Rivera", avatarUrl: nil, shareLocation: true)
+}
+
+extension DemoData {
+    /// Fill a throwaway garage with made-up vehicles, records and trips.
+    @MainActor
+    static func seed(_ context: ModelContext) {
+        let day: TimeInterval = 86_400
+        let now = Date()
+
+        let truck = Car(name: "The Truck", year: 2019, make: "Ford", model: "F-150", vin: vehicles[0].vin, vehicleType: "Truck")
+        truck.trim = "XLT SuperCrew"
+        truck.engine = "3.5L 6-cyl"
+        truck.odometerKm = 98_412
+        truck.fuelLevelPct = 58
+        truck.fuelUpdated = now
+        truck.batteryVolts = 14.1
+        truck.troubleCodes = "P0442"
+        truck.parkedLatitude = 39.7840
+        truck.parkedLongitude = -86.1620
+        truck.parkedAt = now.addingTimeInterval(-1_800)
+        truck.tankLiters = 98
+
+        let crv = Car(name: "", year: 2021, make: "Honda", model: "CR-V", vin: vehicles[1].vin, vehicleType: "SUV")
+        crv.trim = "EX-L"
+        crv.odometerKm = 41_220
+        crv.fuelLevelPct = 23
+        crv.parkedLatitude = home.latitude
+        crv.parkedLongitude = home.longitude
+        crv.parkedAt = now.addingTimeInterval(-3_600)
+
+        let corolla = Car(name: "Jordan's car", year: 2016, make: "Toyota", model: "Corolla", vin: vehicles[2].vin, vehicleType: "Car")
+        corolla.odometerKm = 151_030
+
+        for car in [truck, crv, corolla] { context.insert(car) }
+
+        func service(_ car: Car, _ kind: String, daysAgo: Double, km: Double, cost: Double, shop: String) {
+            let entry = ServiceEntry(date: now.addingTimeInterval(-daysAgo * day), kind: kind, odometerKm: km, cost: cost, shop: shop)
+            context.insert(entry)
+            entry.car = car
+        }
+        service(truck, "Oil change", daysAgo: 64, km: 93_900, cost: 79.99, shop: "Quick Lube")
+        service(truck, "Tire rotation", daysAgo: 64, km: 93_900, cost: 25, shop: "Quick Lube")
+        service(truck, "Brakes", daysAgo: 210, km: 86_200, cost: 412.50, shop: "Main Street Auto")
+        service(crv, "Oil change", daysAgo: 150, km: 33_000, cost: 64.99, shop: "Honda dealer")
+        service(corolla, "Battery", daysAgo: 30, km: 150_600, cost: 189, shop: "Auto parts store")
+
+        func fuel(_ car: Car, daysAgo: Double, liters: Double, cost: Double, km: Double) {
+            let entry = FuelEntry(date: now.addingTimeInterval(-daysAgo * day), liters: liters, totalCost: cost, odometerKm: km, station: "Speedway")
+            context.insert(entry)
+            entry.car = car
+        }
+        fuel(truck, daysAgo: 21, liters: 85, cost: 69.40, km: 97_100)
+        fuel(truck, daysAgo: 12, liters: 78, cost: 64.10, km: 97_700)
+        fuel(truck, daysAgo: 3, liters: 80, cost: 66.20, km: 98_310)
+        fuel(crv, daysAgo: 9, liters: 44, cost: 36.50, km: 40_700)
+        fuel(crv, daysAgo: 2, liters: 41, cost: 34.10, km: 41_190)
+
+        func reminder(_ car: Car, _ title: String, days: Double?, km: Double?) {
+            let item = ReminderItem(title: title, dueDate: days.map { now.addingTimeInterval($0 * day) }, dueOdometerKm: km)
+            context.insert(item)
+            item.car = car
+        }
+        reminder(truck, "Oil change", days: 30, km: 101_950)
+        reminder(truck, "Registration renewal", days: 45, km: nil)
+        reminder(crv, "Oil change", days: -5, km: 41_000)
+        reminder(corolla, "Inspection", days: 90, km: nil)
+
+        let trip = Trip(start: now.addingTimeInterval(-2 * 3_600))
+        context.insert(trip)
+        trip.end = now.addingTimeInterval(-2 * 3_600 + 1_260)
+        trip.distanceKm = 18.4
+        trip.maxSpeedKmh = 104
+        trip.fuelUsedLiters = 2.3
+        trip.route = demoRoute
+        trip.car = truck
+
+        try? context.save()
+    }
+
+    /// A drive across town for the demo trip.
+    static let demoRoute: [[Double]] = [
+        [39.7684, -86.1581, 0], [39.7712, -86.1580, 90], [39.7760, -86.1520, 220], [39.7850, -86.1340, 420],
+        [39.7930, -86.1380, 600], [39.7960, -86.1490, 760], [39.7905, -86.1580, 950], [39.7840, -86.1620, 1260],
+    ]
 }

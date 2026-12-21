@@ -1,10 +1,18 @@
 import MapKit
+import SwiftData
 import SwiftUI
 
 /// The live map: everyone sharing their location and every vehicle.
 struct MapScreen: View {
     @Environment(AppModel.self) private var app
     @State private var camera: MapCameraPosition = .automatic
+    @Query(sort: \Car.createdAt) private var cars: [Car]
+
+    /// Vehicles on this phone with a parked spot, unless the server already shows them.
+    private var parkedCars: [Car] {
+        let onServer = Set(app.live.positions.map { $0.vin.uppercased() })
+        return cars.filter { $0.parkedLatitude != nil && $0.parkedLongitude != nil && !onServer.contains($0.vin.uppercased()) }
+    }
     @AppStorage("map.look") private var look = MapLook.standard.rawValue
 
     enum MapLook: String, CaseIterable, Identifiable {
@@ -44,6 +52,18 @@ struct MapScreen: View {
                         }
                         .annotationTitles(.hidden)
                     }
+                    ForEach(parkedCars) { car in
+                        let spot = CLLocationCoordinate2D(latitude: car.parkedLatitude ?? 0, longitude: car.parkedLongitude ?? 0)
+                        Annotation(car.title, coordinate: spot, anchor: .leading) {
+                            Button {
+                                focus(on: spot)
+                            } label: {
+                                ParkedCarMarker(car: car)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .annotationTitles(.hidden)
+                    }
                     ForEach(app.peopleOnMap) { person in
                         Annotation(person.driver.name, coordinate: person.coordinate, anchor: .leading) {
                             Button {
@@ -69,8 +89,10 @@ struct MapScreen: View {
                             .font(.footnote)
                             .padding(10)
                             .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
-                    } else if app.live.positions.isEmpty && app.live.people.isEmpty {
-                        Text("Nobody is on the map yet. Turn on location sharing in Settings, and ask your family to do the same.")
+                    } else if app.live.positions.isEmpty && app.live.people.isEmpty && parkedCars.isEmpty {
+                        Text(app.isConnected
+                            ? "Nobody is on the map yet. Turn on location sharing in Settings, and ask your family to do the same."
+                            : "Your vehicles show up here where you parked them after a drive. To see your family too, connect a family server in Settings.")
                             .font(.footnote)
                             .multilineTextAlignment(.center)
                             .padding(12)
@@ -191,6 +213,39 @@ struct VehicleMarker: View {
                 }
             }
             MarkerLabel(text: MapLabel.vehicle(position, driver: driver))
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct ParkedCarMarker: View {
+    let car: Car
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Group {
+                if let data = car.photo, let image = UIImage(data: data) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else {
+                    ZStack {
+                        Circle().fill(Color.brand)
+                        Image(systemName: vehicleSymbol(car.vehicleType))
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(.white)
+                    }
+                }
+            }
+            .frame(width: 42, height: 42)
+            .clipShape(Circle())
+            .overlay(Circle().stroke(.white, lineWidth: 3))
+            .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+            Text(car.title + (car.parkedAt.map { " · parked " + Format.ago($0) } ?? ""))
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(.regularMaterial, in: Capsule())
+                .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
         }
         .accessibilityElement(children: .combine)
     }

@@ -1,9 +1,11 @@
 import Foundation
 import Observation
+import SwiftData
 import UIKit
 
-/// Everything the screens share: which server, who's signed in, the latest
-/// map and garage data, and the location tracker.
+/// Everything the screens share. The garage on this phone always works on its
+/// own; a family server is optional and adds family tracking on top.
+/// (iCloud family sharing comes later, with the developer account.)
 @MainActor
 @Observable
 final class AppModel {
@@ -31,6 +33,16 @@ final class AppModel {
     var pendingPair: PairLink?
 
     let tracking = TrackingService()
+    let drive = DriveService()
+
+    /// The garage on this phone, and a throwaway one for Demo mode.
+    @ObservationIgnored let localStore = LocalStore.main()
+    @ObservationIgnored private(set) var demoStore = LocalStore.memory()
+
+    var store: ModelContainer { isDemo ? demoStore : localStore }
+
+    /// Signed in to a family server?
+    var isConnected: Bool { client != nil }
 
     @ObservationIgnored private let images = NSCache<NSString, UIImage>()
     private var defaults: UserDefaults { .standard }
@@ -43,6 +55,7 @@ final class AppModel {
         static let trackerVin = "tracker.vin"
         static let deviceKey = "app.deviceKey"
         static let trackerIdentifier = "tracker.identifier"
+        static let onboarded = "app.onboarded"
     }
 
     // MARK: - Starting up
@@ -52,26 +65,35 @@ final class AppModel {
         // For automated screenshots: "-demo" opens the demo, "-welcome" the first screen.
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("-welcome") {
-            for key in [Key.server, Key.demo] { defaults.removeObject(forKey: key) }
+            for key in [Key.server, Key.demo, Key.onboarded] { defaults.removeObject(forKey: key) }
             phase = .welcome
             return
         }
+        tracking.extraItems = { [weak self] in self?.drive.telemetryItems() ?? [] }
         if arguments.contains("-demo") || defaults.bool(forKey: Key.demo) {
             enterDemo()
             return
         }
-        guard let text = defaults.string(forKey: Key.server), let url = URL(string: text),
-              let key = Keychain.get(Key.deviceKey)
-        else {
-            phase = .welcome
-            return
+        if let text = defaults.string(forKey: Key.server), let url = URL(string: text),
+           let key = Keychain.get(Key.deviceKey) {
+            serverURL = url
+            client = APIClient(server: url, deviceKey: key)
+            trackerVin = defaults.string(forKey: Key.trackerVin)
+            defaults.set(true, forKey: Key.onboarded)
         }
-        serverURL = url
-        client = APIClient(server: url, deviceKey: key)
-        trackerVin = defaults.string(forKey: Key.trackerVin)
         configureTracking()
+        drive.attach(localStore.mainContext, demo: false)
+        phase = defaults.bool(forKey: Key.onboarded) ? .ready : .welcome
+        if isConnected { Task { await refresh() } }
+    }
+
+    /// "Get started": use the app on this phone, no server.
+    func startOnPhone() {
+        defaults.set(true, forKey: Key.onboarded)
+        if isDemo { leaveDemo() }
+        drive.attach(localStore.mainContext, demo: false)
+        Notifier.askPermission()
         phase = .ready
-        Task { await refresh() }
     }
 
     private func configureTracking() {
@@ -144,6 +166,9 @@ final class AppModel {
         defaults.set(server.absoluteString, forKey: Key.server)
         defaults.set(signed.deviceId, forKey: Key.deviceId)
         defaults.set(false, forKey: Key.demo)
+        defaults.set(true, forKey: Key.onboarded)
+        if isDemo { leaveDemo() }
+        drive.attach(localStore.mainContext, demo: false)
         isDemo = false
         serverURL = server
         self.client = client
@@ -173,6 +198,9 @@ final class AppModel {
         serverURL = nil
         client = nil
         tracking.configure(ingestURL: nil, identifier: nil)
+        demoStore = LocalStore.memory()
+        DemoData.seed(demoStore.mainContext)
+        drive.attach(demoStore.mainContext, demo: true)
         profile = DemoData.profile
         vehicles = DemoData.vehicles
         live = DemoData.live()
@@ -181,6 +209,17 @@ final class AppModel {
         phase = .ready
     }
 
+    /// Leave the demo and go back to the first screen.
+    func leaveDemo() {
+        defaults.set(false, forKey: Key.demo)
+        isDemo = false
+        drive.attach(localStore.mainContext, demo: false)
+        profile = nil
+        vehicles = []
+        live = LiveResponse(positions: [], serverTime: Date(), drivers: [:], people: [])
+    }
+
+    /// Disconnect from the family server. The garage on this phone stays.
     func signOut() async {
         if let client {
             if let tracker = defaults.string(forKey: Key.trackerId) {
@@ -196,7 +235,8 @@ final class AppModel {
         for key in [Key.server, Key.demo, Key.deviceId, Key.trackerId, Key.trackerVin] {
             defaults.removeObject(forKey: key)
         }
-        isDemo = false
+        let wasDemo = isDemo
+        if wasDemo { leaveDemo() }
         client = nil
         serverURL = nil
         profile = nil
@@ -204,7 +244,7 @@ final class AppModel {
         live = LiveResponse(positions: [], serverTime: Date(), drivers: [:], people: [])
         trackerVin = nil
         images.removeAllObjects()
-        phase = .welcome
+        if wasDemo || !defaults.bool(forKey: Key.onboarded) { phase = .welcome }
     }
 
     // MARK: - Data

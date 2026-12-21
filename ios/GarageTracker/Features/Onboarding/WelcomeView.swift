@@ -19,25 +19,25 @@ struct WelcomeView: View {
                 VStack(spacing: 10) {
                     Text("GarageTracker")
                         .font(.largeTitle.bold())
-                    Text("Your family's vehicles and locations, on your own server. Free, private, no subscriptions.")
+                    Text("Every vehicle's care, your drives, and your family on one map. Free, private, no subscriptions.")
                         .font(.body)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal)
                 }
                 VStack(alignment: .leading, spacing: 14) {
-                    Feature(symbol: "map.fill", text: "Live map of everyone and every vehicle")
                     Feature(symbol: "wrench.and.screwdriver.fill", text: "Service, fuel and reminders for each vehicle")
-                    Feature(symbol: "bell.badge.fill", text: "Arrive and leave alerts for places like Home")
-                    Feature(symbol: "lock.shield.fill", text: "Everything stays on a server you run")
+                    Feature(symbol: "gauge.with.dots.needle.67percent", text: "Live engine data and check-engine codes with an OBD2 dongle")
+                    Feature(symbol: "point.topleft.down.to.point.bottomright.curvepath.fill", text: "Every drive recorded, and where you parked")
+                    Feature(symbol: "person.3.fill", text: "Optional: share locations with family through your own server")
                 }
                 .padding(.horizontal, 32)
                 Spacer()
                 VStack(spacing: 12) {
                     Button {
-                        showConnect = true
+                        app.startOnPhone()
                     } label: {
-                        Text("Connect to my server")
+                        Text("Get started")
                             .font(.headline)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 6)
@@ -45,13 +45,12 @@ struct WelcomeView: View {
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
 
-                    Button("Try the demo") { app.startDemo() }
-                        .font(.headline)
-                        .controlSize(.large)
-
-                    Link("How to set up your own server", destination: URL(string: "https://github.com/PixlPirate-Studio/MyGarageTracker#readme")!)
-                        .font(.footnote)
-                        .padding(.top, 4)
+                    HStack(spacing: 24) {
+                        Button("Try the demo") { app.startDemo() }
+                        Button("I have a family server") { showConnect = true }
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.top, 4)
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 12)

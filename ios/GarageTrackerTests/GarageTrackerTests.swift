@@ -70,4 +70,73 @@ final class GarageTrackerTests: XCTestCase {
         XCTAssertFalse(live.people.isEmpty)
         XCTAssertFalse(live.positions.isEmpty)
     }
+
+    // MARK: - OBD2
+
+    func testOBDSpeedAndRPM() {
+        XCTAssertEqual(OBDParser.data(forPID: 0x0D, in: "410D3C\r\r").flatMap(OBDParser.speedKmh), 60)
+        XCTAssertEqual(OBDParser.data(forPID: 0x0C, in: "41 0C 1A F8").flatMap(OBDParser.rpm), 1726)
+        XCTAssertNil(OBDParser.data(forPID: 0x0D, in: "NO DATA"))
+    }
+
+    func testOBDFuelAndOdometer() {
+        XCTAssertEqual(OBDParser.data(forPID: 0x2F, in: "412F80").flatMap(OBDParser.percent)!, 50.2, accuracy: 0.1)
+        XCTAssertEqual(OBDParser.data(forPID: 0xA6, in: "41A6000F05A0").flatMap(OBDParser.odometerKm), 98_448)
+    }
+
+    func testOBDSupportedPIDs() {
+        let supported = OBDParser.supported(base: 0x00, OBDParser.data(forPID: 0x00, in: "4100BE1FA813")!)
+        XCTAssertTrue(supported.contains(0x0C))
+        XCTAssertTrue(supported.contains(0x0D))
+        XCTAssertTrue(supported.contains(0x20))
+    }
+
+    func testTroubleCodes() {
+        XCTAssertEqual(OBDParser.troubleCodes("43 01 33 00 00 00 00"), ["P0133"])
+        XCTAssertEqual(OBDParser.troubleCodes("430201330442"), ["P0133", "P0442"])
+        XCTAssertEqual(OBDParser.troubleCodes("4300"), [])
+        XCTAssertTrue(TroubleCodeInfo.describe("P0442").contains("gas cap"))
+    }
+
+    func testVINFromCar() {
+        let reply = "014\r0:4902014A4D31\r1:4E4334383232\r2:38303036393933"
+        XCTAssertNil(OBDParser.vin("NO DATA"))
+        _ = OBDParser.vin(reply)
+        XCTAssertEqual(VINScannerView.vin(in: "VIN 1M8GDM9AXKP042788"), "1M8GDM9AXKP042788")
+        XCTAssertEqual(VINScannerView.vin(in: "I1M8GDM9AXKP042788"), "1M8GDM9AXKP042788")
+        XCTAssertTrue(VINDecoder.checkDigitOK("1M8GDM9AXKP042788"))
+    }
+
+    // MARK: - Receipts
+
+    func testReceiptReading() {
+        let found = ReceiptReader.read([
+            "SPEEDWAY #1234", "PUMP 05 UNLEADED", "GALLONS 15.234", "PRICE/GAL $3.459", "FUEL SALE $52.69",
+        ])
+        if Units.gallons {
+            XCTAssertEqual(found.amount, 15.234)
+            XCTAssertEqual(found.unitPrice, 3.459)
+        }
+        XCTAssertEqual(found.total, 52.69)
+        XCTAssertEqual(found.station, "Speedway")
+    }
+
+    @MainActor
+    func testOilLifeAndEconomy() {
+        let context = LocalStore.memory().mainContext
+        let car = Car(name: "Test", year: 2014, make: "GMC", model: "Sierra")
+        context.insert(car)
+        car.odometerKm = 10_000
+        car.oilIntervalKm = 8_000
+        let oil = ServiceEntry(kind: "Oil change", odometerKm: 6_000)
+        context.insert(oil)
+        oil.car = car
+        XCTAssertEqual(car.oilLife!, 0.5, accuracy: 0.001)
+        for (when, liters, km) in [(0.0, 50.0, 1_000.0), (100.0, 60.0, 1_500.0)] {
+            let fill = FuelEntry(date: Date(timeIntervalSince1970: when), liters: liters, odometerKm: km)
+            context.insert(fill)
+            fill.car = car
+        }
+        XCTAssertEqual(car.averageLPer100km!, 12, accuracy: 0.001)
+    }
 }

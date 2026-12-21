@@ -40,12 +40,16 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>GarageTracker connects to your OBD2 dongle to read fuel level, engine data and check-engine codes, and reconnects by itself when you start the car.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>GarageTracker uses the camera only to scan the sign-in QR code from your own GarageTracker server.</string>
+	<string>GarageTracker uses the camera to scan your VIN, fuel receipts, and the sign-in QR code from your own GarageTracker server.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose photos of your vehicles from your library.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>GarageTracker sends your location to your own GarageTracker server, even when the app is closed, so your family can see where you and your vehicles are and get arrive and leave alerts. It never goes anywhere else. You can turn this off at any time in the app.</string>
+	<string>GarageTracker records your drives and where you parked, even when the app is closed, and if you share your location, shows your family where you are. It never goes anywhere except your own family server or iCloud. You can turn this off at any time in the app.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>GarageTracker shows where you are on the map and, if you turn on location sharing, sends it to your own GarageTracker server.</string>
+	<string>GarageTracker shows where you are on the map, records your drives, and remembers where you parked.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -54,6 +58,7 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
+		<string>bluetooth-central</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict>

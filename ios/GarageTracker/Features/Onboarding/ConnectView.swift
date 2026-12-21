@@ -186,7 +186,7 @@ struct PairConfirmView: View {
                 Text(link.server.host ?? link.server.absoluteString)
                     .font(.headline)
                     .foregroundStyle(.secondary)
-                if app.phase == .ready && !app.isDemo {
+                if app.isConnected {
                     Text("This phone will switch from the server it's signed in to now.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -224,7 +224,7 @@ struct PairConfirmView: View {
         error = nil
         defer { busy = false }
         do {
-            if app.phase == .ready { await app.signOut() }
+            if app.isConnected || app.isDemo { await app.signOut() }
             try await app.pair(link)
             app.pendingPair = nil
             dismiss()
