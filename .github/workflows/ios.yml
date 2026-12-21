@@ -46,7 +46,7 @@ jobs:
       - name: Run the tests
         run: |
           set -o pipefail
-          SIM=$(xcrun simctl list devices available | grep -E '^\s+iPhone' | head -n 1 | sed -E 's/^ +(.*) \(([0-9A-F-]+)\).*/\2/')
+          SIM=$(xcrun simctl list devices available | grep -E '^[[:space:]]+iPhone' | head -n 1 | sed -E 's/^ +(.*) \(([0-9A-F-]+)\).*/\2/')
           if [ -z "$SIM" ]; then echo "No iPhone simulator installed; skipping tests."; exit 0; fi
           echo "Testing on simulator $SIM"
           xcodebuild -project GarageTracker.xcodeproj -scheme GarageTracker \
@@ -74,9 +74,9 @@ jobs:
         run: |
           set -o pipefail
           # Apple's required size is the 6.9" iPhone (Pro Max).
-          SIM=$(xcrun simctl list devices available | grep -E '^\s+iPhone [0-9]+ Pro Max' | tail -n 1 | sed -E 's/^ +(.*) \(([0-9A-F-]+)\).*/\2/')
+          SIM=$(xcrun simctl list devices available | grep -E '^[[:space:]]+iPhone [0-9]+ Pro Max' | tail -n 1 | sed -E 's/^ +(.*) \(([0-9A-F-]+)\).*/\2/')
           if [ -z "$SIM" ]; then
-            SIM=$(xcrun simctl list devices available | grep -E '^\s+iPhone' | tail -n 1 | sed -E 's/^ +(.*) \(([0-9A-F-]+)\).*/\2/')
+            SIM=$(xcrun simctl list devices available | grep -E '^[[:space:]]+iPhone' | tail -n 1 | sed -E 's/^ +(.*) \(([0-9A-F-]+)\).*/\2/')
           fi
           echo "Using simulator $SIM"
           xcrun simctl boot "$SIM" || true
