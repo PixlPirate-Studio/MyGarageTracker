@@ -7,6 +7,12 @@ import SwiftData
 enum DemoData {
     static let home = CLLocationCoordinate2D(latitude: 39.7684, longitude: -86.1581)
 
+    static let places: [Place] = [
+        Place(id: 1, name: "Home", latitude: home.latitude, longitude: home.longitude, radiusM: 150, notify: true),
+        Place(id: 2, name: "Work", latitude: 39.7905, longitude: -86.1580, radiusM: 200, notify: true),
+        Place(id: 3, name: "School", latitude: 39.7770, longitude: -86.1400, radiusM: 250, notify: false),
+    ]
+
     static let alex = Driver(userId: 1, name: "Alex Rivera", avatarUrl: nil, markerColor: "#4C84E6", seenAt: Date())
     static let sam = Driver(userId: 2, name: "Sam Rivera", avatarUrl: nil, markerColor: "#E6744C", seenAt: Date())
     static let jordan = Driver(userId: 3, name: "Jordan Rivera", avatarUrl: nil, markerColor: "#4CB782", seenAt: nil)

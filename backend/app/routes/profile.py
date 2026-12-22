@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.models.user import User
-from app.services.auth import require_auth
+from app.services.auth import acts_as_admin, require_auth
 from app.services.driver_profile_service import (
     DriverInfo,
     DriverProfileService,
@@ -53,6 +53,8 @@ class DriverProfile(BaseModel):
     display_name: str | None = None
     #: The account's own name (full name, else login), shown as the default.
     account_name: str = ""
+    #: Whether this person can manage the family (invite people, alert settings).
+    is_admin: bool = False
 
     @classmethod
     def from_info(cls, info: DriverInfo) -> DriverProfile:
@@ -135,6 +137,7 @@ async def _profile_response(db: AsyncSession, user: User) -> DriverProfile:
     response = DriverProfile.from_info(to_driver_info(user, profile))
     response.display_name = (profile.display_name or None) if profile else None
     response.account_name = account_name(user)
+    response.is_admin = acts_as_admin(user)
     return response
 
 

@@ -27,6 +27,8 @@ final class AppModel {
     private(set) var live = LiveResponse(positions: [], serverTime: Date(), drivers: [:], people: [])
     private(set) var vehicles: [GarageVehicle] = []
     private(set) var profile: Profile?
+    /// Saved places (Home, Work...) from the family server.
+    private(set) var places: [Place] = []
     private(set) var lastRefresh: Date?
     private(set) var refreshError: String?
     private(set) var trackerVin: String?
@@ -255,6 +257,7 @@ final class AppModel {
         vehicles = []
         live = LiveResponse(positions: [], serverTime: Date(), drivers: [:], people: [])
         trackerVin = nil
+        places = []
         images.removeAllObjects()
         if wasDemo || !defaults.bool(forKey: Key.onboarded) { phase = .welcome }
     }
@@ -291,6 +294,7 @@ final class AppModel {
         await safety.refresh()
         if isDemo {
             live = DemoData.live()
+            if places.isEmpty { places = demoPlaces }
             lastRefresh = Date()
             return
         }
@@ -303,6 +307,7 @@ final class AppModel {
             live = newLive
             vehicles = garage.vehicles
             profile = me
+            if let saved: [Place] = try? await client.get("/api/places") { places = saved }
             lastRefresh = Date()
             refreshError = nil
             tracking.flush()
@@ -395,8 +400,139 @@ final class AppModel {
     }
 
     /// Circles on the family server.
+    // MARK: - Family management
+
+    /// Whether this person can invite people and change family alert settings.
+    var isFamilyAdmin: Bool { isDemo || (profile?.isAdmin ?? false) }
+
+    @ObservationIgnored private var demoCircles: [CircleInfo] = [
+        CircleInfo(id: 1, name: "Family", members: [CircleMember(userId: 1, name: "Alex Rivera"), CircleMember(userId: 2, name: "Sam Rivera"), CircleMember(userId: 3, name: "Jordan Rivera")]),
+    ]
+    @ObservationIgnored private var demoAlerts = FamilyAlertSettings(speedAlertKmh: 0, notifySafetyAlerts: true, notifyLowBattery: true)
+    private var demoPlaces: [Place] {
+        DemoData.places
+    }
+    private var demoMembers: [FamilyMember] {
+        [
+            FamilyMember(userId: 1, name: "Alex Rivera", avatarUrl: nil, isAdmin: true, isYou: true, shareLocation: true, phones: 1),
+            FamilyMember(userId: 2, name: "Sam Rivera", avatarUrl: nil, isAdmin: false, isYou: false, shareLocation: true, phones: 1),
+            FamilyMember(userId: 3, name: "Jordan Rivera", avatarUrl: nil, isAdmin: false, isYou: false, shareLocation: true, phones: 0),
+        ]
+    }
+
+    private func requireClient() throws -> APIClient {
+        guard let client else { throw APIError(status: 0, message: "Connect a family server first, in Settings.") }
+        return client
+    }
+
+    func loadPlaces() async {
+        if isDemo { if places.isEmpty { places = demoPlaces }; return }
+        guard let client else { places = []; return }
+        if let saved: [Place] = try? await client.get("/api/places") { places = saved }
+    }
+
+    func savePlace(_ place: Place, isNew: Bool) async throws {
+        if isDemo {
+            var copy = place
+            if isNew { copy.id = (places.map(\.id).max() ?? 0) + 1; places.append(copy) }
+            else if let i = places.firstIndex(where: { $0.id == place.id }) { places[i] = copy }
+            return
+        }
+        let client = try requireClient()
+        let body: [String: Any?] = [
+            "name": place.name, "latitude": place.latitude, "longitude": place.longitude,
+            "radius_m": place.radiusM, "notify": place.notify,
+        ]
+        let _: Place = isNew
+            ? try await client.send("POST", "/api/places", body: body)
+            : try await client.send("PUT", "/api/places/\(place.id)", body: body)
+        await loadPlaces()
+    }
+
+    func deletePlace(_ place: Place) async throws {
+        if isDemo { places.removeAll { $0.id == place.id }; return }
+        try await requireClient().sendNoContent("DELETE", "/api/places/\(place.id)")
+        await loadPlaces()
+    }
+
+    func members() async throws -> [FamilyMember] {
+        if isDemo { return demoMembers }
+        return try await requireClient().get("/api/app/members")
+    }
+
+    /// Invite someone new by name, or make a new join code for someone already in the family.
+    func invite(name: String? = nil, userId: Int? = nil) async throws -> Invite {
+        if isDemo { return Invite(userId: userId ?? 9, name: name ?? "Jordan Rivera", code: "DEMO2345", expiresIn: 172_800) }
+        var body: [String: Any?] = [:]
+        if let name { body["name"] = name }
+        if let userId { body["user_id"] = userId }
+        return try await requireClient().send("POST", "/api/app/invite", body: body)
+    }
+
+    /// The link (and QR code) a family member opens to join.
+    func inviteLink(_ invite: Invite) -> URL? {
+        guard let server = isDemo ? URL(string: "https://garage.example.com") : serverURL else { return nil }
+        var parts = URLComponents()
+        parts.scheme = "garagetracker"
+        parts.host = "pair"
+        parts.queryItems = [
+            URLQueryItem(name: "server", value: server.absoluteString),
+            URLQueryItem(name: "code", value: invite.code),
+        ]
+        return parts.url
+    }
+
+    func saveCircle(id: Int?, name: String) async throws -> CircleInfo {
+        if isDemo {
+            if let id, let i = demoCircles.firstIndex(where: { $0.id == id }) {
+                demoCircles[i] = CircleInfo(id: id, name: name, members: demoCircles[i].members)
+                return demoCircles[i]
+            }
+            let made = CircleInfo(id: (demoCircles.map(\.id).max() ?? 0) + 1, name: name, members: [])
+            demoCircles.append(made)
+            return made
+        }
+        let client = try requireClient()
+        if let id { return try await client.send("PUT", "/api/circles/\(id)", body: ["name": name]) }
+        return try await client.send("POST", "/api/circles", body: ["name": name])
+    }
+
+    func setCircleMember(_ circle: CircleInfo, member: FamilyMember, inCircle: Bool) async throws -> CircleInfo {
+        if isDemo {
+            guard let i = demoCircles.firstIndex(where: { $0.id == circle.id }) else { return circle }
+            var list = demoCircles[i].members.filter { $0.userId != member.userId }
+            if inCircle { list.append(CircleMember(userId: member.userId, name: member.name)) }
+            demoCircles[i] = CircleInfo(id: circle.id, name: circle.name, members: list)
+            return demoCircles[i]
+        }
+        let client = try requireClient()
+        if inCircle {
+            return try await client.send("POST", "/api/circles/\(circle.id)/members", body: ["user_id": member.userId])
+        }
+        return try await client.send("DELETE", "/api/circles/\(circle.id)/members/\(member.userId)", body: [:])
+    }
+
+    func deleteCircle(_ circle: CircleInfo) async throws {
+        if isDemo { demoCircles.removeAll { $0.id == circle.id }; return }
+        try await requireClient().sendNoContent("DELETE", "/api/circles/\(circle.id)")
+    }
+
+    func alertSettings() async throws -> FamilyAlertSettings {
+        if isDemo { return demoAlerts }
+        return try await requireClient().get("/api/safety/settings")
+    }
+
+    func saveAlertSettings(_ settings: FamilyAlertSettings) async throws {
+        if isDemo { demoAlerts = settings; return }
+        let _: FamilyAlertSettings = try await requireClient().send("PUT", "/api/safety/settings", body: [
+            "speed_alert_kmh": settings.speedAlertKmh,
+            "notify_safety_alerts": settings.notifySafetyAlerts,
+            "notify_low_battery": settings.notifyLowBattery,
+        ])
+    }
+
     func circles() async -> [CircleInfo] {
-        if isDemo { return [CircleInfo(id: 1, name: "Family", members: [CircleMember(userId: 1, name: "Alex Rivera"), CircleMember(userId: 2, name: "Sam Rivera"), CircleMember(userId: 3, name: "Jordan Rivera")])] }
+        if isDemo { return demoCircles }
         guard let client else { return [] }
         return (try? await client.get("/api/circles")) ?? []
     }

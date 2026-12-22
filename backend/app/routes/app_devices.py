@@ -16,6 +16,7 @@ from there. None of this needs a cookie, so these paths skip the CSRF check.
 from __future__ import annotations
 
 import hashlib
+import re
 import secrets
 from datetime import timedelta
 
@@ -27,18 +28,25 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.database import get_db
 from app.models.garagetracker import AppDevice, AppPairCode
+from app.models.settings import Setting
 from app.models.user import User
 
 # Shares the sign-in rate limit with the website's login.
 from app.routes.auth import limiter
 from app.services.auth import (
+    acts_as_admin,
     authenticate_user,
     create_access_token,
     get_auth_mode,
+    hash_password,
     require_auth,
 )
+from app.services.driver_profile_service import DriverProfileService
 from app.services.hashed_tokens import issue_csrf_token
+from app.services.safety_service import visible_user_ids
+from app.services.settings_service import parse_bool
 from app.utils.datetime_utils import utc_now
+from app.utils.unit_resolution import new_user_unit_kwargs
 
 router = APIRouter(prefix="/api/app", tags=["Phone app"])
 
@@ -46,6 +54,8 @@ router = APIRouter(prefix="/api/app", tags=["Phone app"])
 APP_API_VERSION = 1
 DEVICE_KEY_PREFIX = "gtapp_"
 PAIR_CODE_TTL = timedelta(minutes=10)
+#: An invite sent to someone else can take longer to get to.
+INVITE_TTL = timedelta(days=2)
 #: Easy to type if the camera won't scan: no 0/O or 1/I/L.
 _PAIR_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
@@ -279,3 +289,144 @@ async def sign_out_device(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Phone not found")
     await db.delete(device)
     await db.commit()
+
+
+# --- family: members and invites ---------------------------------------------
+
+
+class FamilyMember(BaseModel):
+    user_id: int
+    name: str
+    avatar_url: str | None = None
+    is_admin: bool = False
+    is_you: bool = False
+    #: Sharing their location from a phone or tracker.
+    share_location: bool = True
+    #: Phones signed in with the GarageTracker app.
+    phones: int = 0
+
+
+class InviteIn(BaseModel):
+    #: Invite someone new by name, or give user_id to make a fresh code for
+    #: someone who already has an account.
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    user_id: int | None = None
+
+
+class Invite(BaseModel):
+    user_id: int
+    name: str
+    code: str
+    expires_in: int
+
+
+@router.get("/members", response_model=list[FamilyMember])
+async def family_members(
+    db: AsyncSession = Depends(get_db), current_user: User | None = Depends(require_auth)
+) -> list[FamilyMember]:
+    """Everyone in the family: all active accounts for an admin, else the people you can see."""
+    user = _signed_in(current_user)
+    if acts_as_admin(user):
+        ids = set((await db.scalars(select(User.id).where(User.is_active.is_(True)))).all())
+    else:
+        ids = set(await visible_user_ids(db, user))
+    ids.add(user.id)
+    infos = await DriverProfileService(db).driver_infos(ids)
+    admins = {
+        u.id
+        for u in (await db.scalars(select(User).where(User.id.in_(ids)))).all()
+        if acts_as_admin(u)
+    }
+    phone_rows = await db.execute(
+        select(AppDevice.user_id, func.count())
+        .where(AppDevice.user_id.in_(ids))
+        .group_by(AppDevice.user_id)
+    )
+    phones = {uid: n for uid, n in phone_rows.all()}
+    members = [
+        FamilyMember(
+            user_id=info.user_id,
+            name=info.name,
+            avatar_url=info.avatar_url,
+            is_admin=info.user_id in admins,
+            is_you=info.user_id == user.id,
+            share_location=info.share_location,
+            phones=phones.get(info.user_id, 0),
+        )
+        for info in infos.values()
+    ]
+    members.sort(key=lambda m: (not m.is_you, m.name.lower()))
+    return members
+
+
+def _username_base(name: str) -> str:
+    base = re.sub(r"[^a-z0-9]+", "", name.lower())[:20]
+    return base if len(base) >= 3 else f"{base}family"[:20]
+
+
+@router.post("/invite", response_model=Invite)
+async def invite(
+    payload: InviteIn,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> Invite:
+    """Invite a family member (admin). Makes their account if needed and a
+    one-time code their phone scans to join, so they never need a password."""
+    user = _signed_in(current_user)
+    if not acts_as_admin(user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only a family admin can invite people.")
+
+    if payload.user_id is not None:
+        member = await db.get(User, payload.user_id)
+        if member is None or not member.is_active:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "That person wasn't found.")
+    elif payload.name:
+        name = payload.name.strip()
+        if not name:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Enter their name.")
+        # Inviting someone means the family has more than one person.
+        setting = await db.scalar(select(Setting).where(Setting.key == "multi_user_enabled"))
+        if setting is None:
+            db.add(Setting(key="multi_user_enabled", value="true"))
+        elif not parse_bool(setting.value, default=False):
+            setting.value = "true"
+        base = _username_base(name)
+        username, n = base, 1
+        while await db.scalar(select(User.id).where(User.username == username)) is not None:
+            n += 1
+            username = f"{base}{n}"
+        unit_kwargs = await new_user_unit_kwargs(db)
+        member = User(
+            username=username,
+            email=f"{username}@family.example.com",
+            full_name=name,
+            # Nobody types this: the phone joins with the code below. An admin
+            # can set a real password on the website later if wanted.
+            hashed_password=hash_password(secrets.token_urlsafe(32)),
+            is_active=True,
+            is_admin=False,
+            relationship=None,
+            show_on_family_dashboard=True,
+            **unit_kwargs,
+        )
+        db.add(member)
+        await db.flush()
+    else:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Enter their name.")
+
+    await db.execute(
+        delete(AppPairCode).where(
+            (AppPairCode.user_id == member.id) | (AppPairCode.expires_at <= utc_now())
+        )
+    )
+    code = "".join(secrets.choice(_PAIR_ALPHABET) for _ in range(8))
+    db.add(
+        AppPairCode(code_hash=_digest(code), user_id=member.id, expires_at=utc_now() + INVITE_TTL)
+    )
+    await db.commit()
+    return Invite(
+        user_id=member.id,
+        name=member.full_name or member.username,
+        code=code,
+        expires_in=int(INVITE_TTL.total_seconds()),
+    )

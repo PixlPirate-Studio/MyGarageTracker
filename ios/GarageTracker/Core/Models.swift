@@ -282,6 +282,7 @@ struct Profile: Decodable {
     var shareLocation: Bool
     var markerStyle: String? = nil
     var markerImageUrl: String? = nil
+    var isAdmin: Bool? = nil
 
     enum CodingKeys: String, CodingKey {
         case userId = "user_id"
@@ -290,6 +291,7 @@ struct Profile: Decodable {
         case shareLocation = "share_location"
         case markerStyle = "marker_style"
         case markerImageUrl = "marker_image_url"
+        case isAdmin = "is_admin"
     }
 }
 
@@ -409,4 +411,80 @@ struct CircleInfo: Decodable, Hashable, Identifiable {
     let id: Int
     let name: String
     let members: [CircleMember]
+}
+
+
+// MARK: - Family: places, members, invites, alert settings
+
+/// GET /api/places: a saved place like Home, with arrive and leave alerts.
+struct Place: Codable, Hashable, Identifiable {
+    var id: Int
+    var name: String
+    var latitude: Double
+    var longitude: Double
+    var radiusM: Int
+    var notify: Bool
+
+    var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, latitude, longitude, notify
+        case radiusM = "radius_m"
+    }
+}
+
+/// GET /api/app/members
+struct FamilyMember: Decodable, Hashable, Identifiable {
+    let userId: Int
+    let name: String
+    let avatarUrl: String?
+    let isAdmin: Bool
+    let isYou: Bool
+    let shareLocation: Bool
+    let phones: Int
+
+    var id: Int { userId }
+
+    /// A Driver, so the usual avatar view can show it.
+    var asDriver: Driver {
+        Driver(userId: userId, name: name, avatarUrl: avatarUrl, markerColor: nil, seenAt: nil)
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case name, phones
+        case userId = "user_id"
+        case avatarUrl = "avatar_url"
+        case isAdmin = "is_admin"
+        case isYou = "is_you"
+        case shareLocation = "share_location"
+    }
+}
+
+/// POST /api/app/invite
+struct Invite: Decodable, Hashable, Identifiable {
+    let userId: Int
+    let name: String
+    let code: String
+    let expiresIn: Int
+
+    var id: String { code }
+
+    enum CodingKeys: String, CodingKey {
+        case name, code
+        case userId = "user_id"
+        case expiresIn = "expires_in"
+    }
+}
+
+/// GET/PUT /api/safety/settings
+struct FamilyAlertSettings: Codable, Hashable {
+    var speedAlertKmh: Double
+    var notifySafetyAlerts: Bool
+    var notifyLowBattery: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case speedAlertKmh = "speed_alert_kmh"
+        case notifySafetyAlerts = "notify_safety_alerts"
+        case notifyLowBattery = "notify_low_battery"
+    }
 }

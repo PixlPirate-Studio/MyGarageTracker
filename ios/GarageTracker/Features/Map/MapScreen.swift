@@ -10,6 +10,7 @@ struct MapScreen: View {
     @State private var selected: LivePerson?
     @State private var circles: [CircleInfo] = []
     @AppStorage("map.circle") private var circleId = 0
+    @State private var showFamily = false
 
     /// People on the map, narrowed to the chosen circle.
     private var shownPeople: [LivePerson] {
@@ -65,6 +66,18 @@ struct MapScreen: View {
                             .shadow(color: .black.opacity(0.3), radius: 2)
                         }
                     }
+                    ForEach(app.places) { place in
+                        MapCircle(center: place.coordinate, radius: CLLocationDistance(place.radiusM))
+                            .foregroundStyle(Color.brand.opacity(0.12))
+                            .stroke(Color.brand.opacity(0.6), lineWidth: 1.5)
+                        Annotation(place.name, coordinate: place.coordinate, anchor: .center) {
+                            Image(systemName: placeSymbol(place.name))
+                                .font(.caption.bold())
+                                .foregroundStyle(.white)
+                                .frame(width: 24, height: 24)
+                                .background(Circle().fill(Color.brand.opacity(0.85)))
+                        }
+                    }
                     ForEach(app.live.positions) { position in
                         Annotation(position.nickname, coordinate: position.coordinate, anchor: .leading) {
                             Button {
@@ -109,6 +122,23 @@ struct MapScreen: View {
                 }
 
                 VStack(spacing: 10) {
+                    if !allSpots.isEmpty {
+                        HStack {
+                            Button {
+                                fitAll()
+                            } label: {
+                                Label("Show all", systemImage: "arrow.up.left.and.arrow.down.right")
+                                    .font(.subheadline.weight(.semibold))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 8)
+                                    .background(.regularMaterial, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Zooms the map to show everyone and every vehicle")
+                            Spacer()
+                        }
+                        .padding(.top, 8)
+                    }
                     ForEach(app.safety.urgent) { event in
                         Button {
                             if let spot = event.coordinate { focus(on: spot) }
@@ -131,7 +161,7 @@ struct MapScreen: View {
                     } else if app.live.positions.isEmpty && app.live.people.isEmpty && parkedCars.isEmpty {
                         Text(app.isConnected
                             ? "Nobody is on the map yet. Turn on location sharing in Settings, and ask your family to do the same."
-                            : "Your vehicles show up here where you parked them after a drive. To see your family too, connect a family server in Settings.")
+                            : "Your vehicles show up here where you parked them after a drive. Tap Family to share with your family.")
                             .font(.footnote)
                             .multilineTextAlignment(.center)
                             .padding(12)
@@ -143,6 +173,11 @@ struct MapScreen: View {
                 .padding(.bottom, 8)
             }
             .navigationTitle(app.isDemo ? "Map (demo)" : "Map")
+            .sheet(isPresented: $showFamily, onDismiss: {
+                Task { circles = await app.circles(); await app.loadPlaces() }
+            }) {
+                FamilyScreen()
+            }
             .sheet(item: $selected) { person in
                 PersonDetailView(person: person)
                     .presentationDetents([.medium, .large])
@@ -151,17 +186,15 @@ struct MapScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
-                if !allSpots.isEmpty {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button {
-                            fitAll()
-                        } label: {
-                            Label("Show all", systemImage: "arrow.up.left.and.arrow.down.right")
-                                .labelStyle(.titleAndIcon)
-                                .font(.subheadline.weight(.semibold))
-                        }
-                        .accessibilityHint("Zooms the map to show everyone and every vehicle")
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        showFamily = true
+                    } label: {
+                        Label("Family", systemImage: "person.3.fill")
+                            .labelStyle(.titleAndIcon)
+                            .font(.subheadline.weight(.semibold))
                     }
+                    .accessibilityHint("People, places, circles and family alerts")
                 }
                 if circles.count > 0 {
                     ToolbarItem(placement: .principal) {

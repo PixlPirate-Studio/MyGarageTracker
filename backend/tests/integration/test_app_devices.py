@@ -92,3 +92,64 @@ async def test_qr_pairing_code_works_once(client, test_user, clean_devices):
 
     reused = await client.post("/api/app/pair", json={"code": code})
     assert reused.status_code == 401
+
+
+async def _web_headers(client, username, password="testpassword123"):
+    login = await client.post("/api/auth/login", json={"username": username, "password": password})
+    assert login.status_code == 200, login.text
+    return {
+        "Authorization": f"Bearer {login.json()['access_token']}",
+        "X-CSRF-Token": login.json()["csrf_token"],
+    }
+
+
+@pytest.mark.asyncio
+async def test_admin_invites_someone_who_joins_by_code(
+    client, db_session, test_user, clean_devices
+):
+    from app.models.user import User
+
+    web = await _web_headers(client, test_user["username"])
+    me = (await client.get("/api/profile/me", headers=web)).json()
+    assert me["is_admin"] is True
+
+    made = await client.post("/api/app/invite", json={"name": "Robin Test-Invite"}, headers=web)
+    assert made.status_code == 200, made.text
+    invite = made.json()
+    assert invite["name"] == "Robin Test-Invite"
+    try:
+        members = (await client.get("/api/app/members", headers=web)).json()
+        mine = [m for m in members if m["is_you"]]
+        assert mine and mine[0]["user_id"] == test_user["id"]
+        assert any(m["user_id"] == invite["user_id"] for m in members)
+
+        client.cookies.clear()
+        paired = await client.post(
+            "/api/app/pair", json={"code": invite["code"], "device_name": "Robin's iPhone"}
+        )
+        assert paired.status_code == 200, paired.text
+        assert paired.json()["session"]["user_id"] == invite["user_id"]
+
+        # A fresh code for the same person, e.g. a new phone.
+        web = await _web_headers(client, test_user["username"])
+        again = await client.post(
+            "/api/app/invite", json={"user_id": invite["user_id"]}, headers=web
+        )
+        assert again.status_code == 200
+        assert again.json()["user_id"] == invite["user_id"]
+    finally:
+        await db_session.execute(delete(AppDevice).where(AppDevice.user_id == invite["user_id"]))
+        await db_session.execute(
+            delete(AppPairCode).where(AppPairCode.user_id == invite["user_id"])
+        )
+        await db_session.execute(delete(User).where(User.id == invite["user_id"]))
+        await db_session.commit()
+
+
+@pytest.mark.asyncio
+async def test_only_an_admin_can_invite(client, non_admin_user):
+    web = await _web_headers(client, non_admin_user["username"])
+    refused = await client.post("/api/app/invite", json={"name": "Nope"}, headers=web)
+    assert refused.status_code == 403
+    me = (await client.get("/api/profile/me", headers=web)).json()
+    assert me["is_admin"] is False
