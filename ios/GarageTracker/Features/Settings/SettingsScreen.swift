@@ -269,6 +269,11 @@ struct SettingsScreen: View {
     @ViewBuilder private var aboutSection: some View {
         Section("About") {
             LabeledContent("Version", value: Self.version)
+            NavigationLink {
+                PrivacyPromiseView()
+            } label: {
+                Label("Our privacy promise", systemImage: "lock.shield")
+            }
             Link(destination: Self.privacyURL) {
                 Label("Privacy policy", systemImage: "hand.raised")
             }
@@ -309,5 +314,39 @@ struct CreditsView: View {
             }
         }
         .navigationTitle("Credits")
+    }
+}
+
+/// The plain-English promise shown in Settings > About.
+struct PrivacyPromiseView: View {
+    private let promises: [(String, String)] = [
+        ("nosign", "No ads, ever."),
+        ("eye.slash", "No tracking, analytics or data collection of any kind."),
+        ("hand.raised", "Your locations, drives and records are never sold, shared or looked at. They stay on your phone and your own family server, so nobody else can see them."),
+        ("person.crop.circle.badge.xmark", "No account with us and no subscription. Every feature is free."),
+        ("chevron.left.forwardslash.chevron.right", "Open source, so anyone can check that these promises are kept."),
+    ]
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(promises, id: \.1) { symbol, text in
+                    Label {
+                        Text(text)
+                    } icon: {
+                        Image(systemName: symbol).foregroundStyle(.tint)
+                    }
+                    .padding(.vertical, 4)
+                }
+            } header: {
+                Text("GarageTracker is a safe alternative to family-locator apps that make money from your location.")
+                    .textCase(nil)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .padding(.bottom, 6)
+            }
+        }
+        .navigationTitle("Privacy promise")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

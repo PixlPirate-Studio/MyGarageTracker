@@ -22,6 +22,17 @@ GarageTracker has two parts:
 
 Nobody else hosts your data, and there's no account to make with us.
 
+## Our privacy promise
+
+GarageTracker is a safe alternative to family-locator apps that make money from your location.
+
+- **No ads, ever.**
+- **No tracking, analytics or data collection** of any kind, in the server, the website or the app.
+- **Your locations, drives and records are never sold, shared or looked at.** They stay on your
+  own server and phones.
+- **No account with us and no subscription.** Every feature is free.
+- **Open source**, so anyone can check that these promises are kept.
+
 ## What it does
 
 - **Live map** of everyone sharing their location and every vehicle, with photos, speed while

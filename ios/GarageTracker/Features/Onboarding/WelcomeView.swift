@@ -30,6 +30,7 @@ struct WelcomeView: View {
                     Feature(symbol: "gauge.with.dots.needle.67percent", text: "Live engine data and check-engine codes with an OBD2 dongle")
                     Feature(symbol: "point.topleft.down.to.point.bottomright.curvepath.fill", text: "Every drive recorded, and where you parked")
                     Feature(symbol: "person.3.fill", text: "Optional: share locations with family through your own server")
+                    Feature(symbol: "lock.shield.fill", text: "No ads, no tracking. Your data is never sold or shared.")
                 }
                 .padding(.horizontal, 32)
                 Spacer()

@@ -55,6 +55,21 @@ Run the free, open-source GarageTracker server at home to add:
 • Your garage on a website too
 The app talks only to your own server; the developer never receives your data.
 
+SAFETY
+• SOS: hold the button for 3 seconds to alert your family with your location, text your emergency contacts or call 911
+• Crash detection asks if you're OK after a hard impact, and alerts your family if you don't answer
+• Check in with one tap: "Home safe"
+• Low battery and speeding alerts for your family
+• A score for every drive, with hard braking, fast starts, speeding and phone use
+
+OUR PRIVACY PROMISE
+GarageTracker is a safe alternative to family-locator apps that make money from your location.
+• No ads, ever
+• No tracking, analytics or data collection of any kind
+• Your locations, drives and records are never sold, shared or looked at. They stay on your phone and your own server.
+• No account with us and no subscription. Every feature is free.
+• Open source, so anyone can check
+
 TRY IT FIRST
 Tap "Try the demo" to explore with made-up vehicles and a pretend dongle.
 

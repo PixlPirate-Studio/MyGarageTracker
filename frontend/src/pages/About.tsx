@@ -41,9 +41,9 @@ export default function About() {
             <Car className="w-12 h-12 text-(--accent-fg)" />
           </div>
           <h1 className="text-4xl font-bold text-garage-text mb-3">
-            {/* Accent falls on "My", matching the header wordmark in shell/Logo.tsx. */}
+            {/* Accent falls on "Garage", matching the header wordmark in shell/Logo.tsx. */}
             {/* i18n-exempt — product brand name, identical in every locale */}
-            <span className="text-(--accent)">My</span>Garage
+            <span className="text-(--accent)">Garage</span>Tracker
           </h1>
           <p className="text-xl text-garage-text-muted">
             {t('about.tagline')}
@@ -62,6 +62,23 @@ export default function About() {
           <p className="text-garage-text-muted leading-relaxed">
             {t('about.whatIsDescription2')}
           </p>
+        </div>
+
+        {/* Privacy promise */}
+        <div className="bg-garage-surface rounded-lg border border-garage-border p-6 border-l-4 border-l-primary">
+          <h2 className="text-2xl font-bold text-garage-text mb-4 flex items-center gap-2">
+            <Shield className="w-6 h-6 text-(--accent-fg)" />
+            {t('about.privacyTitle')}
+          </h2>
+          <p className="text-garage-text-muted leading-relaxed mb-4">{t('about.privacyIntro')}</p>
+          <ul className="space-y-2 text-garage-text-muted">
+            {(['privacy1', 'privacy2', 'privacy3', 'privacy4', 'privacy5'] as const).map((key) => (
+              <li key={key} className="flex items-start gap-2">
+                <CheckCircle className="w-4 h-4 text-(--accent-fg) mt-1 flex-shrink-0" />
+                <span>{t(`about.${key}`)}</span>
+              </li>
+            ))}
+          </ul>
         </div>
 
         {/* Why MyGarage? */}
