@@ -43,7 +43,7 @@ struct SafetyScreen: View {
                 }
 
                 Section {
-                    TextField("Message (optional), like Home safe", text: $checkInMessage)
+                    LabeledField("Message", prompt: "Optional, like Home safe", text: $checkInMessage)
                     Button {
                         Task {
                             note = await safety.checkIn(message: checkInMessage) ?? "Checked in."

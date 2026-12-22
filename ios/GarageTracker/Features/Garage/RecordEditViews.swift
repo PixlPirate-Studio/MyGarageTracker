@@ -28,13 +28,13 @@ struct ServiceEditView: View {
                         ForEach(ServiceEntry.kinds, id: \.self) { Text($0).tag($0) }
                     }
                     if kind == "Other" || kind == "Repair" {
-                        TextField("Describe it", text: $customKind)
+                        LabeledField("Describe it", text: $customKind)
                     }
                     DatePicker("Date", selection: $date, displayedComponents: .date)
-                    TextField("Odometer (\(Units.distanceUnit))", text: $odometer).keyboardType(.decimalPad)
-                    TextField("Cost", text: $cost).keyboardType(.decimalPad)
-                    TextField("Shop (optional)", text: $shop)
-                    TextField("Notes (optional)", text: $notes, axis: .vertical)
+                    LabeledField("Odometer (\(Units.distanceUnit))", text: $odometer, keyboard: .decimalPad)
+                    LabeledField("Cost", text: $cost, keyboard: .decimalPad)
+                    LabeledField("Shop", prompt: "Optional", text: $shop)
+                    LabeledField("Notes", prompt: "Optional", text: $notes, axis: .vertical)
                 }
                 if entry == nil, kind == "Oil change" || kind == "Tire rotation" {
                     Section {
@@ -142,12 +142,12 @@ struct FuelEditView: View {
                 }
                 Section {
                     DatePicker("Date", selection: $date)
-                    TextField(Units.gallons ? "Gallons" : "Litres", text: $amount).keyboardType(.decimalPad)
-                    TextField("Price per \(Units.gallons ? "gallon" : "litre")", text: $unitPrice).keyboardType(.decimalPad)
-                    TextField("Total", text: $total).keyboardType(.decimalPad)
-                    TextField("Odometer (\(Units.distanceUnit))", text: $odometer).keyboardType(.decimalPad)
+                    LabeledField(Units.gallons ? "Gallons" : "Litres", text: $amount, keyboard: .decimalPad)
+                    LabeledField("Price per \(Units.gallons ? "gallon" : "litre")", text: $unitPrice, keyboard: .decimalPad)
+                    LabeledField("Total", text: $total, keyboard: .decimalPad)
+                    LabeledField("Odometer (\(Units.distanceUnit))", text: $odometer, keyboard: .decimalPad)
                     Toggle("Filled the tank", isOn: $fullTank)
-                    TextField("Station (optional)", text: $station)
+                    LabeledField("Station", prompt: "Optional", text: $station)
                 } footer: {
                     Text("Fill two of amount, price and total and the third is worked out. Full-tank fill-ups give your miles per gallon.")
                 }
@@ -350,12 +350,12 @@ struct ReminderEditView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("What's due, like Oil change", text: $title)
+                    LabeledField("What's due", prompt: "Like Oil change", text: $title)
                     Toggle("On a date", isOn: $hasDate)
                     if hasDate {
                         DatePicker("Due", selection: $dueDate, displayedComponents: .date)
                     }
-                    TextField("Or at (\(Units.distanceUnit))", text: $dueOdometer).keyboardType(.numberPad)
+                    LabeledField("Or when the odometer reaches (\(Units.distanceUnit))", text: $dueOdometer, keyboard: .numberPad)
                 } footer: {
                     if car.odometerKm > 0 {
                         Text("Odometer now: \(Format.distance(km: car.odometerKm)).")
@@ -369,7 +369,7 @@ struct ReminderEditView: View {
                         Text("Year").tag(12)
                         Text("2 years").tag(24)
                     }
-                    TextField("Or every (\(Units.distanceUnit))", text: $repeatDistance).keyboardType(.numberPad)
+                    LabeledField("Or every (\(Units.distanceUnit))", text: $repeatDistance, keyboard: .numberPad)
                 }
                 if let item {
                     Section {

@@ -83,11 +83,11 @@ struct CarEditView: View {
                 }
 
                 Section("Vehicle") {
-                    TextField("Nickname (optional), like The Truck", text: $name)
-                    TextField("Year", text: $year).keyboardType(.numberPad)
-                    TextField("Make", text: $make)
-                    TextField("Model", text: $model)
-                    TextField("Trim (optional)", text: $trim)
+                    LabeledField("Nickname", prompt: "Optional, like The Truck", text: $name)
+                    LabeledField("Year", text: $year, keyboard: .numberPad)
+                    LabeledField("Make", text: $make)
+                    LabeledField("Model", text: $model)
+                    LabeledField("Trim", prompt: "Optional", text: $trim)
                     Picker("Type", selection: $vehicleType) {
                         ForEach(types, id: \.self) { Text($0).tag($0) }
                     }
@@ -114,8 +114,8 @@ struct CarEditView: View {
                 }
 
                 Section {
-                    TextField("Odometer (\(Units.distanceUnit))", text: $odometer).keyboardType(.decimalPad)
-                    TextField("Oil change every (\(Units.distanceUnit))", text: $oilInterval).keyboardType(.numberPad)
+                    LabeledField("Odometer (\(Units.distanceUnit))", text: $odometer, keyboard: .decimalPad)
+                    LabeledField("Oil change every (\(Units.distanceUnit))", text: $oilInterval, keyboard: .numberPad)
                 } header: {
                     Text("Mileage")
                 } footer: {

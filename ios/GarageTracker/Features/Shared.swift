@@ -211,3 +211,32 @@ enum MyMapIcon {
         try? FileManager.default.removeItem(at: file)
     }
 }
+
+/// A text field with its name shown above it, so a filled-in value still says
+/// what it is ("Odometer (mi)" over "5,000").
+struct LabeledField: View {
+    let label: String
+    var prompt: String? = nil
+    @Binding var text: String
+    var keyboard: UIKeyboardType = .default
+    var axis: Axis = .horizontal
+
+    init(_ label: String, prompt: String? = nil, text: Binding<String>, keyboard: UIKeyboardType = .default, axis: Axis = .horizontal) {
+        self.label = label
+        self.prompt = prompt
+        self._text = text
+        self.keyboard = keyboard
+        self.axis = axis
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            TextField(label, text: $text, prompt: Text(prompt ?? ""), axis: axis)
+                .keyboardType(keyboard)
+        }
+        .padding(.vertical, 2)
+    }
+}

@@ -151,13 +151,17 @@ struct MapScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        withAnimation { camera = .automatic }
-                    } label: {
-                        Image(systemName: "person.3.fill")
+                if !allSpots.isEmpty {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button {
+                            fitAll()
+                        } label: {
+                            Label("Show all", systemImage: "arrow.up.left.and.arrow.down.right")
+                                .labelStyle(.titleAndIcon)
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .accessibilityHint("Zooms the map to show everyone and every vehicle")
                     }
-                    .accessibilityLabel("Show everyone")
                 }
                 if circles.count > 0 {
                     ToolbarItem(placement: .principal) {
@@ -189,6 +193,33 @@ struct MapScreen: View {
                 }
             }
         }
+    }
+
+    /// Everyone and every vehicle on the map (not counting you).
+    private var allSpots: [CLLocationCoordinate2D] {
+        shownPeople.map(\.coordinate)
+            + app.live.positions.map(\.coordinate)
+            + parkedCars.compactMap { car in
+                guard let lat = car.parkedLatitude, let lon = car.parkedLongitude else { return nil }
+                return CLLocationCoordinate2D(latitude: lat, longitude: lon)
+            }
+    }
+
+    /// Zoom out to fit everyone and every vehicle, plus you.
+    private func fitAll() {
+        var spots = allSpots
+        if let me = CLLocationManager().location?.coordinate { spots.append(me) }
+        guard let first = spots.first else { return }
+        var rect = MKMapRect(origin: MKMapPoint(first), size: MKMapSize(width: 0, height: 0))
+        for spot in spots.dropFirst() {
+            rect = rect.union(MKMapRect(origin: MKMapPoint(spot), size: MKMapSize(width: 0, height: 0)))
+        }
+        // Leave room around the edges, and don't zoom in closer than a few streets.
+        let minSide = 2_000.0 * MKMapPointsPerMeterAtLatitude(first.latitude)
+        let width = max(rect.size.width * 1.4, minSide)
+        let height = max(rect.size.height * 1.6, minSide)
+        let padded = MKMapRect(x: rect.midX - width / 2, y: rect.midY - height / 2, width: width, height: height)
+        withAnimation(.easeInOut) { camera = .rect(padded) }
     }
 
     private func focus(on coordinate: CLLocationCoordinate2D) {
