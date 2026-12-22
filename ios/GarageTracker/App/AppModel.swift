@@ -276,6 +276,7 @@ final class AppModel {
         try? context.save()
         UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+        drive.speedingKmh = 128.75
         if let domain = Bundle.main.bundleIdentifier {
             defaults.removePersistentDomain(forName: domain)
         }

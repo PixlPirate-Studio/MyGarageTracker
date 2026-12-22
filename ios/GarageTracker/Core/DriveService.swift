@@ -24,9 +24,9 @@ final class DriveService {
     private(set) var tripPhoneSeconds = 0.0
 
     /// Speeding means faster than this (km/h). Default 80 mph.
-    var speedingKmh: Double {
-        get { UserDefaults.standard.object(forKey: "drive.speedingKmh") as? Double ?? 128.75 }
-        set { UserDefaults.standard.set(newValue, forKey: "drive.speedingKmh") }
+    /// Stored (not computed) so SwiftUI sees the change and the picker updates.
+    var speedingKmh: Double = UserDefaults.standard.object(forKey: "drive.speedingKmh") as? Double ?? 128.75 {
+        didSet { UserDefaults.standard.set(speedingKmh, forKey: "drive.speedingKmh") }
     }
 
     /// Called when the phone feels a crash-like impact while driving.
