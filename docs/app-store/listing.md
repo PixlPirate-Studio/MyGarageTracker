@@ -107,6 +107,10 @@ OBD2 (Bluetooth): the app connects to Bluetooth LE OBD2 dongles (ELM327-compatib
 
 Background location (UIBackgroundModes: location): used to record drives while the car is on (route, distance, where it was parked), kept on the device. If the user optionally connects their own self-hosted GarageTracker family server and turns on "Send this phone's location", their location is also sent to that server so their family can see them and get arrive/leave alerts. Location only ever goes to the server address the user signs in to. Both can be turned off at any time.
 
+Safety features (SOS, crash detection, check-ins): these alert the user's own family through their own server, and let the user text their own emergency contacts or call 911 themselves. The app never contacts emergency services on its own, and the crash detection screen says it can't detect every crash.
+
+Deleting data: there are no accounts made by the app. Settings > "Erase everything on this phone" deletes all of the app's data on the device and disconnects from a family server.
+
 The family server is optional, open source and self-hosted (one Docker container): https://github.com/PixlPirate-Studio/MyGarageTracker . There is no account with the developer.
 
 Camera: scanning a VIN, fuel receipts (read on device, not kept), and the family server's sign-in QR code.

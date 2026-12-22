@@ -102,6 +102,15 @@ final class SafetyCenter {
         saveContacts()
     }
 
+    /// Forget everything (used by "Erase everything on this phone").
+    func eraseAll() {
+        contacts = []
+        events = []
+        lastSent = nil
+        seen.removeAll()
+        saveContacts()
+    }
+
     private func saveContacts() {
         UserDefaults.standard.set(try? JSONEncoder().encode(contacts), forKey: "safety.contacts")
     }

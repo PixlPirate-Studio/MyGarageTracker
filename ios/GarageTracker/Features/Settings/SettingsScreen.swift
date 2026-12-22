@@ -7,6 +7,7 @@ struct SettingsScreen: View {
     @Environment(\.openURL) private var openURL
     @State private var error: String?
     @State private var confirmSignOut = false
+    @State private var confirmErase = false
     @State private var pickedIcon: PhotosPickerItem?
     @State private var savingIcon = false
 
@@ -25,6 +26,7 @@ struct SettingsScreen: View {
                 mapIconSection
                 phoneSection
                 aboutSection
+                eraseSection
 
                 if app.isConnected || app.isDemo {
                     Section {
@@ -50,6 +52,17 @@ struct SettingsScreen: View {
                 }
             } message: {
                 Text(app.isDemo ? "You can set up your own garage next." : "This phone stops sharing its location with your family. Your garage on this phone stays.")
+            }
+            .confirmationDialog(
+                "Erase everything on this phone?",
+                isPresented: $confirmErase,
+                titleVisibility: .visible
+            ) {
+                Button("Erase everything", role: .destructive) {
+                    Task { await app.eraseEverything() }
+                }
+            } message: {
+                Text("Your vehicles, service and fuel records, trips, emergency contacts, map icon and settings are deleted from this phone. This can't be undone.")
             }
         }
     }
@@ -121,6 +134,18 @@ struct SettingsScreen: View {
                 guard let data = try? await item.loadTransferable(type: Data.self) else { return }
                 do { try await app.setMyMapIcon(data) } catch { self.error = message(error) }
             }
+        }
+    }
+
+    // MARK: - Erase
+
+    @ViewBuilder private var eraseSection: some View {
+        Section {
+            Button("Erase everything on this phone", role: .destructive) {
+                confirmErase = true
+            }
+        } footer: {
+            Text("Deletes all GarageTracker data on this phone and disconnects from a family server. To delete your account on a family server, ask whoever runs it, or use its website.")
         }
     }
 

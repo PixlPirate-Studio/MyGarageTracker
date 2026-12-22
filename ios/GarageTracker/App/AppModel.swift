@@ -3,6 +3,7 @@ import CoreLocation
 import Observation
 import SwiftData
 import UIKit
+import UserNotifications
 
 /// Everything the screens share. The garage on this phone always works on its
 /// own; a family server is optional and adds family tracking on top.
@@ -256,6 +257,31 @@ final class AppModel {
         trackerVin = nil
         images.removeAllObjects()
         if wasDemo || !defaults.bool(forKey: Key.onboarded) { phase = .welcome }
+    }
+
+    /// Erase everything GarageTracker keeps on this phone: the garage, trips,
+    /// emergency contacts, settings and the map icon. Also disconnects from a
+    /// family server first. (Apple asks apps to offer this.)
+    func eraseEverything() async {
+        if isConnected || isDemo { await signOut() }
+        MyMapIcon.remove()
+        myMapIcon = nil
+        safety.eraseAll()
+        let context = localStore.mainContext
+        try? context.delete(model: Trip.self)
+        try? context.delete(model: FuelEntry.self)
+        try? context.delete(model: ServiceEntry.self)
+        try? context.delete(model: ReminderItem.self)
+        try? context.delete(model: Car.self)
+        try? context.save()
+        UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+        if let domain = Bundle.main.bundleIdentifier {
+            defaults.removePersistentDomain(forName: domain)
+        }
+        isDemo = false
+        drive.attach(localStore.mainContext, demo: false)
+        phase = .welcome
     }
 
     // MARK: - Data
