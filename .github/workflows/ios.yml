@@ -21,7 +21,7 @@ permissions:
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: ios
@@ -58,25 +58,9 @@ jobs:
             -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO test | tail -n 80
 
-  ipa:
-    # An unsigned GarageTracker.ipa for sideloading (Sideloadly, AltStore,
-    # SideStore). They sign it with your own Apple ID when they install it.
-    # It's posted on the "iPhone app (test build)" release page.
-    needs: build
-    runs-on: macos-15
-    timeout-minutes: 40
-    defaults:
-      run:
-        working-directory: ios
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Make the Xcode project
-        run: |
-          export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-          command -v xcodegen >/dev/null || brew install xcodegen
-          xcodegen generate
-
+      # An unsigned GarageTracker.ipa for sideloading (Sideloadly, AltStore,
+      # SideStore), made on the same Mac so it never waits for a second one.
+      # It is posted on the "iPhone app (test build)" release page.
       - name: Build for iPhone
         run: |
           set -o pipefail
