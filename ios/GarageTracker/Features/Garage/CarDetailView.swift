@@ -47,6 +47,22 @@ struct CarDetailView: View {
                 }
             }
 
+            if app.isConnected, let serverVIN = car.serverVIN {
+                Section {
+                    NavigationLink {
+                        VehicleDetailView(vin: serverVIN)
+                    } label: {
+                        Label("See it on your family server", systemImage: "checkmark.icloud")
+                    }
+                    Button("This isn't the same vehicle", role: .destructive) {
+                        car.serverVIN = nil
+                        try? context.save()
+                    }
+                } footer: {
+                    Text("Joined to a vehicle on your family server, so it shows once in your garage. Its drives count for that vehicle too.")
+                }
+            }
+
             healthSection
             parkedSection
 
