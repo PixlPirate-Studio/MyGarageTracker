@@ -29,6 +29,7 @@ import LinkAccount from './pages/LinkAccount'
 const MobileQuickEntryGate = lazy(() => import('./components/MobileQuickEntryGate'))
 const QuickEntry = lazy(() => import('./pages/QuickEntry'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
+const SharedLocation = lazy(() => import('./pages/SharedLocation'))
 const AddressBook = lazy(() => import('./pages/AddressBook'))
 const Supplies = lazy(() => import('./pages/Supplies'))
 const Insurance = lazy(() => import('./pages/Insurance'))
@@ -92,6 +93,8 @@ function App() {
                 <Route path="/register" element={<Register />} />
                 <Route path="/auth/oidc/success" element={<OIDCSuccess />} />
                 <Route path="/auth/link-account" element={<LinkAccount />} />
+                {/* GarageTracker guest links: no sign-in, the link is the key. */}
+                <Route path="/share/:token" element={<SharedLocation />} />
                 {UIGallery ? <Route path="/__ui" element={<UIGallery />} /> : null}
 
                 {/* Protected routes */}

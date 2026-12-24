@@ -41,6 +41,12 @@ class PlaceIn(BaseModel):
     longitude: float = Field(..., ge=-180, le=180)
     radius_m: int = Field(default=150, ge=30, le=5000)
     notify: bool = True
+    #: When alerts are sent. Left out = unchanged (on create: every day, all day).
+    #: Days are Monday first, e.g. "1111100" for weekdays; null for every day.
+    alert_days: str | None = Field(default=None, pattern=r"^[01]{7}$")
+    #: Minutes after midnight; both null for all day.
+    alert_start_min: int | None = Field(default=None, ge=0, le=1439)
+    alert_end_min: int | None = Field(default=None, ge=0, le=1440)
 
 
 class PlaceOut(BaseModel):
@@ -50,6 +56,9 @@ class PlaceOut(BaseModel):
     longitude: float
     radius_m: int
     notify: bool
+    alert_days: str | None = None
+    alert_start_min: int | None = None
+    alert_end_min: int | None = None
     #: VINs of vehicles inside it right now.
     vehicles_inside: list[str] = Field(default_factory=list)
 
@@ -117,6 +126,9 @@ async def _place_out(db: AsyncSession, place: Place) -> PlaceOut:
         longitude=place.longitude,
         radius_m=place.radius_m,
         notify=place.notify,
+        alert_days=place.alert_days,
+        alert_start_min=place.alert_start_min,
+        alert_end_min=place.alert_end_min,
         vehicles_inside=list(inside),
     )
 
@@ -142,6 +154,9 @@ async def create_place(
         longitude=payload.longitude,
         radius_m=payload.radius_m,
         notify=payload.notify,
+        alert_days=payload.alert_days,
+        alert_start_min=payload.alert_start_min,
+        alert_end_min=payload.alert_end_min,
         created_by=current_user.id if current_user else None,
     )
     db.add(place)
@@ -165,6 +180,10 @@ async def update_place(
     place.longitude = payload.longitude
     place.radius_m = payload.radius_m
     place.notify = payload.notify
+    # Older clients (and the website) don't send the schedule; keep it then.
+    for field in ("alert_days", "alert_start_min", "alert_end_min"):
+        if field in payload.model_fields_set:
+            setattr(place, field, getattr(payload, field))
     await db.commit()
     return await _place_out(db, place)
 
@@ -346,6 +365,14 @@ async def get_history(
 
         if user_id not in await _visible_people(db, current_user):
             raise HTTPException(status_code=403, detail="This person isn't sharing their location")
+        from app.services.privacy_service import record_views, sharing_state
+
+        if (await sharing_state(db, user_id)).paused and (
+            current_user is None or current_user.id != user_id
+        ):
+            raise HTTPException(status_code=403, detail="This person paused sharing")
+        await record_views(db, current_user.id if current_user else None, {user_id})
+        await db.commit()
         person_rows = (
             (
                 await db.execute(

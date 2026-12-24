@@ -497,6 +497,42 @@ DEFAULT_SETTINGS: dict[str, SettingSeed] = {
         "description": "Notify when someone's phone battery gets low (GarageTracker)",
         "encrypted": False,
     },
+    "notify_arrival_alerts": {
+        "value": "true",
+        "category": "notifications",
+        "description": "Notify when someone hasn't arrived somewhere on time, or misses a curfew (GarageTracker)",
+        "encrypted": False,
+    },
+    "notify_weather_alerts": {
+        "value": "true",
+        "category": "notifications",
+        "description": "Notify about severe weather warnings where family members are (US, GarageTracker)",
+        "encrypted": False,
+    },
+    "privacy_allow_pause": {
+        "value": "true",
+        "category": "general",
+        "description": "Let people pause sharing their location (GarageTracker)",
+        "encrypted": False,
+    },
+    "privacy_allow_area": {
+        "value": "true",
+        "category": "general",
+        "description": "Let people share only their rough area for a while (GarageTracker)",
+        "encrypted": False,
+    },
+    "privacy_view_log": {
+        "value": "true",
+        "category": "general",
+        "description": "Show people who looked at their location (GarageTracker)",
+        "encrypted": False,
+    },
+    "privacy_guest_links": {
+        "value": "true",
+        "category": "general",
+        "description": "Let people send guest links that show their location until they expire (GarageTracker)",
+        "encrypted": False,
+    },
     "speed_alert_kmh": {
         "value": "0",
         "category": "notifications",

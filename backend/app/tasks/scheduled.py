@@ -797,6 +797,30 @@ async def auto_archive_inactive_vehicles() -> None:
         logger.error("Auto-archive inactive vehicles failed: %s", str(e))
 
 
+async def check_family_routines() -> None:
+    """GarageTracker: arrival and curfew alerts (every minute)."""
+    from app.services.routine_service import check_arrival_rules
+
+    async with AsyncSessionLocal() as db:
+        await load_household_zone(db)
+        try:
+            await check_arrival_rules(db)
+        except Exception:
+            logger.exception("Arrival alert check failed")
+
+
+async def check_family_weather() -> None:
+    """GarageTracker: severe weather warnings where people are (every 10 minutes)."""
+    from app.services.routine_service import check_weather
+
+    async with AsyncSessionLocal() as db:
+        await load_household_zone(db)
+        try:
+            await check_weather(db)
+        except Exception:
+            logger.exception("Weather check failed")
+
+
 def start_scheduler() -> None:
     """Start the scheduled tasks.
 
@@ -900,6 +924,22 @@ def start_scheduler() -> None:
         minute=0,
         timezone="UTC",
         id="check_recalls_all_vehicles",
+        replace_existing=True,
+    )
+
+    # GarageTracker family alerts
+    scheduler.add_job(
+        check_family_routines,
+        "interval",
+        minutes=1,
+        id="check_family_routines",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        check_family_weather,
+        "interval",
+        minutes=10,
+        id="check_family_weather",
         replace_existing=True,
     )
 

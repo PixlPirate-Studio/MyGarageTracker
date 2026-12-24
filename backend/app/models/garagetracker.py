@@ -45,6 +45,11 @@ class UserMapProfile(Base):
     marker_color: Mapped[str | None] = mapped_column(String(9))
     #: Let other people on this server see where you are.
     share_location: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    #: Sharing paused until then: no points are kept and the family sees
+    #: "Paused". Far in the future means until turned back on.
+    paused_until: Mapped[datetime | None] = mapped_column(DateTime)
+    #: Only the rough area (about 2 km) is shared until then.
+    approx_until: Mapped[datetime | None] = mapped_column(DateTime)
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
 
 
@@ -92,6 +97,12 @@ class Place(Base):
     radius_m: Mapped[int] = mapped_column(Integer, nullable=False, default=150)
     #: Send a notification when a vehicle arrives or leaves.
     notify: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    #: Days alerts are sent, Monday first ("1111100" for weekdays); None for every day.
+    alert_days: Mapped[str | None] = mapped_column(String(7))
+    #: Alerts only between these times (minutes after midnight, household time);
+    #: None for all day.
+    alert_start_min: Mapped[int | None] = mapped_column(Integer)
+    alert_end_min: Mapped[int | None] = mapped_column(Integer)
     created_by: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="SET NULL")
     )
@@ -293,3 +304,75 @@ class DriveSummary(Base):
     speeding_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     phone_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     score: Mapped[int] = mapped_column(Integer, nullable=False, default=100)
+
+
+class LocationView(Base):
+    """Someone looked at someone else's location (for "Who looked at me")."""
+
+    __tablename__ = "gt_location_views"
+    __table_args__ = (Index("ix_gt_location_views_viewed_at", "viewed_id", "at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    viewer_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    viewed_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+
+
+class ShareLink(Base):
+    """A guest link: anyone with it sees this person's location until it expires."""
+
+    __tablename__ = "gt_share_links"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    #: SHA-256 of the link's secret; the secret itself is never stored.
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    label: Mapped[str] = mapped_column(String(60), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class ArrivalRule(Base):
+    """ "Alert if Sam isn't at School by 8:00 on weekdays" (arrive_by), or a
+    curfew: "...isn't Home at 10 PM" (be_at)."""
+
+    __tablename__ = "gt_arrival_rules"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    place_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("gt_places.id", ondelete="CASCADE"), nullable=False
+    )
+    #: "arrive_by" or "be_at".
+    kind: Mapped[str] = mapped_column(String(10), nullable=False, default="arrive_by")
+    #: Monday first, "1" for days it applies.
+    days: Mapped[str] = mapped_column(String(7), nullable=False, default="1111100")
+    #: Minutes after midnight, household time.
+    minute: Mapped[int] = mapped_column(Integer, nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    #: The household date (YYYY-MM-DD) it was last checked, so it runs once a day.
+    last_checked: Mapped[str | None] = mapped_column(String(10))
+    created_by: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+
+
+class WeatherNotice(Base):
+    """A weather warning already sent for someone, so it's sent once."""
+
+    __tablename__ = "gt_weather_notices"
+
+    alert_id: Mapped[str] = mapped_column(String(200), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    sent_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)

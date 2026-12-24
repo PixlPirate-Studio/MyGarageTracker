@@ -469,6 +469,7 @@ from app.routes.livelink_vehicle import router as livelink_vehicle_router
 from app.routes.oidc import router as oidc_router
 from app.routes.places import router as places_router
 from app.routes.poi import router as poi_router
+from app.routes.privacy import router as privacy_router
 from app.routes.profile import router as profile_router
 from app.routes.quick_entry import router as quick_entry_router
 from app.routes.safety import router as safety_router
@@ -546,6 +547,7 @@ app.include_router(profile_router)
 app.include_router(places_router)
 app.include_router(app_devices_router)
 app.include_router(safety_router)
+app.include_router(privacy_router)
 logging.getLogger("granian.access").addFilter(TraccarIdentifierRedactionFilter())
 app.include_router(quick_entry_router)
 app.include_router(widget_router)

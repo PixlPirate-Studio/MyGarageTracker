@@ -71,7 +71,8 @@ export function shouldRedirectToLogin(authMode: string | null, pathname: string)
   }
   const base = basePath()
   const p = base && pathname.startsWith(base) ? pathname.slice(base.length) || '/' : pathname
-  return p !== '/login' && p !== '/register'
+  // GarageTracker guest links are for people with no account.
+  return p !== '/login' && p !== '/register' && !p.startsWith('/share/')
 }
 
 // CSRF Token Management (Security Enhancement v2.10.0)

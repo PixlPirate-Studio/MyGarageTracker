@@ -43,6 +43,14 @@ class PersonTrackingService:
         source: str,
         vin: str | None,
     ) -> None:
+        from app.services.privacy_service import round_area, sharing_state
+
+        sharing = await sharing_state(self.db, user_id)
+        if sharing.paused:
+            # Paused: nothing is kept.
+            return
+        if sharing.approximate:
+            latitude, longitude = round_area(latitude), round_area(longitude)
         previous = (
             await self.db.execute(
                 select(PersonPoint.battery_pct)
@@ -63,13 +71,15 @@ class PersonTrackingService:
                 vin=vin,
             )
         )
-        try:
-            async with self.db.begin_nested():
-                await PersonPlacesService(self.db).evaluate(
-                    user_id, latitude, longitude, timestamp, vin
-                )
-        except Exception:
-            logger.exception("Person place check failed for user %s", user_id)
+        # Area only: a place arrival would give the exact spot away.
+        if not sharing.approximate:
+            try:
+                async with self.db.begin_nested():
+                    await PersonPlacesService(self.db).evaluate(
+                        user_id, latitude, longitude, timestamp, vin
+                    )
+            except Exception:
+                logger.exception("Person place check failed for user %s", user_id)
         try:
             async with self.db.begin_nested():
                 from app.services.safety_service import SafetyService

@@ -29,6 +29,24 @@ EARTH_RADIUS_M = 6_371_000
 LEAVE_MARGIN_M = 50
 
 
+def alert_on(place: Place, at: datetime) -> bool:
+    """Whether the place's alert schedule covers this moment (household time)."""
+    from app.utils.household_time import household_datetime
+
+    if place.alert_days is None and place.alert_start_min is None:
+        return True
+    local = household_datetime(at)
+    days = place.alert_days
+    if days and len(days) == 7 and days[local.weekday()] != "1":
+        return False
+    start, end = place.alert_start_min, place.alert_end_min
+    if start is None or end is None:
+        return True
+    minute = local.hour * 60 + local.minute
+    # A window past midnight (like 10 PM to 6 AM) wraps around.
+    return start <= minute < end if start <= end else (minute >= start or minute < end)
+
+
 def distance_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     """Great-circle distance in metres."""
     p1, p2 = math.radians(lat1), math.radians(lat2)
@@ -89,7 +107,9 @@ class PlacesService:
             self.db.add(
                 PlaceEvent(vin=vin, place_id=place.id, kind=kind, driver_user_id=driver_id, at=at)
             )
-            crossings.append(Crossing(place.id, place.name, kind, place.notify))
+            crossings.append(
+                Crossing(place.id, place.name, kind, place.notify and alert_on(place, at))
+            )
 
         to_send = [c for c in crossings if c.notify]
         if to_send:
@@ -168,7 +188,9 @@ class PersonPlacesService:
             self.db.add(
                 PersonPlaceEvent(user_id=user_id, place_id=place.id, kind=kind, vin=vin, at=at)
             )
-            crossings.append(Crossing(place.id, place.name, kind, place.notify))
+            crossings.append(
+                Crossing(place.id, place.name, kind, place.notify and alert_on(place, at))
+            )
 
         # In a tracked vehicle, the vehicle's own alert already names them.
         to_send = [c for c in crossings if c.notify] if vin is None else []

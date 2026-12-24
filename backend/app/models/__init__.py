@@ -15,9 +15,11 @@ from app.models.fuel import FuelRecord
 from app.models.garagetracker import (
     AppDevice,
     AppPairCode,
+    ArrivalRule,
     Circle,
     CircleMember,
     DriveSummary,
+    LocationView,
     PersonPlaceEvent,
     PersonPoint,
     PersonPresence,
@@ -26,8 +28,10 @@ from app.models.garagetracker import (
     PlaceEvent,
     PlacePresence,
     SafetyEvent,
+    ShareLink,
     UserMapProfile,
     VehicleLastDriver,
+    WeatherNotice,
 )
 from app.models.hours import HoursRecord
 from app.models.insurance import (
@@ -161,4 +165,8 @@ __all__ = [
     "CircleMember",
     "DriveSummary",
     "SafetyEvent",
+    "WeatherNotice",
+    "ShareLink",
+    "LocationView",
+    "ArrivalRule",
 ]

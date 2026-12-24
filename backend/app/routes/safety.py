@@ -449,17 +449,46 @@ async def delete_circle(
 # MARK: - Alert settings
 
 
+#: On/off family settings, with their defaults (besides the speed alert).
+FAMILY_SWITCHES = {
+    "notify_safety_alerts": True,
+    "notify_low_battery": True,
+    "notify_place_alerts": True,
+    "notify_arrival_alerts": True,
+    "notify_weather_alerts": True,
+    "privacy_allow_pause": True,
+    "privacy_allow_area": True,
+    "privacy_view_log": True,
+    "privacy_guest_links": True,
+}
+
+
 class SafetySettings(BaseModel):
     #: Alert when someone drives faster than this; 0 for off.
     speed_alert_kmh: float = 0
     notify_safety_alerts: bool = True
     notify_low_battery: bool = True
+    notify_place_alerts: bool = True
+    notify_arrival_alerts: bool = True
+    notify_weather_alerts: bool = True
+    privacy_allow_pause: bool = True
+    privacy_allow_area: bool = True
+    privacy_view_log: bool = True
+    privacy_guest_links: bool = True
 
 
 class SafetySettingsIn(BaseModel):
     speed_alert_kmh: float = Field(ge=0, le=300)
     notify_safety_alerts: bool
     notify_low_battery: bool
+    #: The rest are optional: left out means unchanged.
+    notify_place_alerts: bool | None = None
+    notify_arrival_alerts: bool | None = None
+    notify_weather_alerts: bool | None = None
+    privacy_allow_pause: bool | None = None
+    privacy_allow_area: bool | None = None
+    privacy_view_log: bool | None = None
+    privacy_guest_links: bool | None = None
 
 
 async def _read_settings(db: AsyncSession) -> SafetySettings:
@@ -470,11 +499,11 @@ async def _read_settings(db: AsyncSession) -> SafetySettings:
         speed = float(raw.value) if raw is not None and raw.value else 0.0
     except ValueError:
         speed = 0.0
-    return SafetySettings(
-        speed_alert_kmh=speed,
-        notify_safety_alerts=await SettingsService.get_bool(db, "notify_safety_alerts", True),
-        notify_low_battery=await SettingsService.get_bool(db, "notify_low_battery", True),
-    )
+    switches = {
+        key: await SettingsService.get_bool(db, key, default)
+        for key, default in FAMILY_SWITCHES.items()
+    }
+    return SafetySettings(speed_alert_kmh=speed, **switches)
 
 
 @router.get("/api/safety/settings", response_model=SafetySettings)
@@ -495,11 +524,11 @@ async def set_safety_settings(
 
     if not acts_as_admin(current_user):
         raise HTTPException(status_code=403, detail="Only an admin can change alert settings")
-    values = {
-        "speed_alert_kmh": str(round(payload.speed_alert_kmh, 1)),
-        "notify_safety_alerts": "true" if payload.notify_safety_alerts else "false",
-        "notify_low_battery": "true" if payload.notify_low_battery else "false",
-    }
+    values = {"speed_alert_kmh": str(round(payload.speed_alert_kmh, 1))}
+    for key in FAMILY_SWITCHES:
+        value = getattr(payload, key)
+        if value is not None:
+            values[key] = "true" if value else "false"
     for key, value in values.items():
         await SettingsService.set(db, key, value)
     await db.commit()

@@ -56,6 +56,9 @@ EVENT_SETTINGS_MAP = {
     # GarageTracker: SOS, possible crash, check-in, speeding; and low battery
     "safety_alert": ("ntfy_enabled", "notify_safety_alerts"),
     "low_battery": ("ntfy_enabled", "notify_low_battery"),
+    # GarageTracker: someone didn't arrive / missed a curfew; severe weather
+    "arrival_alert": ("ntfy_enabled", "notify_arrival_alerts"),
+    "weather_alert": ("ntfy_enabled", "notify_weather_alerts"),
 }
 
 # Priority mapping for different event types
@@ -75,6 +78,8 @@ EVENT_PRIORITY_MAP = {
     "place_alert": "default",
     "safety_alert": "high",
     "low_battery": "default",
+    "arrival_alert": "high",
+    "weather_alert": "high",
 }
 
 # Tags mapping for different event types (emoji names for ntfy)
@@ -94,6 +99,8 @@ EVENT_TAGS_MAP = {
     "place_alert": ["round_pushpin", "car"],
     "safety_alert": ["rotating_light", "sos"],
     "low_battery": ["battery", "warning"],
+    "arrival_alert": ["clock", "house"],
+    "weather_alert": ["cloud_with_lightning_and_rain", "warning"],
 }
 
 

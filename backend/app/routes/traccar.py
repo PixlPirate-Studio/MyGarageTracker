@@ -65,9 +65,21 @@ async def _ingest(params: Mapping[str, str], db: AsyncSession) -> Response:
     link = await db.get(PhoneTrackerDriver, device.device_id)
     people = PersonTrackingService(db)
 
-    # Does this report also count as the vehicle's position?
-    follow = bool(device.vin) and await people.should_follow_vehicle(
-        link, device.vin or "", position.speed_kmh, timestamp
+    # Does this report also count as the vehicle's position? Not while its
+    # carrier has paused or is sharing their area only: the vehicle would
+    # give them away.
+    hidden = False
+    if link is not None:
+        from app.services.privacy_service import sharing_state
+
+        state = await sharing_state(db, link.user_id)
+        hidden = state.paused or state.approximate
+    follow = (
+        bool(device.vin)
+        and not hidden
+        and await people.should_follow_vehicle(
+            link, device.vin or "", position.speed_kmh, timestamp
+        )
     )
 
     # GarageTracker: the person carrying the phone always gets the point.

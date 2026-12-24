@@ -55,6 +55,7 @@ from app.models.vendor import Vendor
 from app.models.warranty import WarrantyRecord
 from app.routes.oidc import OIDCAdminConfig
 from app.routes.places import PlaceIn
+from app.routes.privacy import ArrivalRuleIn
 from app.routes.profile import MarkerUpdate, MyTrackerVehicle, NameUpdate, SharingUpdate
 from app.routes.safety import CircleIn, SafetySettingsIn
 from app.routes.tracking import PhoneTrackerDriverUpdate
@@ -226,7 +227,8 @@ EXEMPT: dict[type[BaseModel], str] = {
     NameUpdate: "a single field where null means use the account name",
     MyTrackerVehicle: "a single field where null means no vehicle",
     CircleIn: "one required name; there is nothing to keep",
-    SafetySettingsIn: "every field is required; the form always sends all three",
+    SafetySettingsIn: "the first three are required; the rest are optional switches, left out = unchanged",
+    ArrivalRuleIn: "the app always sends the whole rule; there is nothing to keep",
 }
 
 #: NOT NULL columns where a null body value has a documented meaning.

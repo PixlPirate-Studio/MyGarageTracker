@@ -109,6 +109,11 @@ class LivePerson(BaseModel):
     at_place: str | None = None
     #: The vehicle their last report also counted for, if any.
     in_vin: str | None = None
+    #: They paused sharing: the position is only a rough area from before.
+    paused: bool = False
+    paused_until: datetime | None = None
+    #: Only their rough area (about 2 km) is shared right now.
+    approximate: bool = False
 
 
 class LivePositionsResponse(BaseModel):
@@ -370,20 +375,44 @@ async def _live_people(db: AsyncSession, current_user: User | None) -> list[Live
         )
     ).all():
         places_now.setdefault(row.user_id, row.name)
-    return [
-        LivePerson(
-            driver=Driver.from_info(infos[uid], point.timestamp),
-            latitude=point.latitude,
-            longitude=point.longitude,
-            timestamp=point.timestamp,
-            speed_kmh=point.speed_kmh,
-            battery_pct=point.battery_pct,
-            at_place=places_now.get(uid),
-            in_vin=point.vin,
+    from app.services.privacy_service import (
+        FOREVER,
+        Sharing,
+        record_views,
+        round_area,
+        sharing_states,
+    )
+
+    states = await sharing_states(db, set(latest))
+    await record_views(db, current_user.id if current_user else None, set(latest))
+    out = []
+    for uid, point in latest.items():
+        if uid not in infos:
+            continue
+        state = states.get(uid, Sharing())
+        hidden = state.paused or state.approximate
+        out.append(
+            LivePerson(
+                driver=Driver.from_info(infos[uid], point.timestamp),
+                latitude=round_area(point.latitude) if hidden else point.latitude,
+                longitude=round_area(point.longitude) if hidden else point.longitude,
+                timestamp=point.timestamp,
+                speed_kmh=None if hidden else point.speed_kmh,
+                battery_pct=point.battery_pct,
+                at_place=None if hidden else places_now.get(uid),
+                in_vin=None if hidden else point.vin,
+                paused=state.paused,
+                paused_until=(
+                    state.paused_until
+                    if state.paused_until is not None and state.paused_until < FOREVER
+                    else None
+                ),
+                approximate=hidden,
+            )
         )
-        for uid, point in latest.items()
-        if uid in infos
-    ]
+    if current_user is not None:
+        await db.commit()
+    return out
 
 
 @router.post("/api/tracking/browser-ping", status_code=204)

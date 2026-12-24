@@ -180,3 +180,4 @@ migrations must swallow their own operational errors.
 | `902_garagetracker_people` | **FATAL**: GarageTracker: people tracking (Life360-style location history). |
 | `903_garagetracker_display_name` | **FATAL**: GarageTracker: a display name separate from the login. |
 | `904_garagetracker_marker_image` | **FATAL**: GarageTracker: your own map icon. |
+| `905_garagetracker_privacy_and_schedules` | **FATAL**: GarageTracker: pausing and area-only sharing, and place alert schedules. |
