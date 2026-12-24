@@ -27,6 +27,8 @@ final class AppModel {
     private(set) var live = LiveResponse(positions: [], serverTime: Date(), drivers: [:], people: [])
     private(set) var vehicles: [GarageVehicle] = []
     private(set) var profile: Profile?
+    /// "Connected to garage.example.com", shown briefly after connecting.
+    var connectedMessage: String?
     /// Saved places (Home, Work...) from the family server.
     private(set) var places: [Place] = []
     private(set) var lastRefresh: Date?
@@ -204,6 +206,12 @@ final class AppModel {
         configureTracking()
         phase = .ready
         await refresh()
+        let host = server.host() ?? server.absoluteString
+        if let name = profile?.name, !name.isEmpty {
+            connectedMessage = "Connected to \(host) as \(name)"
+        } else {
+            connectedMessage = "Connected to \(host)"
+        }
     }
 
     func startDemo() {

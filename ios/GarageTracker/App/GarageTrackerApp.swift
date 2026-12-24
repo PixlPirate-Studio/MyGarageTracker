@@ -48,6 +48,20 @@ struct RootView: View {
             let cars = (try? app.localStore.mainContext.fetch(FetchDescriptor<Car>())) ?? []
             await Recalls.checkDue(cars)
         }
+        // "Connected to ..." after connecting to a family server.
+        .overlay(alignment: .top) {
+            if let message = app.connectedMessage {
+                ConnectedBanner(message: message)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .task {
+                        try? await Task.sleep(for: .seconds(4))
+                        withAnimation { app.connectedMessage = nil }
+                    }
+                    .onTapGesture { withAnimation { app.connectedMessage = nil } }
+            }
+        }
+        .animation(.spring(duration: 0.4), value: app.connectedMessage)
+        .sensoryFeedback(.success, trigger: app.connectedMessage) { _, new in new != nil }
         // A possible crash: ask "Are you OK?" over everything.
         .fullScreenCover(isPresented: crashBinding) {
             CrashAlertView()
@@ -89,5 +103,34 @@ struct MainTabs: View {
             SettingsScreen()
                 .tabItem { Label("Settings", systemImage: "gearshape.fill") }
         }
+    }
+}
+
+/// A green "Connected" card that drops in at the top for a few seconds.
+struct ConnectedBanner: View {
+    let message: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.title2)
+                .foregroundStyle(.white)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Connected")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                Text(message)
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.9))
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .background(.green.gradient, in: RoundedRectangle(cornerRadius: 18))
+        .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+        .padding(.horizontal)
+        .padding(.top, 6)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isStaticText)
     }
 }

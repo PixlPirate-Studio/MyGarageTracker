@@ -4,6 +4,7 @@ import VisionKit
 
 /// Type your server's address and sign in, or scan the QR code from the website.
 struct ConnectView: View {
+    @Environment(\.dismiss) private var dismissConnect
     @Environment(AppModel.self) private var app
 
     private enum Step { case address, signIn }
@@ -147,6 +148,7 @@ struct ConnectView: View {
         defer { busy = false }
         do {
             try await app.pair(link)
+            dismissConnect()
         } catch {
             self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
@@ -160,6 +162,7 @@ struct ConnectView: View {
         do {
             try await app.signIn(server: server, username: username, password: password)
             password = ""
+            dismissConnect()
         } catch {
             self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
