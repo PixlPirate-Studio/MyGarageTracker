@@ -11,6 +11,7 @@ struct CarDetailView: View {
 
     @State private var sheet: Sheet?
     @State private var confirmDelete = false
+    @AppStorage(FeatureFlag.recalls.key) private var recallsOn = true
 
     enum Sheet: Identifiable {
         case edit, service, fuel, reminder
@@ -77,6 +78,10 @@ struct CarDetailView: View {
                 Text("Reminders")
             } footer: {
                 if !car.openReminders.isEmpty { Text("Swipe left on a reminder to mark it done.") }
+            }
+
+            if recallsOn {
+                RecallsSection(car: car)
             }
 
             Section("Service") {

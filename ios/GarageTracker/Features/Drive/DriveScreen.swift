@@ -35,6 +35,7 @@ struct DriveScreen: View {
         )
     }
     private var obd: OBDManager { app.drive.obd }
+    @AppStorage(FeatureFlag.mileageLog.key) private var mileageLogOn = true
 
     var body: some View {
         NavigationStack {
@@ -59,6 +60,17 @@ struct DriveScreen: View {
                     }
                 } footer: {
                     Text("Each drive gets a score out of 100. Hard braking, fast starts, speeding and using your phone while moving lower it.")
+                }
+                if mileageLogOn && !trips.isEmpty {
+                    Section {
+                        NavigationLink {
+                            MileageLogView()
+                        } label: {
+                            Label("Mileage log", systemImage: "list.bullet.rectangle")
+                        }
+                    } footer: {
+                        Text("Mark drives as business or personal, then export a log for taxes or work.")
+                    }
                 }
                 if !trips.isEmpty {
                     Section("Trips") {
@@ -301,6 +313,8 @@ struct DonglePairingView: View {
 struct TripRow: View {
     let trip: Trip
     var showCar = false
+    @AppStorage(FeatureFlag.driveCost.key) private var costOn = true
+    @AppStorage(FeatureFlag.mileageLog.key) private var mileageLogOn = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -315,12 +329,17 @@ struct TripRow: View {
         if let fuel = trip.fuelUsedLiters, fuel > 0, trip.distanceKm > 0 {
             parts.append(Format.economy(lPer100km: fuel / trip.distanceKm * 100))
         }
+        if costOn, let cost = trip.fuelCost { parts.append(Units.money(cost)) }
+        if mileageLogOn, !trip.purpose.isEmpty { parts.append(trip.purpose.capitalized) }
         return parts.joined(separator: " · ")
     }
 }
 
 struct TripDetailView: View {
-    let trip: Trip
+    @Bindable var trip: Trip
+    @Environment(\.modelContext) private var context
+    @AppStorage(FeatureFlag.driveCost.key) private var costOn = true
+    @AppStorage(FeatureFlag.mileageLog.key) private var mileageLogOn = true
 
     var body: some View {
         let points = trip.route.compactMap { p -> CLLocationCoordinate2D? in
@@ -358,6 +377,23 @@ struct TripDetailView: View {
                         LabeledContent("Economy", value: Format.economy(lPer100km: fuel / trip.distanceKm * 100))
                     }
                 }
+                if costOn, let cost = trip.fuelCost {
+                    LabeledContent("Fuel cost (about)", value: Units.money(cost))
+                }
+            }
+            if mileageLogOn {
+                Section {
+                    Picker("Drive type", selection: $trip.purpose) {
+                        Text("Not marked").tag("")
+                        Text("Business").tag("business")
+                        Text("Personal").tag("personal")
+                    }
+                    LabeledField("Note", prompt: "Optional, like the client or job", text: $trip.note)
+                } header: {
+                    Text("Mileage log")
+                }
+                .onChange(of: trip.purpose) { try? context.save() }
+                .onChange(of: trip.note) { try? context.save() }
             }
         }
         .navigationTitle("Trip")

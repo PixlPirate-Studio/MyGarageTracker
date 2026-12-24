@@ -240,3 +240,33 @@ struct LabeledField: View {
         .padding(.vertical, 2)
     }
 }
+
+/// Features people can turn off in Settings > Features (this phone only).
+enum FeatureFlag: String, CaseIterable, Identifiable {
+    case timeline, mileageLog, driveCost, recalls, onMyWay
+
+    var id: String { rawValue }
+    var key: String { "feature.\(rawValue)" }
+
+    var title: String {
+        switch self {
+        case .timeline: return "Day timelines"
+        case .mileageLog: return "Mileage log for taxes"
+        case .driveCost: return "Fuel cost of each drive"
+        case .recalls: return "Recall alerts"
+        case .onMyWay: return "\"On my way\" button"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .timeline: return "Each person's stops for the day, like Home, then Work at 8:12."
+        case .mileageLog: return "Mark drives as business or personal, and export a log."
+        case .driveCost: return "Roughly what each drive cost in fuel, from your fill-ups."
+        case .recalls: return "Checks your vehicles for safety recalls (US government list) about once a week."
+        case .onMyWay: return "Tell your family you're heading somewhere, with when you'll get there."
+        }
+    }
+
+    var isOn: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+}

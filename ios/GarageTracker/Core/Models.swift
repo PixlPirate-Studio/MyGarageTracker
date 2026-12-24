@@ -122,16 +122,35 @@ struct LivePerson: Decodable, Identifiable, Hashable {
     let batteryPct: Double?
     let atPlace: String?
     let inVin: String?
+    /// They paused sharing; the spot is only a rough area from before.
+    var paused: Bool? = nil
+    var pausedUntil: Date? = nil
+    /// Only their rough area (about 2 km / 1 mi) is shared.
+    var approximate: Bool? = nil
 
     var id: Int { driver.userId }
     var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
+    var isPaused: Bool { paused ?? false }
+    var isApproximate: Bool { approximate ?? false }
+
+    /// "Paused until 6:30 PM", "Rough area", or nil when sharing normally.
+    var privacyNote: String? {
+        if isPaused {
+            if let pausedUntil {
+                return "Paused until \(pausedUntil.formatted(date: .omitted, time: .shortened))"
+            }
+            return "Paused sharing"
+        }
+        return isApproximate ? "Rough area only" : nil
+    }
 
     enum CodingKeys: String, CodingKey {
-        case driver, latitude, longitude, timestamp
+        case driver, latitude, longitude, timestamp, paused, approximate
         case speedKmh = "speed_kmh"
         case batteryPct = "battery_pct"
         case atPlace = "at_place"
         case inVin = "in_vin"
+        case pausedUntil = "paused_until"
     }
 }
 
@@ -393,7 +412,40 @@ struct HistoryDay: Decodable {
         let longitude: Double
     }
 
-    let points: [Point]
+    /// A place someone stayed a while.
+    struct Stop: Decodable, Hashable, Identifiable {
+        let latitude: Double
+        let longitude: Double
+        let startedAt: Date
+        let endedAt: Date
+        let placeName: String?
+
+        var id: Date { startedAt }
+        var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
+
+        enum CodingKeys: String, CodingKey {
+            case latitude, longitude
+            case startedAt = "started_at"
+            case endedAt = "ended_at"
+            case placeName = "place_name"
+        }
+    }
+
+    var points: [Point]
+    var stops: [Stop] = []
+
+    enum CodingKeys: String, CodingKey { case points, stops }
+
+    init(points: [Point], stops: [Stop]) {
+        self.points = points
+        self.stops = stops
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        points = try c.decode([Point].self, forKey: .points)
+        stops = try c.decodeIfPresent([Stop].self, forKey: .stops) ?? []
+    }
 }
 
 /// GET /api/circles
@@ -424,12 +476,64 @@ struct Place: Codable, Hashable, Identifiable {
     var longitude: Double
     var radiusM: Int
     var notify: Bool
+    /// Days alerts are sent, Monday first ("1111100" = weekdays); nil = every day.
+    var alertDays: String? = nil
+    /// Alerts only between these (minutes after midnight); nil = all day.
+    var alertStartMin: Int? = nil
+    var alertEndMin: Int? = nil
 
     var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
+
+    var scheduleText: String? {
+        guard notify else { return nil }
+        var parts: [String] = []
+        if let days = alertDays { parts.append(Weekdays.describe(days)) }
+        if let start = alertStartMin, let end = alertEndMin {
+            parts.append("\(Weekdays.clock(start))–\(Weekdays.clock(end))")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    }
 
     enum CodingKeys: String, CodingKey {
         case id, name, latitude, longitude, notify
         case radiusM = "radius_m"
+        case alertDays = "alert_days"
+        case alertStartMin = "alert_start_min"
+        case alertEndMin = "alert_end_min"
+    }
+}
+
+/// Helpers for "1111100"-style day strings (Monday first) and clock minutes.
+enum Weekdays {
+    static let short = ["M", "T", "W", "T", "F", "S", "S"]
+    static let names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+    static func describe(_ days: String) -> String {
+        switch days {
+        case "1111111": return "Every day"
+        case "1111100": return "Weekdays"
+        case "0000011": return "Weekends"
+        default:
+            let picked = zip(days, names).filter { $0.0 == "1" }.map(\.1)
+            return picked.isEmpty ? "Never" : picked.joined(separator: ", ")
+        }
+    }
+
+    static func clock(_ minute: Int) -> String {
+        var parts = DateComponents()
+        parts.hour = minute / 60
+        parts.minute = minute % 60
+        let date = Calendar.current.date(from: parts) ?? Date()
+        return date.formatted(date: .omitted, time: .shortened)
+    }
+
+    static func date(_ minute: Int) -> Date {
+        Calendar.current.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: Date()) ?? Date()
+    }
+
+    static func minute(_ date: Date) -> Int {
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
     }
 }
 
@@ -476,15 +580,150 @@ struct Invite: Decodable, Hashable, Identifiable {
     }
 }
 
-/// GET/PUT /api/safety/settings
+/// GET/PUT /api/safety/settings: the family's alert and privacy switches.
 struct FamilyAlertSettings: Codable, Hashable {
     var speedAlertKmh: Double
     var notifySafetyAlerts: Bool
     var notifyLowBattery: Bool
+    var notifyPlaceAlerts = true
+    var notifyArrivalAlerts = true
+    var notifyWeatherAlerts = true
+    var allowPause = true
+    var allowArea = true
+    var viewLog = true
+    var guestLinks = true
+
+    init(speedAlertKmh: Double, notifySafetyAlerts: Bool, notifyLowBattery: Bool) {
+        self.speedAlertKmh = speedAlertKmh
+        self.notifySafetyAlerts = notifySafetyAlerts
+        self.notifyLowBattery = notifyLowBattery
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        speedAlertKmh = try c.decodeIfPresent(Double.self, forKey: .speedAlertKmh) ?? 0
+        notifySafetyAlerts = try c.decodeIfPresent(Bool.self, forKey: .notifySafetyAlerts) ?? true
+        notifyLowBattery = try c.decodeIfPresent(Bool.self, forKey: .notifyLowBattery) ?? true
+        notifyPlaceAlerts = try c.decodeIfPresent(Bool.self, forKey: .notifyPlaceAlerts) ?? true
+        notifyArrivalAlerts = try c.decodeIfPresent(Bool.self, forKey: .notifyArrivalAlerts) ?? true
+        notifyWeatherAlerts = try c.decodeIfPresent(Bool.self, forKey: .notifyWeatherAlerts) ?? true
+        allowPause = try c.decodeIfPresent(Bool.self, forKey: .allowPause) ?? true
+        allowArea = try c.decodeIfPresent(Bool.self, forKey: .allowArea) ?? true
+        viewLog = try c.decodeIfPresent(Bool.self, forKey: .viewLog) ?? true
+        guestLinks = try c.decodeIfPresent(Bool.self, forKey: .guestLinks) ?? true
+    }
+
+    var body: [String: Any?] {
+        [
+            "speed_alert_kmh": speedAlertKmh,
+            "notify_safety_alerts": notifySafetyAlerts,
+            "notify_low_battery": notifyLowBattery,
+            "notify_place_alerts": notifyPlaceAlerts,
+            "notify_arrival_alerts": notifyArrivalAlerts,
+            "notify_weather_alerts": notifyWeatherAlerts,
+            "privacy_allow_pause": allowPause,
+            "privacy_allow_area": allowArea,
+            "privacy_view_log": viewLog,
+            "privacy_guest_links": guestLinks,
+        ]
+    }
 
     enum CodingKeys: String, CodingKey {
         case speedAlertKmh = "speed_alert_kmh"
         case notifySafetyAlerts = "notify_safety_alerts"
         case notifyLowBattery = "notify_low_battery"
+        case notifyPlaceAlerts = "notify_place_alerts"
+        case notifyArrivalAlerts = "notify_arrival_alerts"
+        case notifyWeatherAlerts = "notify_weather_alerts"
+        case allowPause = "privacy_allow_pause"
+        case allowArea = "privacy_allow_area"
+        case viewLog = "privacy_view_log"
+        case guestLinks = "privacy_guest_links"
     }
 }
+
+/// GET/POST /api/privacy/me
+struct PrivacyState: Decodable, Hashable {
+    var paused = false
+    var pausedUntil: Date?
+    var approximate = false
+    var approxUntil: Date?
+    var canPause = true
+    var canShareArea = true
+    var guestLinks = true
+    var viewLog = true
+
+    enum CodingKeys: String, CodingKey {
+        case paused, approximate
+        case pausedUntil = "paused_until"
+        case approxUntil = "approx_until"
+        case canPause = "can_pause"
+        case canShareArea = "can_share_area"
+        case guestLinks = "guest_links"
+        case viewLog = "view_log"
+    }
+}
+
+/// GET /api/privacy/views
+struct LocationViewer: Decodable, Hashable, Identifiable {
+    let userId: Int
+    let name: String
+    let avatarUrl: String?
+    let lastAt: Date
+    let times: Int
+
+    var id: Int { userId }
+
+    enum CodingKeys: String, CodingKey {
+        case name, times
+        case userId = "user_id"
+        case avatarUrl = "avatar_url"
+        case lastAt = "last_at"
+    }
+}
+
+/// /api/privacy/links
+struct GuestLink: Decodable, Hashable, Identifiable {
+    let id: Int
+    let label: String
+    let createdAt: Date
+    let expiresAt: Date
+    let path: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, label, path
+        case createdAt = "created_at"
+        case expiresAt = "expires_at"
+    }
+}
+
+/// /api/arrival-rules: "Alert if Sam isn't at School by 8:00 on weekdays",
+/// or a curfew ("be_at").
+struct ArrivalRule: Codable, Hashable, Identifiable {
+    var id: Int
+    var userId: Int
+    var placeId: Int
+    var kind: String
+    var days: String
+    var minute: Int
+    var enabled: Bool
+    var personName: String
+    var placeName: String
+
+    var isCurfew: Bool { kind == "be_at" }
+
+    var summary: String {
+        isCurfew
+            ? "Curfew: \(personName) at \(placeName) at \(Weekdays.clock(minute))"
+            : "\(personName) at \(placeName) by \(Weekdays.clock(minute))"
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, kind, days, minute, enabled
+        case userId = "user_id"
+        case placeId = "place_id"
+        case personName = "person_name"
+        case placeName = "place_name"
+    }
+}
+

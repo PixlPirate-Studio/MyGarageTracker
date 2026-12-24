@@ -24,6 +24,7 @@ struct SettingsScreen: View {
                     serverSection
                 }
                 mapIconSection
+                featuresSection
                 phoneSection
                 aboutSection
                 eraseSection
@@ -137,6 +138,20 @@ struct SettingsScreen: View {
         }
     }
 
+    // MARK: - Features
+
+    @ViewBuilder private var featuresSection: some View {
+        Section {
+            ForEach(FeatureFlag.allCases) { flag in
+                FeatureToggle(flag: flag)
+            }
+        } header: {
+            Text("Features")
+        } footer: {
+            Text("Turn off anything you don't use. These are for this phone only; family-wide options are under Map > Family.")
+        }
+    }
+
     // MARK: - Erase
 
     @ViewBuilder private var eraseSection: some View {
@@ -208,6 +223,11 @@ struct SettingsScreen: View {
     @ViewBuilder private var locationSection: some View {
         let tracking = app.tracking
         Section {
+            NavigationLink {
+                PrivacyScreen()
+            } label: {
+                Label("Pause, area only, guest links", systemImage: "hand.raised")
+            }
             Toggle("Show my location to family", isOn: Binding(
                 get: { app.profile?.shareLocation ?? true },
                 set: { on in Task { do { try await app.setSharing(on) } catch { self.error = message(error) } } }
@@ -348,5 +368,24 @@ struct PrivacyPromiseView: View {
         }
         .navigationTitle("Privacy promise")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct FeatureToggle: View {
+    let flag: FeatureFlag
+    @AppStorage private var on: Bool
+
+    init(flag: FeatureFlag) {
+        self.flag = flag
+        _on = AppStorage(wrappedValue: true, flag.key)
+    }
+
+    var body: some View {
+        Toggle(isOn: $on) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(flag.title)
+                Text(flag.detail).font(.caption).foregroundStyle(.secondary)
+            }
+        }
     }
 }

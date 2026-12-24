@@ -10,6 +10,8 @@ struct FamilyScreen: View {
     @State private var members: [FamilyMember] = []
     @State private var circles: [CircleInfo] = []
     @State private var alerts: FamilyAlertSettings?
+    @State private var rules: [ArrivalRule] = []
+    @State private var newRule: ArrivalRule?
     @State private var error: String?
     @State private var showInvite = false
     @State private var invite: Invite?
@@ -25,8 +27,19 @@ struct FamilyScreen: View {
                 if hasFamily {
                     peopleSection
                     placesSection
+                    rulesSection
                     circlesSection
-                    if app.isFamilyAdmin, alerts != nil { alertsSection }
+                    Section {
+                        NavigationLink {
+                            PrivacyScreen()
+                        } label: {
+                            Label("My privacy: pause, area only, guest links", systemImage: "hand.raised")
+                        }
+                    }
+                    if app.isFamilyAdmin, alerts != nil {
+                        alertsSection
+                        privacySwitchesSection
+                    }
                 } else {
                     noServerSection
                 }
@@ -57,6 +70,11 @@ struct FamilyScreen: View {
             }
             .sheet(item: $newPlace) { place in
                 PlaceEditView(place: place, isNew: true)
+            }
+            .sheet(item: $newRule, onDismiss: { Task { await load() } }) { rule in
+                NavigationStack {
+                    ArrivalRuleEditView(rule: rule, isNew: true, members: members)
+                }
             }
             .alert("New circle", isPresented: $newCircle) {
                 TextField("Name", text: $newCircleName)
@@ -131,7 +149,7 @@ struct FamilyScreen: View {
                             .frame(width: 28)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(place.name)
-                            Text(place.notify ? "Arrive and leave alerts" : "No alerts")
+                            Text(place.notify ? (place.scheduleText.map { "Alerts: \($0)" } ?? "Arrive and leave alerts") : "No alerts")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -148,6 +166,70 @@ struct FamilyScreen: View {
         } footer: {
             Text("Home, Work, School... You get an alert when someone arrives or leaves, and the map says \"Sam at Home\".")
         }
+    }
+
+    private var rulesSection: some View {
+        Section {
+            ForEach(rules) { rule in
+                NavigationLink {
+                    ArrivalRuleEditView(rule: rule, isNew: false, members: members)
+                        .onDisappear { Task { await load() } }
+                } label: {
+                    HStack {
+                        Image(systemName: rule.isCurfew ? "moon.fill" : "clock.fill")
+                            .foregroundStyle(rule.enabled ? Color.accentColor : .secondary)
+                            .frame(width: 28)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(rule.isCurfew
+                                ? "\(rule.personName) at \(rule.placeName) by \(Weekdays.clock(rule.minute))"
+                                : "\(rule.personName) at \(rule.placeName) by \(Weekdays.clock(rule.minute))")
+                            Text((rule.isCurfew ? "Curfew · " : "Arrival · ") + Weekdays.describe(rule.days) + (rule.enabled ? "" : " · Off"))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            Button {
+                guard let place = app.places.first, let person = members.first(where: { !$0.isYou }) ?? members.first else { return }
+                newRule = ArrivalRule(id: 0, userId: person.userId, placeId: place.id, kind: "arrive_by", days: "1111100", minute: 8 * 60, enabled: true, personName: person.name, placeName: place.name)
+            } label: {
+                Label("Add an arrival or curfew alert", systemImage: "alarm")
+            }
+            .disabled(app.places.isEmpty || members.isEmpty)
+        } header: {
+            Text("Arrival and curfew alerts")
+        } footer: {
+            Text(app.places.isEmpty
+                ? "Add a place first, like School or Home."
+                : "\"Jordan isn't at School by 8:00\" or \"Jordan isn't Home by 10 PM\". You only hear about it when something's off.")
+        }
+    }
+
+    @ViewBuilder private var privacySwitchesSection: some View {
+        if let current = alerts {
+            Section {
+                Toggle("People can pause sharing", isOn: switchBinding(current, \.allowPause))
+                Toggle("People can share their area only", isOn: switchBinding(current, \.allowArea))
+                Toggle("Show people who looked at them", isOn: switchBinding(current, \.viewLog))
+                Toggle("Guest links", isOn: switchBinding(current, \.guestLinks))
+            } header: {
+                Text("Family privacy options")
+            } footer: {
+                Text("Turn off anything your family shouldn't use. These apply to everyone in the family.")
+            }
+        }
+    }
+
+    private func switchBinding(_ current: FamilyAlertSettings, _ key: WritableKeyPath<FamilyAlertSettings, Bool>) -> Binding<Bool> {
+        Binding(
+            get: { current[keyPath: key] },
+            set: { value in
+                var next = current
+                next[keyPath: key] = value
+                saveAlerts(next)
+            }
+        )
     }
 
     private var circlesSection: some View {
@@ -195,10 +277,13 @@ struct FamilyScreen: View {
                     get: { current.notifyLowBattery },
                     set: { var next = current; next.notifyLowBattery = $0; saveAlerts(next) }
                 ))
+                Toggle("Arrive and leave alerts", isOn: switchBinding(current, \.notifyPlaceAlerts))
+                Toggle("Arrival and curfew alerts", isOn: switchBinding(current, \.notifyArrivalAlerts))
+                Toggle("Severe weather alerts", isOn: switchBinding(current, \.notifyWeatherAlerts))
             } header: {
                 Text("Family alerts")
             } footer: {
-                Text("For everyone in the family. Alerts go to the phones set up in your server's notification settings (ntfy and others).")
+                Text("For everyone in the family. Severe weather alerts are tornado, flood and similar warnings from the US National Weather Service for wherever each person is. Alerts go to the phones set up in your server's notification settings (ntfy and others).")
             }
         }
     }
@@ -214,6 +299,7 @@ struct FamilyScreen: View {
             self.error = errorText(error)
         }
         circles = await app.circles()
+        rules = (try? await app.arrivalRules()) ?? []
         if app.isFamilyAdmin { alerts = try? await app.alertSettings() }
     }
 
@@ -444,6 +530,41 @@ struct PlaceEditView: View {
                 LabeledField("Name", prompt: "Like Home, Work or School", text: $place.name)
                 Toggle("Arrive and leave alerts", isOn: $place.notify)
             }
+            if place.notify {
+                Section {
+                    Toggle("Only on some days", isOn: Binding(
+                        get: { place.alertDays != nil },
+                        set: { place.alertDays = $0 ? "1111100" : nil }
+                    ))
+                    if place.alertDays != nil {
+                        DaysPicker(days: Binding(
+                            get: { place.alertDays ?? "1111111" },
+                            set: { place.alertDays = $0 }
+                        ))
+                    }
+                    Toggle("Only at certain times", isOn: Binding(
+                        get: { place.alertStartMin != nil },
+                        set: { on in
+                            place.alertStartMin = on ? 7 * 60 : nil
+                            place.alertEndMin = on ? 16 * 60 : nil
+                        }
+                    ))
+                    if let start = place.alertStartMin, let end = place.alertEndMin {
+                        DatePicker("From", selection: Binding(
+                            get: { Weekdays.date(start) },
+                            set: { place.alertStartMin = Weekdays.minute($0) }
+                        ), displayedComponents: .hourAndMinute)
+                        DatePicker("To", selection: Binding(
+                            get: { Weekdays.date(end) },
+                            set: { place.alertEndMin = Weekdays.minute($0) }
+                        ), displayedComponents: .hourAndMinute)
+                    }
+                } header: {
+                    Text("When to alert")
+                } footer: {
+                    Text("Like School on weekdays, 7 AM to 4 PM. Arrivals are still noted on the map at other times, just without an alert.")
+                }
+            }
             Section {
                 ZStack {
                     Map(position: $camera) {
@@ -626,6 +747,124 @@ private struct CircleEditView: View {
                 circle = try await app.saveCircle(id: circle.id, name: trimmed)
                 await changed()
             } catch { self.error = errorText(error) }
+        }
+    }
+}
+
+// MARK: - Days and arrival rules
+
+/// Seven round day buttons, Monday first, for a "1111100" string.
+struct DaysPicker: View {
+    @Binding var days: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(0..<7, id: \.self) { index in
+                let on = Array(days)[index] == "1"
+                Button {
+                    var chars = Array(days)
+                    chars[index] = on ? "0" : "1"
+                    days = String(chars)
+                } label: {
+                    Text(Weekdays.short[index])
+                        .font(.subheadline.weight(.semibold))
+                        .frame(width: 34, height: 34)
+                        .background(Circle().fill(on ? Color.accentColor : Color.secondary.opacity(0.15)))
+                        .foregroundStyle(on ? .white : .primary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Weekdays.names[index])
+                .accessibilityValue(on ? "On" : "Off")
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 4)
+    }
+}
+
+struct ArrivalRuleEditView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @State var rule: ArrivalRule
+    let isNew: Bool
+    let members: [FamilyMember]
+    @State private var error: String?
+    @State private var working = false
+
+    init(rule: ArrivalRule, isNew: Bool, members: [FamilyMember]) {
+        _rule = State(initialValue: rule)
+        self.isNew = isNew
+        self.members = members
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Kind", selection: $rule.kind) {
+                    Text("Arrival").tag("arrive_by")
+                    Text("Curfew").tag("be_at")
+                }
+                .pickerStyle(.segmented)
+                Picker("Who", selection: $rule.userId) {
+                    ForEach(members) { member in
+                        Text(member.isYou ? "\(member.name) (you)" : member.name).tag(member.userId)
+                    }
+                }
+                Picker(rule.isCurfew ? "Be at" : "Get to", selection: $rule.placeId) {
+                    ForEach(app.places) { place in
+                        Text(place.name).tag(place.id)
+                    }
+                }
+                DatePicker(rule.isCurfew ? "At" : "By", selection: Binding(
+                    get: { Weekdays.date(rule.minute) },
+                    set: { rule.minute = Weekdays.minute($0) }
+                ), displayedComponents: .hourAndMinute)
+            } footer: {
+                Text(rule.isCurfew
+                    ? "You get an alert if they aren't there at that time."
+                    : "You get an alert if they haven't got there by that time.")
+            }
+            Section("Days") {
+                DaysPicker(days: $rule.days)
+            }
+            Section {
+                Toggle("On", isOn: $rule.enabled)
+            }
+            if !isNew {
+                Section {
+                    Button("Delete this alert", role: .destructive) {
+                        Task {
+                            do {
+                                try await app.deleteArrivalRule(rule)
+                                dismiss()
+                            } catch { self.error = errorText(error) }
+                        }
+                    }
+                }
+            }
+            if let error {
+                Section { Text(error).foregroundStyle(.red) }
+            }
+        }
+        .navigationTitle(isNew ? "New alert" : (rule.isCurfew ? "Curfew" : "Arrival alert"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if isNew {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save") {
+                    working = true
+                    Task {
+                        do {
+                            try await app.saveArrivalRule(rule, isNew: isNew)
+                            dismiss()
+                        } catch { self.error = errorText(error) }
+                        working = false
+                    }
+                }
+                .disabled(working || !rule.days.contains("1"))
+            }
         }
     }
 }

@@ -14,6 +14,9 @@ struct SafetyScreen: View {
     @State private var checkInMessage = ""
     @State private var pickingContact = false
     @State private var texting: String?
+    @AppStorage(FeatureFlag.onMyWay.key) private var onMyWayOn = true
+    @AppStorage("onMyWay.auto") private var onMyWayAuto = false
+    @State private var sendingWay = false
 
     private var safety: SafetyCenter { app.safety }
 
@@ -57,6 +60,36 @@ struct SafetyScreen: View {
                     Text("Check in")
                 } footer: {
                     Text("Lets your family know you're here, with your location.")
+                }
+
+                if onMyWayOn && (app.isConnected || app.isDemo) {
+                    Section {
+                        Menu {
+                            ForEach(app.places) { place in
+                                Button(place.name) {
+                                    sendingWay = true
+                                    Task {
+                                        note = await safety.onMyWay(to: place) ?? "Sent: on your way to \(place.name)."
+                                        sendingWay = false
+                                    }
+                                }
+                            }
+                        } label: {
+                            if sendingWay {
+                                ProgressView()
+                            } else {
+                                Label("On my way to...", systemImage: "car.fill")
+                            }
+                        }
+                        .disabled(app.places.isEmpty || sendingWay)
+                        Toggle("Tell family when I head home", isOn: $onMyWayAuto)
+                    } header: {
+                        Text("On my way")
+                    } footer: {
+                        Text(app.places.isEmpty
+                            ? "Add places like Home first (Map > Family)."
+                            : "Sends where you're going and when you'll get there. When you start a drive from a saved place like Work, the switch sends \"Left Work, heading to Home, there about 5:42\" by itself.")
+                    }
                 }
 
                 Section {

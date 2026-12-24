@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import MapKit
 import Observation
 import UserNotifications
 
@@ -172,6 +173,57 @@ final class SafetyCenter {
         } catch {
             return (error as? LocalizedError)?.errorDescription ?? "Couldn't reach your server."
         }
+    }
+
+    // MARK: - On my way
+
+    /// Tell the family you're heading to a place, with when you'll get there.
+    /// Returns an error to show, or nil when it was sent.
+    func onMyWay(to place: Place, leaving: String? = nil) async -> String? {
+        guard let app, let client = app.client, !app.isDemo else {
+            return app?.isDemo == true ? nil : "This goes to your family server. Connect one in Settings."
+        }
+        let spot = await currentLocation()
+        var message = leaving.map { "Left \($0), heading to \(place.name)" } ?? "On my way to \(place.name)"
+        if let spot, let eta = await Self.travelTime(from: spot.coordinate, to: place.coordinate) {
+            let arrive = Date().addingTimeInterval(eta).formatted(date: .omitted, time: .shortened)
+            message += ", there about \(arrive) (\(Int((eta / 60).rounded())) min)"
+        }
+        do {
+            let _: SafetyEvent = try await client.send(
+                "POST", "/api/safety/checkin",
+                body: ["message": message, "latitude": spot?.coordinate.latitude, "longitude": spot?.coordinate.longitude]
+            )
+            await refresh()
+            return nil
+        } catch {
+            return (error as? LocalizedError)?.errorDescription ?? "Couldn't reach your server."
+        }
+    }
+
+    /// Driving time from Apple Maps, in seconds.
+    static func travelTime(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D) async -> TimeInterval? {
+        let request = MKDirections.Request()
+        request.source = MKMapItem(placemark: MKPlacemark(coordinate: from))
+        request.destination = MKMapItem(placemark: MKPlacemark(coordinate: to))
+        request.transportType = .automobile
+        return try? await MKDirections(request: request).calculateETA().expectedTravelTime
+    }
+
+    /// A drive just started: if it started at a place (not Home) and you've
+    /// turned this on, tell the family when you'll be home.
+    func driveStarted() async {
+        guard FeatureFlag.onMyWay.isOn,
+              UserDefaults.standard.bool(forKey: "onMyWay.auto"),
+              let app, app.isConnected,
+              let home = app.places.first(where: { $0.name.localizedCaseInsensitiveContains("home") }),
+              let spot = await currentLocation() else { return }
+        let here = CLLocation(latitude: spot.coordinate.latitude, longitude: spot.coordinate.longitude)
+        guard let from = app.places.first(where: { place in
+            place.id != home.id
+                && here.distance(from: CLLocation(latitude: place.latitude, longitude: place.longitude)) <= Double(place.radiusM) + 100
+        }) else { return }
+        _ = await onMyWay(to: home, leaving: from.name)
     }
 
     /// End your own SOS or crash alert.

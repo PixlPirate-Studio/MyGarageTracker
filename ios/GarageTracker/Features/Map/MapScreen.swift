@@ -275,6 +275,7 @@ enum MapLabel {
     }
 
     static func person(_ person: LivePerson, now: Date = Date()) -> String {
+        if let note = person.privacyNote { return person.driver.firstName + " · " + note }
         let s = status(at: person.timestamp, speedKmh: person.speedKmh, place: person.atPlace, now: now, parked: false)
         return person.driver.firstName + (s.isPlace ? " at " : " · ") + s.text
     }
@@ -433,7 +434,13 @@ private struct PeopleStrip: View {
 
     private func detail(_ person: LivePerson) -> String {
         var parts: [String] = []
-        if let place = person.atPlace { parts.append("At \(place)") } else { parts.append(Format.ago(person.timestamp)) }
+        if let note = person.privacyNote {
+            parts.append(note)
+        } else if let place = person.atPlace {
+            parts.append("At \(place)")
+        } else {
+            parts.append(Format.ago(person.timestamp))
+        }
         if let battery = person.batteryPct { parts.append("\(Int(battery))%") }
         return parts.joined(separator: " · ")
     }

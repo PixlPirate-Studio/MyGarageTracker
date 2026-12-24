@@ -80,6 +80,10 @@ final class AppModel {
         tracking.extraItems = { [weak self] in self?.drive.telemetryItems() ?? [] }
         safety.app = self
         drive.onPossibleCrash = { [weak self] spot in self?.safety.possibleCrash(at: spot) }
+        drive.onTripStarted = { [weak self] in
+            guard let self else { return }
+            Task { await self.safety.driveStarted() }
+        }
         drive.onTripSaved = { [weak self] trip in
             guard let self else { return }
             Task { await self.upload(trip) }
@@ -387,16 +391,29 @@ final class AppModel {
 
     /// A person's route on a day, from the server.
     func history(userId: Int, date: Date) async -> [CLLocationCoordinate2D] {
+        (await historyDay(userId: userId, date: date))?.points.map {
+            CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude)
+        } ?? []
+    }
+
+    /// A person's route and stops for a day.
+    func historyDay(userId: Int, date: Date) async -> HistoryDay? {
         if isDemo {
-            return DemoData.demoRoute.map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) }
+            let points = DemoData.demoRoute.map { HistoryDay.Point(latitude: $0[0], longitude: $0[1]) }
+            let start = Calendar.current.startOfDay(for: date)
+            let stops = [
+                HistoryDay.Stop(latitude: DemoData.home.latitude, longitude: DemoData.home.longitude, startedAt: start, endedAt: start.addingTimeInterval(7.5 * 3600), placeName: "Home"),
+                HistoryDay.Stop(latitude: 39.7905, longitude: -86.1580, startedAt: start.addingTimeInterval(8 * 3600), endedAt: start.addingTimeInterval(16.5 * 3600), placeName: "Work"),
+                HistoryDay.Stop(latitude: 39.7930, longitude: -86.1380, startedAt: start.addingTimeInterval(17 * 3600), endedAt: start.addingTimeInterval(17.75 * 3600), placeName: nil),
+            ]
+            return HistoryDay(points: points, stops: stops)
         }
-        guard let client else { return [] }
+        guard let client else { return nil }
         let day = DateFormatter()
         day.dateFormat = "yyyy-MM-dd"
         let offset = -TimeZone.current.secondsFromGMT(for: date) / 60
         let path = "/api/tracking/history?user_id=\(userId)&date=\(day.string(from: date))&tz_offset_minutes=\(offset)"
-        guard let result: HistoryDay = try? await client.get(path) else { return [] }
-        return result.points.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+        return try? await client.get(path)
     }
 
     /// Circles on the family server.
@@ -442,6 +459,9 @@ final class AppModel {
         let body: [String: Any?] = [
             "name": place.name, "latitude": place.latitude, "longitude": place.longitude,
             "radius_m": place.radiusM, "notify": place.notify,
+            "alert_days": place.alertDays,
+            "alert_start_min": place.alertStartMin,
+            "alert_end_min": place.alertEndMin,
         ]
         let _: Place = isNew
             ? try await client.send("POST", "/api/places", body: body)
@@ -524,11 +544,108 @@ final class AppModel {
 
     func saveAlertSettings(_ settings: FamilyAlertSettings) async throws {
         if isDemo { demoAlerts = settings; return }
-        let _: FamilyAlertSettings = try await requireClient().send("PUT", "/api/safety/settings", body: [
-            "speed_alert_kmh": settings.speedAlertKmh,
-            "notify_safety_alerts": settings.notifySafetyAlerts,
-            "notify_low_battery": settings.notifyLowBattery,
-        ])
+        let _: FamilyAlertSettings = try await requireClient().send("PUT", "/api/safety/settings", body: settings.body)
+    }
+
+    // MARK: - Privacy: pause, area only, guest links, who looked
+
+    @ObservationIgnored private var demoPrivacy = PrivacyState()
+    @ObservationIgnored private var demoLinks: [GuestLink] = []
+    @ObservationIgnored private var demoRules: [ArrivalRule] = [
+        ArrivalRule(id: 1, userId: 3, placeId: 3, kind: "arrive_by", days: "1111100", minute: 8 * 60, enabled: true, personName: "Jordan Rivera", placeName: "School"),
+        ArrivalRule(id: 2, userId: 3, placeId: 1, kind: "be_at", days: "1111111", minute: 22 * 60, enabled: true, personName: "Jordan Rivera", placeName: "Home"),
+    ]
+
+    func privacyState() async throws -> PrivacyState {
+        if isDemo { return demoPrivacy }
+        return try await requireClient().get("/api/privacy/me")
+    }
+
+    /// what: "pause" or "area". minutes: 0 = stop now, -1 = until turned back on.
+    func setPrivacy(_ what: String, minutes: Int) async throws -> PrivacyState {
+        if isDemo {
+            let until: Date? = minutes > 0 ? Date().addingTimeInterval(Double(minutes) * 60) : nil
+            if what == "pause" {
+                demoPrivacy.paused = minutes != 0
+                demoPrivacy.pausedUntil = until
+            } else {
+                demoPrivacy.approximate = minutes != 0
+                demoPrivacy.approxUntil = until
+            }
+            return demoPrivacy
+        }
+        let state: PrivacyState = try await requireClient().send("POST", "/api/privacy/me", body: ["what": what, "minutes": minutes])
+        await refresh()
+        return state
+    }
+
+    func whoLooked(days: Int = 7) async throws -> [LocationViewer] {
+        if isDemo {
+            return [
+                LocationViewer(userId: 2, name: "Sam Rivera", avatarUrl: nil, lastAt: Date().addingTimeInterval(-600), times: 4),
+                LocationViewer(userId: 3, name: "Jordan Rivera", avatarUrl: nil, lastAt: Date().addingTimeInterval(-7_200), times: 1),
+            ]
+        }
+        return try await requireClient().get("/api/privacy/views?days=\(days)")
+    }
+
+    func guestLinks() async throws -> [GuestLink] {
+        if isDemo { return demoLinks.filter { $0.expiresAt > Date() } }
+        return try await requireClient().get("/api/privacy/links")
+    }
+
+    /// Make a guest link; returns it with the full web address to send.
+    func makeGuestLink(hours: Double, label: String) async throws -> (GuestLink, URL) {
+        if isDemo {
+            let link = GuestLink(id: (demoLinks.map(\.id).max() ?? 0) + 1, label: label, createdAt: Date(), expiresAt: Date().addingTimeInterval(hours * 3600), path: "/share/demo")
+            demoLinks.append(link)
+            return (link, URL(string: "https://garage.example.com/share/demo")!)
+        }
+        let link: GuestLink = try await requireClient().send("POST", "/api/privacy/links", body: ["hours": hours, "label": label])
+        guard let path = link.path, let server = serverURL,
+              let url = URL(string: path, relativeTo: server)?.absoluteURL else {
+            throw APIError(status: 0, message: "The server didn't send a link.")
+        }
+        return (link, url)
+    }
+
+    func stopGuestLink(_ link: GuestLink) async throws {
+        if isDemo { demoLinks.removeAll { $0.id == link.id }; return }
+        try await requireClient().sendNoContent("DELETE", "/api/privacy/links/\(link.id)")
+    }
+
+    // MARK: - Arrival and curfew alerts
+
+    func arrivalRules() async throws -> [ArrivalRule] {
+        if isDemo { return demoRules }
+        return try await requireClient().get("/api/arrival-rules")
+    }
+
+    func saveArrivalRule(_ rule: ArrivalRule, isNew: Bool) async throws {
+        if isDemo {
+            var copy = rule
+            copy.personName = (try? await members())?.first { $0.userId == rule.userId }?.name ?? rule.personName
+            copy.placeName = places.first { $0.id == rule.placeId }?.name ?? rule.placeName
+            if isNew {
+                copy.id = (demoRules.map(\.id).max() ?? 0) + 1
+                demoRules.append(copy)
+            } else if let i = demoRules.firstIndex(where: { $0.id == rule.id }) {
+                demoRules[i] = copy
+            }
+            return
+        }
+        let body: [String: Any?] = [
+            "user_id": rule.userId, "place_id": rule.placeId, "kind": rule.kind,
+            "days": rule.days, "minute": rule.minute, "enabled": rule.enabled,
+        ]
+        let _: ArrivalRule = isNew
+            ? try await requireClient().send("POST", "/api/arrival-rules", body: body)
+            : try await requireClient().send("PUT", "/api/arrival-rules/\(rule.id)", body: body)
+    }
+
+    func deleteArrivalRule(_ rule: ArrivalRule) async throws {
+        if isDemo { demoRules.removeAll { $0.id == rule.id }; return }
+        try await requireClient().sendNoContent("DELETE", "/api/arrival-rules/\(rule.id)")
     }
 
     func circles() async -> [CircleInfo] {

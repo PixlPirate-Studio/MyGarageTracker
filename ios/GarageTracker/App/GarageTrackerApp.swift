@@ -42,6 +42,12 @@ struct RootView: View {
                 try? await Task.sleep(for: .seconds(app.isDemo ? 3 : 15))
             }
         }
+        // Weekly recall check for the phone's own vehicles (not in the demo).
+        .task(id: refreshKey) {
+            guard app.phase == .ready, scenePhase == .active, !app.isDemo else { return }
+            let cars = (try? app.localStore.mainContext.fetch(FetchDescriptor<Car>())) ?? []
+            await Recalls.checkDue(cars)
+        }
         // A possible crash: ask "Are you OK?" over everything.
         .fullScreenCover(isPresented: crashBinding) {
             CrashAlertView()

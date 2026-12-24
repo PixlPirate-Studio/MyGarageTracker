@@ -7,6 +7,8 @@ struct PersonDetailView: View {
     let person: LivePerson
 
     @State private var address: String?
+    @State private var stops: [HistoryDay.Stop] = []
+    @AppStorage(FeatureFlag.timeline.key) private var showTimeline = true
     @State private var route: [CLLocationCoordinate2D] = []
     @State private var report: DrivingReport?
 
@@ -21,8 +23,12 @@ struct PersonDetailView: View {
                             Text(status).foregroundStyle(.secondary)
                         }
                     }
+                    if let note = person.privacyNote {
+                        Label(note, systemImage: person.isPaused ? "pause.circle" : "circle.dashed")
+                            .foregroundStyle(.orange)
+                    }
                     if let address {
-                        Label(address, systemImage: "mappin.and.ellipse")
+                        Label(person.privacyNote == nil ? address : "Near \(address)", systemImage: "mappin.and.ellipse")
                     }
                     LabeledContent("Updated", value: Format.ago(person.timestamp))
                     if let battery = person.batteryPct {
@@ -31,13 +37,13 @@ struct PersonDetailView: View {
                                 .foregroundStyle(battery <= 15 ? .red : .primary)
                         }
                     }
-                    Button {
+                    if !person.isPaused { Button {
                         let item = MKMapItem(placemark: MKPlacemark(coordinate: person.coordinate))
                         item.name = person.driver.name
                         item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving])
                     } label: {
                         Label("Directions", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
-                    }
+                    } }
                 }
 
                 Section("Today") {
@@ -56,6 +62,14 @@ struct PersonDetailView: View {
                     }
                 }
 
+                if showTimeline && !stops.isEmpty {
+                    Section("Timeline") {
+                        ForEach(stops) { stop in
+                            TimelineRow(stop: stop, isLast: stop.id == stops.last?.id)
+                        }
+                    }
+                }
+
                 if let report {
                     DrivingReportSection(report: report, title: "Driving, last 7 days")
                 }
@@ -63,8 +77,12 @@ struct PersonDetailView: View {
             .navigationTitle(person.driver.firstName)
             .navigationBarTitleDisplayMode(.inline)
             .task {
-                address = await Self.address(for: person.coordinate)
-                route = await app.history(userId: person.driver.userId, date: Date())
+                address = person.isApproximate
+                    ? await Self.area(for: person.coordinate)
+                    : await Self.address(for: person.coordinate)
+                let day = person.isPaused ? nil : await app.historyDay(userId: person.driver.userId, date: Date())
+                route = day?.points.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) } ?? []
+                stops = day?.stops ?? []
                 report = await app.drivingReport(userId: person.driver.userId)
             }
         }
@@ -74,6 +92,12 @@ struct PersonDetailView: View {
         let full = MapLabel.person(person)
         let first = person.driver.firstName
         return full.hasPrefix(first) ? String(full.dropFirst(first.count)).trimmingCharacters(in: CharacterSet(charactersIn: " ·")).capitalizedFirstLetter : full
+    }
+
+    /// Just the town, for a rough location.
+    static func area(for spot: CLLocationCoordinate2D) async -> String? {
+        let place = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: spot.latitude, longitude: spot.longitude)).first
+        return place?.locality ?? place?.subAdministrativeArea
     }
 
     static func address(for spot: CLLocationCoordinate2D) async -> String? {
@@ -129,4 +153,41 @@ struct DrivingReportSection: View {
 
 extension String {
     var capitalizedFirstLetter: String { prefix(1).uppercased() + dropFirst() }
+}
+
+/// One stop on a day's timeline: "Home · 7:02 – 8:10 AM".
+struct TimelineRow: View {
+    let stop: HistoryDay.Stop
+    let isLast: Bool
+    @State private var name: String?
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(spacing: 0) {
+                Circle().fill(Color.brand).frame(width: 10, height: 10).padding(.top, 5)
+                if !isLast {
+                    Rectangle().fill(Color.brand.opacity(0.3)).frame(width: 2).frame(maxHeight: .infinity)
+                }
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(stop.placeName ?? name ?? "A stop")
+                    .font(.subheadline.weight(.semibold))
+                Text(times)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .task {
+            if stop.placeName == nil { name = await PersonDetailView.address(for: stop.coordinate) }
+        }
+    }
+
+    private var times: String {
+        let start = stop.startedAt.formatted(date: .omitted, time: .shortened)
+        if isLast && Date().timeIntervalSince(stop.endedAt) < 15 * 60 { return "Since \(start)" }
+        let minutes = Int(stop.endedAt.timeIntervalSince(stop.startedAt) / 60)
+        let length = minutes >= 60 ? "\(minutes / 60) hr \(minutes % 60) min" : "\(minutes) min"
+        return "\(start) – \(stop.endedAt.formatted(date: .omitted, time: .shortened)) · \(length)"
+    }
 }

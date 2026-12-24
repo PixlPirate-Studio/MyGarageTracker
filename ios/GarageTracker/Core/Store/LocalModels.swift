@@ -207,6 +207,13 @@ final class Trip {
     var phoneSeconds: Double = 0
     /// Sent to the family server already?
     var uploaded: Bool = false
+    /// For the mileage log: "business", "personal", or "" (not marked yet).
+    var purpose: String = ""
+    /// A note for the mileage log, like the client's name.
+    var note: String = ""
+    /// Where it started and ended, filled in for the mileage log.
+    var startName: String?
+    var endName: String?
 
     /// 0 to 100: start at 100, lose points for each event and minute of speeding or phone use.
     var score: Int {
@@ -222,6 +229,15 @@ final class Trip {
     }
 
     var duration: TimeInterval { (end ?? Date()).timeIntervalSince(start) }
+
+    /// What the fuel for this drive cost, roughly: fuel used (from the dongle)
+    /// or the distance at the car's average economy, at its last fill-up price.
+    var fuelCost: Double? {
+        guard let car, let price = car.sortedFuelings.lazy.compactMap(\.pricePerLiter).first else { return nil }
+        if let used = fuelUsedLiters, used > 0 { return used * price }
+        guard let economy = car.averageLPer100km, distanceKm > 0 else { return nil }
+        return distanceKm * economy / 100 * price
+    }
 
     var averageSpeedKmh: Double {
         let hours = duration / 3600
