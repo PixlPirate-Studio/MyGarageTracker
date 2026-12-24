@@ -35,7 +35,7 @@ export default function Circles(): ReactElement {
       setPeople(p)
       setSettings(s)
     } catch {
-      toast.error('Could not load circles. Is sign-in turned on?')
+      toast.error('Could not load groups. Is sign-in turned on?')
     }
   }, [])
 
@@ -51,7 +51,7 @@ export default function Circles(): ReactElement {
       setCircles((prev) => [...prev, made])
       setNewName('')
     } catch {
-      toast.error('Could not make that circle')
+      toast.error('Could not make that group')
     }
   }
 
@@ -77,7 +77,7 @@ export default function Circles(): ReactElement {
   }
 
   const remove = async (circle: Circle): Promise<void> => {
-    const ok = await confirm({ message: `Delete the "${circle.name}" circle?`, confirmLabel: 'Delete' })
+    const ok = await confirm({ message: `Delete the "${circle.name}" group?`, confirmLabel: 'Delete' })
     if (!ok) return
     try {
       await safetyService.deleteCircle(circle.id)
@@ -103,14 +103,14 @@ export default function Circles(): ReactElement {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-6">
-      <PageHeader title="Circles and alerts" />
+      <PageHeader title="Groups and alerts" />
 
       <Card>
         <div className="space-y-4 p-6">
           <div>
-            <h2 className="text-lg font-semibold text-garage-text">Circles</h2>
+            <h2 className="text-lg font-semibold text-garage-text">Groups</h2>
             <p className="text-sm text-garage-text-muted">
-              People only see the people in their circles, like Family or Friends. With no circles, everyone on this
+              People only see the people in their groups, like Family or Friends. With no groups, everyone on this
               server sees everyone.
             </p>
           </div>
@@ -188,18 +188,18 @@ export default function Circles(): ReactElement {
             }}
           >
             <label htmlFor="new-circle" className="sr-only">
-              New circle name
+              New group name
             </label>
             <input
               id="new-circle"
               value={newName}
               maxLength={60}
-              placeholder="New circle, like Family"
+              placeholder="New group, like Family"
               onChange={(e) => setNewName(e.target.value)}
               className="min-h-11 flex-1 rounded-lg border border-garage-border bg-garage-bg px-3 text-garage-text"
             />
             <Button type="submit" variant="primary" icon={Plus} disabled={!newName.trim()}>
-              Make circle
+              Make group
             </Button>
           </form>
         </div>

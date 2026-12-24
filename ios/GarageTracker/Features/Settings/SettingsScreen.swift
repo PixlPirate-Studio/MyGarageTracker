@@ -8,6 +8,7 @@ struct SettingsScreen: View {
     @State private var error: String?
     @State private var confirmSignOut = false
     @State private var confirmErase = false
+    @AppStorage("appearance") private var appearance = "system"
     @State private var pickedIcon: PhotosPickerItem?
     @State private var savingIcon = false
 
@@ -17,6 +18,17 @@ struct SettingsScreen: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Picker("Appearance", selection: $appearance) {
+                        Label("Match iPhone", systemImage: "iphone").tag("system")
+                        Label("Light", systemImage: "sun.max.fill").tag("light")
+                        Label("Dark", systemImage: "moon.fill").tag("dark")
+                    }
+                    .pickerStyle(.segmented)
+                    .labelStyle(.titleOnly)
+                } header: {
+                    Text("Appearance")
+                }
                 if app.isConnected || app.isDemo {
                     accountSection
                     locationSection

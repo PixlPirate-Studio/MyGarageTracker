@@ -11,6 +11,9 @@ struct MapScreen: View {
     @State private var circles: [CircleInfo] = []
     @AppStorage("map.circle") private var circleId = 0
     @State private var showFamily = false
+    /// A spot picked by pressing and holding on the map.
+    @State private var dropped: DroppedPin?
+    @State private var newPlace: Place?
 
     /// People on the map, narrowed to the chosen circle.
     private var shownPeople: [LivePerson] {
@@ -50,7 +53,17 @@ struct MapScreen: View {
     var body: some View {
         NavigationStack {
             ZStack(alignment: .bottom) {
+                MapReader { proxy in
                 Map(position: $camera) {
+                    if let dropped {
+                        Annotation("", coordinate: dropped.coordinate, anchor: .bottom) {
+                            Image(systemName: "mappin.circle.fill")
+                                .font(.system(size: 40))
+                                .symbolRenderingMode(.palette)
+                                .foregroundStyle(.white, Color.brand)
+                                .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
+                        }
+                    }
                     UserAnnotation { _ in
                         if let icon = app.myMapIcon {
                             Image(uiImage: icon)
@@ -120,6 +133,17 @@ struct MapScreen: View {
                     MapCompass()
                     MapScaleView()
                 }
+                // Press and hold anywhere to drop a pin there.
+                .gesture(
+                    LongPressGesture(minimumDuration: 0.45)
+                        .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .local))
+                        .onEnded { value in
+                            guard case let .second(true, drag?) = value,
+                                  let spot = proxy.convert(drag.location, from: .local) else { return }
+                            withAnimation { dropped = DroppedPin(coordinate: spot) }
+                        }
+                )
+                }
 
                 VStack(spacing: 10) {
                     if !allSpots.isEmpty {
@@ -173,6 +197,22 @@ struct MapScreen: View {
                 .padding(.bottom, 8)
             }
             .navigationTitle(app.isDemo ? "Map (demo)" : "Map")
+            .sheet(item: $dropped) { pin in
+                DroppedPinCard(pin: pin) {
+                    dropped = nil
+                    let place = Place(id: 0, name: pin.suggestedName ?? "", latitude: pin.coordinate.latitude, longitude: pin.coordinate.longitude, radiusM: 150, notify: true)
+                    // Let this card finish closing before the next one opens.
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(450))
+                        newPlace = place
+                    }
+                }
+                .presentationDetents([.height(260)])
+                .presentationBackgroundInteraction(.enabled(upThrough: .height(260)))
+            }
+            .sheet(item: $newPlace, onDismiss: { Task { await app.loadPlaces() } }) { place in
+                PlaceEditView(place: place, isNew: true)
+            }
             .sheet(isPresented: $showFamily, onDismiss: {
                 Task { circles = await app.circles(); await app.loadPlaces() }
             }) {
@@ -194,12 +234,12 @@ struct MapScreen: View {
                             .labelStyle(.titleAndIcon)
                             .font(.subheadline.weight(.semibold))
                     }
-                    .accessibilityHint("People, places, circles and family alerts")
+                    .accessibilityHint("People, places, groups and family alerts")
                 }
                 if circles.count > 0 {
                     ToolbarItem(placement: .principal) {
                         Menu {
-                            Picker("Circle", selection: $circleId) {
+                            Picker("Group", selection: $circleId) {
                                 Text("Everyone").tag(0)
                                 ForEach(circles) { circle in Text(circle.name).tag(circle.id) }
                             }
@@ -462,6 +502,99 @@ private struct PeopleStrip: View {
             .padding(.horizontal, 12)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
+        }
+    }
+}
+
+
+// MARK: - Dropped pin
+
+/// A spot chosen by pressing and holding on the map.
+struct DroppedPin: Identifiable, Equatable {
+    let id = UUID()
+    let coordinate: CLLocationCoordinate2D
+    var suggestedName: String?
+
+    static func == (a: DroppedPin, b: DroppedPin) -> Bool { a.id == b.id }
+}
+
+/// What's at a dropped pin: the address, how far away it is, and buttons to
+/// save it as a place or get directions.
+struct DroppedPinCard: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    let pin: DroppedPin
+    let save: () -> Void
+    @State private var title: String?
+    @State private var area: String?
+    @State private var distance: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(title ?? "Dropped pin")
+                        .font(.title3.bold())
+                        .lineLimit(2)
+                    if let distance {
+                        Label(distance, systemImage: "arrow.triangle.turn.up.right.circle")
+                            .foregroundStyle(.secondary)
+                    }
+                    if let area {
+                        Label(area, systemImage: "mappin.circle")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.headline)
+                        .padding(10)
+                        .background(Circle().fill(.quaternary))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close")
+            }
+            HStack(spacing: 12) {
+                if app.isConnected || app.isDemo {
+                    Button {
+                        save()
+                    } label: {
+                        Label("Save place", systemImage: "mappin.and.ellipse")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+                Button {
+                    let item = MKMapItem(placemark: MKPlacemark(coordinate: pin.coordinate))
+                    item.name = title
+                    item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving])
+                } label: {
+                    Label("Directions", systemImage: "arrow.triangle.turn.up.right.diamond")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+            }
+            .controlSize(.large)
+            if !(app.isConnected || app.isDemo) {
+                Text("Connect a family server in Settings to save places and get arrive and leave alerts.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(20)
+        .task(id: pin.id) {
+            let spot = CLLocation(latitude: pin.coordinate.latitude, longitude: pin.coordinate.longitude)
+            if let me = CLLocationManager().location {
+                distance = "\(Format.distance(km: me.distance(from: spot) / 1000)) away"
+            }
+            if let place = try? await CLGeocoder().reverseGeocodeLocation(spot).first {
+                let street = [place.subThoroughfare, place.thoroughfare].compactMap { $0 }.joined(separator: " ")
+                title = street.isEmpty ? (place.name ?? place.postalCode) : street
+                area = [place.locality, place.administrativeArea].compactMap { $0 }.joined(separator: ", ")
+            }
         }
     }
 }

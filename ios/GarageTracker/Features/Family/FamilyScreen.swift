@@ -76,7 +76,7 @@ struct FamilyScreen: View {
                     ArrivalRuleEditView(rule: rule, isNew: true, members: members)
                 }
             }
-            .alert("New circle", isPresented: $newCircle) {
+            .alert("New group", isPresented: $newCircle) {
                 TextField("Name", text: $newCircleName)
                 Button("Cancel", role: .cancel) { newCircleName = "" }
                 Button("Make it") {
@@ -91,7 +91,7 @@ struct FamilyScreen: View {
                     }
                 }
             } message: {
-                Text("Like Family, Friends or Kids. People only see the others in their circles.")
+                Text("Like Family, Friends or Kids. People only see the others in their groups.")
             }
         }
     }
@@ -244,12 +244,12 @@ struct FamilyScreen: View {
             Button {
                 newCircle = true
             } label: {
-                Label("New circle", systemImage: "circle.grid.2x1")
+                Label("New group", systemImage: "person.3")
             }
         } header: {
-            Text("Circles")
+            Text("Groups")
         } footer: {
-            Text("Optional. Groups like Family and Friends. Once there's a circle, people only see the others in their circles. Switch between them at the top of the map.")
+            Text("Optional. Groups like Family and Friends. Once there's a group, people only see the others in their groups. Switch between them at the top of the map.")
         }
     }
 
@@ -506,11 +506,14 @@ struct PlaceEditView: View {
     @State private var working = false
     @State private var error: String?
     @State private var confirmDelete = false
+    @State private var search = ""
+    @State private var results: [MKMapItem] = []
+    @State private var searching = false
 
     init(place: Place, isNew: Bool) {
         self.isNew = isNew
         _place = State(initialValue: place)
-        if isNew {
+        if isNew && place.latitude == 0 && place.longitude == 0 {
             _camera = State(initialValue: .userLocation(fallback: .automatic))
         } else {
             _camera = State(initialValue: .region(MKCoordinateRegion(
@@ -563,6 +566,34 @@ struct PlaceEditView: View {
                     Text("When to alert")
                 } footer: {
                     Text("Like School on weekdays, 7 AM to 4 PM. Arrivals are still noted on the map at other times, just without an alert.")
+                }
+            }
+            Section {
+                HStack {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Type an address or place", text: $search)
+                        .textContentType(.fullStreetAddress)
+                        .submitLabel(.search)
+                        .onSubmit { Task { await find() } }
+                    if searching { ProgressView() }
+                }
+                ForEach(results, id: \.self) { item in
+                    Button {
+                        pick(item)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.name ?? "Result").foregroundStyle(.primary)
+                            if let line = Self.addressLine(item.placemark) {
+                                Text(line).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            } header: {
+                Text("Find it")
+            } footer: {
+                if results.isEmpty {
+                    Text("Search for an address, or move the map below.")
                 }
             }
             Section {
@@ -637,6 +668,44 @@ struct PlaceEditView: View {
         } else {
             form
         }
+    }
+
+    private func find() async {
+        let text = search.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return }
+        searching = true
+        defer { searching = false }
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = text
+        if let here = center ?? CLLocationManager().location?.coordinate {
+            request.region = MKCoordinateRegion(center: here, latitudinalMeters: 80_000, longitudinalMeters: 80_000)
+        }
+        let found = (try? await MKLocalSearch(request: request).start())?.mapItems ?? []
+        results = Array(found.prefix(5))
+        if results.isEmpty { error = "Nothing found for \"\(text)\". Try the full address." } else { error = nil }
+    }
+
+    private func pick(_ item: MKMapItem) {
+        let spot = item.placemark.coordinate
+        withAnimation {
+            camera = .region(MKCoordinateRegion(
+                center: spot,
+                latitudinalMeters: Double(place.radiusM) * 5,
+                longitudinalMeters: Double(place.radiusM) * 5
+            ))
+        }
+        center = spot
+        if place.name.trimmingCharacters(in: .whitespaces).isEmpty, let name = item.name {
+            place.name = name
+        }
+        search = item.name ?? search
+        results = []
+    }
+
+    static func addressLine(_ mark: MKPlacemark) -> String? {
+        let street = [mark.subThoroughfare, mark.thoroughfare].compactMap { $0 }.joined(separator: " ")
+        let parts = [street, mark.locality ?? "", mark.administrativeArea ?? ""].filter { !$0.isEmpty }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 
     private func sizeLabel(_ meters: Int) -> String {
@@ -718,7 +787,7 @@ private struct CircleEditView: View {
                 Section { Text(error).foregroundStyle(.red) }
             }
             Section {
-                Button("Delete this circle", role: .destructive) { confirmDelete = true }
+                Button("Delete this group", role: .destructive) { confirmDelete = true }
             }
         }
         .navigationTitle(circle.name)

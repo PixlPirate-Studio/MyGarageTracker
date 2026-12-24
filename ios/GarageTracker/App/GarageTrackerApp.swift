@@ -4,11 +4,14 @@ import SwiftUI
 @main
 struct GarageTrackerApp: App {
     @State private var app = AppModel()
+    /// "system", "light" or "dark" (Settings > Appearance).
+    @AppStorage("appearance") private var appearance = "system"
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(app)
+                .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
                 .onOpenURL { url in app.open(url) }
                 .task { app.start() }
         }
