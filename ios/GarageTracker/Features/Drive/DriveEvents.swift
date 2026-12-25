@@ -87,31 +87,31 @@ struct DriveEventExplainer: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
-                DriveEventBadge(symbol: kind.symbol, color: kind.color, size: 56)
+                DriveEventBadge(symbol: kind.symbol, color: kind.color, size: 46)
                 Spacer()
                 Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.system(size: 18, weight: .semibold))
+                    Image(systemName: "xmark").font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.primary)
-                        .frame(width: 44, height: 44)
+                        .frame(width: 36, height: 36)
                         .background(Color.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .shadow(color: .black.opacity(0.12), radius: 4, y: 1)
                 }
                 .accessibilityLabel("Close")
             }
-            Text(kind.title).font(.rounded(30, .heavy)).padding(.top, 18)
+            Text(kind.title).font(.rounded(25, .heavy)).padding(.top, 18)
             (Text("\(count)").bold() + Text(count == 1 ? " time \(period)" : " times \(period)"))
-                .font(.rounded(19)).padding(.top, 6)
-            Text("What is \(kind.title.lowercased())?").font(.rounded(21, .heavy)).padding(.top, 26)
-            Text(kind.explanation).font(.rounded(17)).foregroundStyle(.secondary).padding(.top, 8)
+                .font(.rounded(16)).padding(.top, 6)
+            Text("What is \(kind.title.lowercased())?").font(.rounded(17, .heavy)).padding(.top, 26)
+            Text(kind.explanation).font(.rounded(14)).foregroundStyle(.secondary).padding(.top, 8)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 20)
             Button { dismiss() } label: {
-                Text("Got it").font(.rounded(18, .bold)).frame(maxWidth: .infinity).frame(height: 56)
+                Text("Got it").font(.rounded(15, .bold)).frame(maxWidth: .infinity).frame(height: 46)
                     .foregroundStyle(Color.onStrong)
                     .background(Color.strong, in: Capsule())
             }
         }
-        .padding(24)
+        .padding(20)
         .presentationDetents([.height(470)])
         .presentationCornerRadius(34)
     }

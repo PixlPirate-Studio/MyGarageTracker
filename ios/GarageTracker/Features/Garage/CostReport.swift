@@ -60,7 +60,7 @@ struct CostReportView: View {
                 if carID == nil && cars.count > 1 { ranking }
                 upcomingCard
             }
-            .padding(20)
+            .padding(16)
         }
         .background(Color.hubBackground)
         .navigationTitle("Cost Analysis")
@@ -85,9 +85,9 @@ struct CostReportView: View {
             ForEach(options, id: \.0) { option in
                 Button { year = option.0 } label: {
                     Text(option.1)
-                        .font(.rounded(16, year == option.0 ? .bold : .medium))
+                        .font(.rounded(13, year == option.0 ? .bold : .medium))
                         .foregroundStyle(year == option.0 ? Color.white : .primary)
-                        .frame(maxWidth: .infinity).frame(height: 42)
+                        .frame(maxWidth: .infinity).frame(height: 34)
                         .background(year == option.0 ? Color.navy : .clear, in: Capsule())
                 }
                 .buttonStyle(.plain)
@@ -96,7 +96,7 @@ struct CostReportView: View {
                 Menu {
                     ForEach(years.filter { $0 < now - 1 }, id: \.self) { y in Button(String(y)) { year = y } }
                 } label: {
-                    Image(systemName: "ellipsis").frame(width: 36, height: 42).foregroundStyle(.primary)
+                    Image(systemName: "ellipsis").frame(width: 30, height: 34).foregroundStyle(.primary)
                 }
             }
         }
@@ -107,12 +107,12 @@ struct CostReportView: View {
     private var totalCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label(carID == nil && cars.count > 1 ? "Total spent on all vehicles" : "Total spent", systemImage: "dollarsign.circle")
-                .font(.rounded(17, .semibold))
-            Text(Units.money(total)).font(.rounded(40, .heavy)).minimumScaleFactor(0.6)
-            Text(summary).font(.rounded(15)).foregroundStyle(.secondary)
+                .font(.rounded(14, .semibold))
+            Text(Units.money(total)).font(.rounded(33, .heavy)).minimumScaleFactor(0.6)
+            Text(summary).font(.rounded(12)).foregroundStyle(.secondary)
             if let change = changeFromLastYear {
                 Label("\(change >= 0 ? "Up" : "Down") \(Int(abs(change * 100)))% on last year", systemImage: change >= 0 ? "arrow.up.right" : "arrow.down.right")
-                    .font(.rounded(13, .bold))
+                    .font(.rounded(11, .bold))
                     .foregroundStyle(change >= 0 ? .red : Color.brand)
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background((change >= 0 ? Color.red : Color.brand).opacity(0.12), in: Capsule())
@@ -125,7 +125,7 @@ struct CostReportView: View {
             .chartForegroundStyleScale(domain: Spend.Category.allCases.map(\.label), range: Spend.Category.allCases.map(\.color))
             .chartXScale(domain: period.start...max(period.end, period.start.addingTimeInterval(86400 * 28)))
             .chartLegend(.hidden)
-            .frame(height: 170)
+            .frame(height: 139)
             .growIn($grow, key: year)
         }
         .card()
@@ -152,8 +152,8 @@ struct CostReportView: View {
         let byKind = Dictionary(grouping: spends, by: \.category)
         let kinds = Spend.Category.allCases.filter { byKind[$0] != nil }
         return VStack(alignment: .leading, spacing: 12) {
-            Text("Where it went").font(.rounded(20, .heavy))
-            Text("By category • \(kinds.count) \(kinds.count == 1 ? "type" : "types")").font(.rounded(15)).foregroundStyle(.secondary).padding(.top, -8)
+            Text("Where it went").font(.rounded(16, .heavy))
+            Text("By category • \(kinds.count) \(kinds.count == 1 ? "type" : "types")").font(.rounded(12)).foregroundStyle(.secondary).padding(.top, -8)
             GeometryReader { geo in
                 HStack(spacing: 3) {
                     ForEach(kinds) { kind in
@@ -164,13 +164,13 @@ struct CostReportView: View {
                             .overlay {
                                 if width > 34 {
                                     Text("\(Int((amount / max(total, 1) * 100).rounded()))%")
-                                        .font(.rounded(13, .bold)).foregroundStyle(.white)
+                                        .font(.rounded(11, .bold)).foregroundStyle(.white)
                                 }
                             }
                     }
                 }
             }
-            .frame(height: 30)
+            .frame(height: 25)
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                 ForEach(kinds) { kind in
                     let list = byKind[kind] ?? []
@@ -181,17 +181,17 @@ struct CostReportView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(alignment: .top) {
                             Image(systemName: kind.symbol)
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(kind == .mods || kind == .repair ? .white : Color.brandDeep)
-                                .frame(width: 36, height: 36)
+                                .frame(width: 30, height: 30)
                                 .background(kind.color.opacity(kind == .mods || kind == .repair ? 1 : 0.45), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            Text(kind.label).font(.rounded(14)).foregroundStyle(.secondary)
+                            Text(kind.label).font(.rounded(11)).foregroundStyle(.secondary)
                             Spacer()
-                            Text("\(Int((amount / max(total, 1) * 100).rounded()))%").font(.rounded(13)).foregroundStyle(.secondary)
+                            Text("\(Int((amount / max(total, 1) * 100).rounded()))%").font(.rounded(11)).foregroundStyle(.secondary)
                         }
-                        Text(moneyShort(amount)).font(.rounded(22, .heavy))
+                        Text(moneyShort(amount)).font(.rounded(18, .heavy))
                         Text("\(list.count) \(kind == .fuel ? (list.count == 1 ? "fill-up" : "fill-ups") : (list.count == 1 ? "record" : "records"))")
-                            .font(.rounded(12)).foregroundStyle(.secondary)
+                            .font(.rounded(10)).foregroundStyle(.secondary)
                     }
                     .card(padding: 14, radius: 20)
                     }
@@ -211,10 +211,10 @@ struct CostReportView: View {
             Image(systemName: "lightbulb.fill").foregroundStyle(Color.brand)
             (Text("Cost insight: ").bold()
              + Text("\(top?.key.label ?? "Fuel") is \(pct(top?.value ?? 0))% of what you spent. Upkeep and repairs are \(pct(upkeep))%."))
-                .font(.rounded(15))
+                .font(.rounded(12))
             Spacer(minLength: 0)
         }
-        .padding(14)
+        .padding(11)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
     }
@@ -231,11 +231,11 @@ struct CostReportView: View {
 
     private func mini(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.rounded(12)).foregroundStyle(.secondary)
-            Text(value).font(.rounded(18, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
+            Text(label).font(.rounded(10)).foregroundStyle(.secondary)
+            Text(value).font(.rounded(15, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
+        .padding(10)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
@@ -246,18 +246,18 @@ struct CostReportView: View {
             let diy = work.filter(\.diy).reduce(0) { $0 + $1.amount }
             let shop = work.filter { !$0.diy }.reduce(0) { $0 + $1.amount }
             VStack(alignment: .leading, spacing: 10) {
-                Text("Did it yourself vs. shop").font(.rounded(17, .bold))
+                Text("Did it yourself vs. shop").font(.rounded(14, .bold))
                 HStack(spacing: 10) {
                     VStack(alignment: .leading) {
-                        Label("Yourself", systemImage: "person.fill").font(.rounded(13)).foregroundStyle(.secondary)
-                        Text(moneyShort(diy)).font(.rounded(20, .heavy))
-                        Text("\(work.filter(\.diy).count) jobs").font(.rounded(12)).foregroundStyle(.secondary)
+                        Label("Yourself", systemImage: "person.fill").font(.rounded(11)).foregroundStyle(.secondary)
+                        Text(moneyShort(diy)).font(.rounded(16, .heavy))
+                        Text("\(work.filter(\.diy).count) jobs").font(.rounded(10)).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     VStack(alignment: .leading) {
-                        Label("Shop", systemImage: "building.2.fill").font(.rounded(13)).foregroundStyle(.secondary)
-                        Text(moneyShort(shop)).font(.rounded(20, .heavy))
-                        Text("\(work.filter { !$0.diy }.count) jobs").font(.rounded(12)).foregroundStyle(.secondary)
+                        Label("Shop", systemImage: "building.2.fill").font(.rounded(11)).foregroundStyle(.secondary)
+                        Text(moneyShort(shop)).font(.rounded(16, .heavy))
+                        Text("\(work.filter { !$0.diy }.count) jobs").font(.rounded(10)).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -309,14 +309,14 @@ struct CostReportView: View {
         let rows = rankRows
         let top = rows.first?.total ?? 0
         return VStack(alignment: .leading, spacing: 12) {
-            Text("By vehicle").font(.rounded(20, .heavy))
+            Text("By vehicle").font(.rounded(16, .heavy))
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                 RankRowView(row: row, index: index, top: top)
             }
             if let text = explanation(rows) {
                 Label(text, systemImage: "info.circle")
-                    .font(.rounded(14))
-                    .padding(12)
+                    .font(.rounded(11))
+                    .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color.chip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
@@ -336,7 +336,7 @@ struct CostReportView: View {
                         .frame(width: 46)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                     Text("\(index + 1)")
-                        .font(.rounded(11, .heavy))
+                        .font(.rounded(9, .heavy))
                         .foregroundStyle(.white)
                         .frame(width: 18, height: 18)
                         .background(Color.brand, in: Circle())
@@ -344,12 +344,12 @@ struct CostReportView: View {
                 }
                 VStack(alignment: .leading, spacing: 5) {
                     HStack {
-                        Text(row.car.title).font(.rounded(16, .bold)).lineLimit(1)
+                        Text(row.car.title).font(.rounded(13, .bold)).lineLimit(1)
                         Spacer()
-                        Text(moneyShort(row.total)).font(.rounded(16, .heavy))
+                        Text(moneyShort(row.total)).font(.rounded(13, .heavy))
                     }
                     Text(index == 0 ? "Highest" : "\(moneyShort(top - row.total)) less than #1")
-                        .font(.rounded(12))
+                        .font(.rounded(10))
                         .foregroundStyle(.secondary)
                     bar
                 }
@@ -381,26 +381,26 @@ struct CostReportView: View {
         let next = shown.flatMap(\.currentDocuments).filter { ($0.endDate ?? .distantPast) >= Date() }.min { ($0.endDate ?? .distantFuture) < ($1.endDate ?? .distantFuture) }
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                Image(systemName: "calendar.badge.plus").foregroundStyle(Color.brandNavy).frame(width: 40, height: 40).background(Color.brandNavy.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+                Image(systemName: "calendar.badge.plus").foregroundStyle(Color.brandNavy).frame(width: 33, height: 33).background(Color.brandNavy.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Next 12 months").font(.rounded(13)).foregroundStyle(.secondary)
-                    Text("Expected spend").font(.rounded(17, .bold))
-                    Text("Renewals \(moneyShort(renewalTotal)) · running costs \(moneyShort(running))").font(.rounded(12)).foregroundStyle(.secondary)
+                    Text("Next 12 months").font(.rounded(11)).foregroundStyle(.secondary)
+                    Text("Expected spend").font(.rounded(14, .bold))
+                    Text("Renewals \(moneyShort(renewalTotal)) · running costs \(moneyShort(running))").font(.rounded(10)).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text("≈ \(moneyShort(renewalTotal + running))").font(.rounded(18, .heavy))
+                Text("≈ \(moneyShort(renewalTotal + running))").font(.rounded(15, .heavy))
             }
             if let next, let end = next.endDate {
                 Divider()
                 HStack(spacing: 12) {
-                    Image(systemName: CarDocument.symbol(next.kind)).foregroundStyle(Color.brandSky).frame(width: 40, height: 40).background(Color.brandSky.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+                    Image(systemName: CarDocument.symbol(next.kind)).foregroundStyle(Color.brandSky).frame(width: 33, height: 33).background(Color.brandSky.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Next renewal").font(.rounded(13)).foregroundStyle(.secondary)
-                        Text(next.title).font(.rounded(17, .bold))
-                        Text("\(next.car?.title ?? "") · in \(next.daysLeft ?? 0) days").font(.rounded(12)).foregroundStyle(.secondary)
+                        Text("Next renewal").font(.rounded(11)).foregroundStyle(.secondary)
+                        Text(next.title).font(.rounded(14, .bold))
+                        Text("\(next.car?.title ?? "") · in \(next.daysLeft ?? 0) days").font(.rounded(10)).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Text(end.formatted(date: .abbreviated, time: .omitted)).font(.rounded(15, .heavy))
+                    Text(end.formatted(date: .abbreviated, time: .omitted)).font(.rounded(12, .heavy))
                 }
             }
         }
@@ -432,13 +432,13 @@ struct SpendListView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 Text(Units.money(spends.reduce(0) { $0 + $1.amount })).font(.figure(36))
-                Text("\(spends.count) \(spends.count == 1 ? "record" : "records")").font(.rounded(15)).foregroundStyle(.secondary)
+                Text("\(spends.count) \(spends.count == 1 ? "record" : "records")").font(.rounded(12)).foregroundStyle(.secondary)
                 ForEach(spends) { spend in
                     NavigationLink { destination(spend) } label: { row(spend) }
                         .buttonStyle(.plain)
                 }
             }
-            .padding(20)
+            .padding(16)
         }
         .background(Color.hubBackground)
         .navigationTitle(title)
@@ -450,15 +450,15 @@ struct SpendListView: View {
         HStack(spacing: 12) {
             GTIcon(name: "spend-\(spend.category.rawValue)", symbol: spend.category.symbol, size: 17)
                 .foregroundStyle(spend.category.color)
-                .frame(width: 40, height: 40)
+                .frame(width: 33, height: 33)
                 .background(spend.category.color.opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
-                Text(spend.title).font(.rounded(16, .bold)).lineLimit(1)
+                Text(spend.title).font(.rounded(13, .bold)).lineLimit(1)
                 Text([spend.date.formatted(date: .abbreviated, time: .omitted), cars.first { $0.id == spend.carID }?.title ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.rounded(13)).foregroundStyle(.secondary)
+                    .font(.rounded(11)).foregroundStyle(.secondary)
             }
             Spacer()
-            Text(Units.money(spend.amount)).font(.rounded(16, .heavy))
+            Text(Units.money(spend.amount)).font(.rounded(13, .heavy))
             Image(systemName: "chevron.right").foregroundStyle(.tertiary)
         }
         .card(padding: 12, radius: 18)

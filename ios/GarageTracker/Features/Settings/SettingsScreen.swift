@@ -57,12 +57,12 @@ struct SettingsScreen: View {
                 Section {
                     VStack(spacing: 12) {
                         Text("Version \(Self.version) • Private family sharing • Free & open")
-                            .font(.rounded(13)).foregroundStyle(.secondary)
+                            .font(.rounded(11)).foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                         Button(app.isDemo ? "Leave the demo" : "Sign out") { confirmSignOut = true }
-                            .font(.rounded(15, .semibold))
+                            .font(.rounded(12, .semibold))
                             .foregroundStyle(.primary)
-                            .padding(.horizontal, 18).frame(height: 36)
+                            .padding(.horizontal, 15).frame(height: 30)
                             .background(Color.chip, in: Capsule())
                             .buttonStyle(.plain)
                     }
@@ -97,30 +97,30 @@ struct SettingsScreen: View {
         Section {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 12) {
-                    AvatarStack(drivers: shownMembers.map(\.asDriver), size: 40)
+                    AvatarStack(drivers: shownMembers.map(\.asDriver), size: 33)
                     VStack(alignment: .leading, spacing: 2) {
                         if groups.count > 1 {
                             Menu {
                                 ForEach(groups) { g in Button(g.name) { picked = g } }
                             } label: {
                                 HStack(spacing: 4) {
-                                    Text(current?.name ?? "Your family").font(.rounded(18, .bold))
-                                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .heavy))
+                                    Text(current?.name ?? "Your family").font(.rounded(15, .bold))
+                                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .heavy))
                                 }
                                 .foregroundStyle(.primary)
                             }
                         } else {
-                            Text(current?.name ?? "Your family").font(.rounded(18, .bold))
+                            Text(current?.name ?? "Your family").font(.rounded(15, .bold))
                         }
                         Text("\(shownMembers.count) \(shownMembers.count == 1 ? "member" : "members") • Active")
-                            .font(.rounded(14)).foregroundStyle(.secondary)
+                            .font(.rounded(11)).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 4)
                     Button { addingPerson = true } label: {
                         Label("Invite", systemImage: "plus")
-                            .font(.rounded(15, .semibold))
+                            .font(.rounded(12, .semibold))
                             .foregroundStyle(.white)
-                            .padding(.horizontal, 14).frame(height: 38)
+                            .padding(.horizontal, 11).frame(height: 31)
                             .background(Color.brand, in: Capsule())
                     }
                     .buttonStyle(.plain)
@@ -128,7 +128,7 @@ struct SettingsScreen: View {
                 Divider()
                 Label(app.tracking.isEnabled || app.isDemo ? "Location sharing is on" : "Location sharing is off",
                       systemImage: app.tracking.isEnabled || app.isDemo ? "checkmark" : "exclamationmark.triangle.fill")
-                    .font(.rounded(14))
+                    .font(.rounded(11))
                     .foregroundStyle(app.tracking.isEnabled || app.isDemo ? Color.secondary : Color.red)
             }
             .padding(.vertical, 6)
@@ -176,14 +176,14 @@ struct SettingsRow: View {
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: symbol)
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(tint)
-                .frame(width: 40, height: 40)
+                .frame(width: 33, height: 33)
                 .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.rounded(17)).foregroundStyle(.primary)
+                Text(title).font(.rounded(14)).foregroundStyle(.primary)
                 if let subtitle {
-                    Text(subtitle).font(.rounded(13)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(subtitle).font(.rounded(11)).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
@@ -210,14 +210,14 @@ struct AccountSettingsView: View {
                             size: 58
                         )
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(profile.name).font(.rounded(20, .heavy))
+                            Text(profile.name).font(.rounded(16, .heavy))
                             if app.isDemo {
                                 Text("Demo: made-up people and places").font(.subheadline).foregroundStyle(.secondary)
                             }
                         }
                     } else {
-                        Image(systemName: "person.crop.circle.fill").font(.system(size: 50)).foregroundStyle(Color.brand)
-                        Text("You").font(.rounded(20, .heavy))
+                        Image(systemName: "person.crop.circle.fill").font(.system(size: 34)).foregroundStyle(Color.brand)
+                        Text("You").font(.rounded(16, .heavy))
                     }
                 }
                 .padding(.vertical, 4)

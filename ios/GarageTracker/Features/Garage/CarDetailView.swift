@@ -54,11 +54,11 @@ struct CarDetailView: View {
                     serverCard
                     detailsCard
                     Button("Delete vehicle", role: .destructive) { confirmDelete = true }
-                        .font(.rounded(16, .semibold))
+                        .font(.rounded(13, .semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.top, 8)
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 16)
             }
             .padding(.bottom, 30)
         }
@@ -68,13 +68,13 @@ struct CarDetailView: View {
         .fontDesign(.default)
         .toolbar {
             Button { sheet = .export } label: { Image(systemName: "square.and.arrow.up") }
-                .font(.rounded(15, .bold))
+                .font(.rounded(12, .bold))
                 .padding(.horizontal, 10).padding(.vertical, 6)
                 .background(.ultraThinMaterial, in: Capsule())
                 .accessibilityLabel("Export records")
             Button("Edit") { sheet = .edit }
-                .font(.rounded(15, .bold))
-                .padding(.horizontal, 12).padding(.vertical, 6)
+                .font(.rounded(12, .bold))
+                .padding(.horizontal, 10).padding(.vertical, 6)
                 .background(.ultraThinMaterial, in: Capsule())
         }
         .sheet(item: $sheet) { which in
@@ -111,27 +111,27 @@ struct CarDetailView: View {
                     if !car.plate.isEmpty { chip(car.plate.uppercased()) }
                     if app.drive.activeCarID == car.id && app.drive.obd.state == .connected {
                         Label("Connected", systemImage: "checkmark")
-                            .font(.rounded(13, .semibold)).foregroundStyle(Color.brandDeep)
+                            .font(.rounded(11, .semibold)).foregroundStyle(Color.brandDeep)
                             .padding(.horizontal, 8).frame(height: 26)
                             .background(Color.brand.opacity(0.13), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                     } else if car.status != .good {
                         StatusTag(status: car.status)
                     }
                 }
-                Text(car.title).font(.rounded(32, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
+                Text(car.title).font(.rounded(26, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
                 if let subtitle = car.subtitle {
-                    Text(subtitle).font(.rounded(16)).foregroundStyle(.secondary).lineLimit(2)
+                    Text(subtitle).font(.rounded(13)).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
             Spacer(minLength: 0)
             CarThumb(car: car, width: 150, height: 100)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 16)
         .padding(.top, 8)
     }
 
     private func chip(_ text: String) -> some View {
-        Text(text).font(.rounded(13, .semibold)).foregroundStyle(.secondary)
+        Text(text).font(.rounded(11, .semibold)).foregroundStyle(.secondary)
             .padding(.horizontal, 8).frame(height: 26)
             .background(Color.card, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Color.primary.opacity(0.15), lineWidth: 1))
@@ -141,22 +141,22 @@ struct CarDetailView: View {
         Button { sheet = .odometer } label: {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Label("Odometer", systemImage: "gauge.with.dots.needle.33percent").font(.rounded(15, .semibold)).foregroundStyle(.secondary)
+                    Label("Odometer", systemImage: "gauge.with.dots.needle.33percent").font(.rounded(12, .semibold)).foregroundStyle(.secondary)
                     Spacer()
                     Image(systemName: "pencil").foregroundStyle(Color.brand)
                 }
                 if car.odometerKm > 0 {
-                    BigNumber(value: Units.number(Units.displayDistance(km: car.odometerKm)), unit: Units.distanceUnit, size: 40)
+                    BigNumber(value: Units.number(Units.displayDistance(km: car.odometerKm)), unit: Units.distanceUnit, size: 33)
                     if let at = car.odometerUpdated {
-                        Text("Last updated \(at.formatted(date: .abbreviated, time: .omitted))").font(.rounded(13)).foregroundStyle(.secondary)
+                        Text("Last updated \(at.formatted(date: .abbreviated, time: .omitted))").font(.rounded(11)).foregroundStyle(.secondary)
                     }
                     if let perMonth = monthlyDistance {
                         Divider().padding(.vertical, 2)
-                        Text("Average: about \(Units.number(perMonth)) \(Units.distanceUnit) / month").font(.rounded(13)).foregroundStyle(.secondary)
+                        Text("Average: about \(Units.number(perMonth)) \(Units.distanceUnit) / month").font(.rounded(11)).foregroundStyle(.secondary)
                     }
                 } else {
-                    Text("Tap to add the odometer").font(.rounded(18, .bold))
-                    Text("Type it or take a photo of the dash.").font(.rounded(13)).foregroundStyle(.secondary)
+                    Text("Tap to add the odometer").font(.rounded(15, .bold))
+                    Text("Type it or take a photo of the dash.").font(.rounded(11)).foregroundStyle(.secondary)
                 }
             }
             .card()
@@ -182,7 +182,7 @@ struct CarDetailView: View {
         return NavigationLink { FuelLogView(carID: car.id) } label: {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("Economy").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
+                    Text("Economy").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
                     Spacer()
                     Image(systemName: "leaf.fill").foregroundStyle(Color.brand)
                 }
@@ -191,11 +191,11 @@ struct CarDetailView: View {
                     if let last = points.last {
                         let better = Units.miles ? value(last.lPer100km) >= value(avg) : last.lPer100km <= avg
                         Label("Last \(Units.number(value(last.lPer100km), digits: 1))", systemImage: better ? "arrow.up.right" : "arrow.down.right")
-                            .font(.rounded(12, .bold)).foregroundStyle(better ? Color.brand : Color.brandDeep)
+                            .font(.rounded(10, .bold)).foregroundStyle(better ? Color.brand : Color.brandDeep)
                     }
                 } else {
-                    Text("-").font(.rounded(24, .heavy))
-                    Text("After 2 full fill-ups").font(.rounded(12)).foregroundStyle(.secondary)
+                    Text("-").font(.rounded(20, .heavy))
+                    Text("After 2 full fill-ups").font(.rounded(10)).foregroundStyle(.secondary)
                 }
             }
             .card(padding: 14, radius: 22)
@@ -209,11 +209,11 @@ struct CarDetailView: View {
         return NavigationLink { OilLifeView(car: car) } label: {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text("Oil life").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
+                    Text("Oil life").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
                     Spacer()
                     Image(systemName: "drop.fill").foregroundStyle(Color.brandDeep)
                 }
-                Text(life.map { "\(Int(($0 * 100).rounded()))%" } ?? "-").font(.rounded(24, .heavy))
+                Text(life.map { "\(Int(($0 * 100).rounded()))%" } ?? "-").font(.rounded(20, .heavy))
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.chip)
@@ -232,15 +232,15 @@ struct CarDetailView: View {
         HStack(spacing: 10) {
             Button { sheet = .service } label: {
                 Label("Log service", systemImage: "plus")
-                    .font(.rounded(17, .semibold)).foregroundStyle(.white)
-                    .frame(maxWidth: .infinity).frame(height: 54)
+                    .font(.rounded(14, .semibold)).foregroundStyle(.white)
+                    .frame(maxWidth: .infinity).frame(height: 44)
                     .background(Color(hex: 0x3A4658), in: Capsule())
             }
             .buttonStyle(.plain)
             Button { sheet = .fuel } label: {
                 Label("Add fill-up", systemImage: "plus")
-                    .font(.rounded(17, .semibold)).foregroundStyle(.white)
-                    .frame(maxWidth: .infinity).frame(height: 54)
+                    .font(.rounded(14, .semibold)).foregroundStyle(.white)
+                    .frame(maxWidth: .infinity).frame(height: 44)
                     .background(Color.brand, in: Capsule())
             }
             .buttonStyle(.plain)
@@ -254,21 +254,21 @@ struct CarDetailView: View {
         let list = starred.isEmpty ? Array(car.remindersByUrgency.filter(\.enabled).prefix(3)) : starred
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("What's due").font(.rounded(20, .heavy))
+                Text("What's due").font(.rounded(16, .heavy))
                 Spacer()
                 NavigationLink("All reminders (\(car.remindersByUrgency.filter(\.enabled).count))") { RemindersHubView(carID: car.id) }
-                    .font(.rounded(15, .bold))
+                    .font(.rounded(12, .bold))
             }
             .padding(.bottom, 10)
             if list.isEmpty {
                 HStack {
                     Text("Nothing due. Log a regular job, like an oil change, and the next one is tracked for you.")
-                        .font(.rounded(14)).foregroundStyle(.secondary)
+                        .font(.rounded(11)).foregroundStyle(.secondary)
                     Spacer()
                 }
                 .card()
                 Button { sheet = .reminder } label: { Label("Add a reminder", systemImage: "bell.badge") }
-                    .font(.rounded(15, .bold)).padding(.top, 8)
+                    .font(.rounded(12, .bold)).padding(.top, 8)
             } else {
                 VStack(spacing: 0) {
                     ForEach(list) { reminder in
@@ -289,9 +289,9 @@ struct CarDetailView: View {
         let docs = car.currentDocuments
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Documents").font(.rounded(20, .heavy))
+                Text("Documents").font(.rounded(16, .heavy))
                 Spacer()
-                NavigationLink("See all (\(docs.count))") { DocumentsView(car: car) }.font(.rounded(15, .bold))
+                NavigationLink("See all (\(docs.count))") { DocumentsView(car: car) }.font(.rounded(12, .bold))
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
@@ -305,8 +305,8 @@ struct CarDetailView: View {
                         Button { sheet = .document(kind) } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 Image(systemName: CarDocument.symbol(kind)).font(.title2).foregroundStyle(Color.brand)
-                                Text("Add \(CarDocument.label(kind).lowercased())").font(.rounded(16, .bold))
-                                Text("Get a heads-up before it runs out").font(.rounded(12)).foregroundStyle(.secondary)
+                                Text("Add \(CarDocument.label(kind).lowercased())").font(.rounded(13, .bold))
+                                Text("Get a heads-up before it runs out").font(.rounded(10)).foregroundStyle(.secondary)
                             }
                             .frame(width: 200, alignment: .leading)
                             .card(padding: 14, radius: 22)
@@ -363,9 +363,9 @@ struct CarDetailView: View {
         if live || car.fuelLevelPct != nil || car.batteryVolts != nil || !car.troubleCodes.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text("Health").font(.rounded(20, .heavy))
+                    Text("Health").font(.rounded(16, .heavy))
                     Spacer()
-                    if live { Label("Live", systemImage: "dot.radiowaves.left.and.right").font(.rounded(13, .bold)).foregroundStyle(Color.brand) }
+                    if live { Label("Live", systemImage: "dot.radiowaves.left.and.right").font(.rounded(11, .bold)).foregroundStyle(Color.brand) }
                 }
                 if let fuel = car.fuelLevelPct {
                     gaugeRow("Fuel", "fuelpump.fill", fuel / 100, "\(Int(fuel))%", fuel < 20 ? Color.important : Color.brand)
@@ -374,14 +374,14 @@ struct CarDetailView: View {
                     HStack {
                         Label("Battery", systemImage: "minus.plus.batteryblock.fill")
                         Spacer()
-                        Text(String(format: "%.1f V", volts)).font(.rounded(16, .bold)).foregroundStyle(volts < 12.2 ? Color.important : .primary)
+                        Text(String(format: "%.1f V", volts)).font(.rounded(13, .bold)).foregroundStyle(volts < 12.2 ? Color.important : .primary)
                     }
-                    .font(.rounded(15, .semibold))
+                    .font(.rounded(12, .semibold))
                 }
                 ForEach(car.troubleCodes.split(separator: ",").map(String.init), id: \.self) { code in
                     VStack(alignment: .leading, spacing: 2) {
-                        Label(code, systemImage: "engine.combustion.fill").font(.rounded(15, .bold)).foregroundStyle(Color.important)
-                        Text(TroubleCodeInfo.describe(code)).font(.rounded(13)).foregroundStyle(.secondary)
+                        Label(code, systemImage: "engine.combustion.fill").font(.rounded(12, .bold)).foregroundStyle(Color.important)
+                        Text(TroubleCodeInfo.describe(code)).font(.rounded(11)).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -391,7 +391,7 @@ struct CarDetailView: View {
 
     private func gaugeRow(_ title: String, _ symbol: String, _ value: Double, _ text: String, _ color: Color) -> some View {
         HStack {
-            Label(title, systemImage: symbol).font(.rounded(15, .semibold))
+            Label(title, systemImage: symbol).font(.rounded(12, .semibold))
             Spacer()
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
@@ -399,8 +399,8 @@ struct CarDetailView: View {
                     Capsule().fill(color).frame(width: max(6, geo.size.width * value))
                 }
             }
-            .frame(width: 120, height: 8)
-            Text(text).font(.rounded(15, .bold)).monospacedDigit().frame(width: 48, alignment: .trailing)
+            .frame(width: 98, height: 7)
+            Text(text).font(.rounded(12, .bold)).monospacedDigit().frame(width: 48, alignment: .trailing)
         }
     }
 
@@ -409,14 +409,14 @@ struct CarDetailView: View {
             let spot = CLLocationCoordinate2D(latitude: lat, longitude: lon)
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text("Parked").font(.rounded(20, .heavy))
+                    Text("Parked").font(.rounded(16, .heavy))
                     Spacer()
-                    if let at = car.parkedAt { Text(Format.ago(at)).font(.rounded(14)).foregroundStyle(.secondary) }
+                    if let at = car.parkedAt { Text(Format.ago(at)).font(.rounded(11)).foregroundStyle(.secondary) }
                 }
                 Map(initialPosition: .region(MKCoordinateRegion(center: spot, latitudinalMeters: 500, longitudinalMeters: 500))) {
                     Marker(car.title, image: vehicleAsset(car.vehicleType), coordinate: spot)
                 }
-                .frame(height: 170)
+                .frame(height: 139)
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .allowsHitTesting(false)
                 Button {
@@ -433,18 +433,18 @@ struct CarDetailView: View {
     @ViewBuilder private var serverCard: some View {
         if app.isConnected, let serverVIN = car.serverVIN {
             VStack(alignment: .leading, spacing: 10) {
-                Label("Shared with your family", systemImage: "checkmark.icloud.fill").font(.rounded(16, .bold)).foregroundStyle(Color.brand)
+                Label("Shared with your family", systemImage: "checkmark.icloud.fill").font(.rounded(13, .bold)).foregroundStyle(Color.brand)
                 Text("Services and fill-ups logged here also show on the website, with its reminders and reports.")
-                    .font(.rounded(13)).foregroundStyle(.secondary)
+                    .font(.rounded(11)).foregroundStyle(.secondary)
                 HStack {
                     NavigationLink { VehicleDetailView(vin: serverVIN) } label: { Text("More details") }
-                        .font(.rounded(15, .bold))
+                        .font(.rounded(12, .bold))
                     Spacer()
                     Button("Not the same vehicle", role: .destructive) {
                         car.serverVIN = nil
                         try? context.save()
                     }
-                    .font(.rounded(14, .semibold))
+                    .font(.rounded(11, .semibold))
                 }
             }
             .card()
@@ -459,15 +459,15 @@ struct CarDetailView: View {
         if !rows.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text("Vehicle details").font(.rounded(20, .heavy))
+                    Text("Vehicle details").font(.rounded(16, .heavy))
                     Spacer()
                     Button { sheet = .edit } label: { Image(systemName: "pencil") }
                 }
                 LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], spacing: 12) {
                     ForEach(rows.indices, id: \.self) { i in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(rows[i].0).font(.rounded(12)).foregroundStyle(.secondary)
-                            Text(rows[i].1).font(.rounded(16, .semibold)).lineLimit(2).textSelection(.enabled)
+                            Text(rows[i].0).font(.rounded(10)).foregroundStyle(.secondary)
+                            Text(rows[i].1).font(.rounded(13, .semibold)).lineLimit(2).textSelection(.enabled)
                         }
                     }
                 }
@@ -502,7 +502,7 @@ struct OdometerUpdateView: View {
             .disabled(parseNumber(text) == nil)
             Spacer()
         }
-        .padding(20)
+        .padding(16)
         .background(Color.hubBackground)
         .fontDesign(.default)
     }
@@ -560,13 +560,13 @@ struct OilLifeView: View {
                 ServiceDetailView(entry: last)
             } else {
                 VStack(spacing: 16) {
-                    KindIcon(kind: ServiceCatalog.kind("engine_oil_filter")!, size: 90)
+                    KindIcon(kind: ServiceCatalog.kind("engine_oil_filter")!, size: 74)
                     Text("No oil change yet").font(.hubTitle)
                     Text("Log your last oil change and GarageTracker counts down the miles and months to the next one.")
-                        .font(.rounded(16)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .font(.rounded(13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     Button("Log an oil change") { logging = true }.buttonStyle(.pill(.strong))
                 }
-                .padding(30)
+                .padding(25)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.hubBackground)
             }

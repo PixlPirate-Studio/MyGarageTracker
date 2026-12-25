@@ -87,17 +87,17 @@ struct HubTopBar: View {
                     HStack(spacing: 8) {
                         Circle().fill(Color.green).frame(width: 9, height: 9)
                         Text(groupName)
-                            .font(.rounded(17, .bold))
+                            .font(.rounded(14, .bold))
                             .lineLimit(1)
                         Image(systemName: "chevron.down")
-                            .font(.system(size: 13, weight: .heavy))
+                            .font(.system(size: 11, weight: .heavy))
                             .rotationEffect(.degrees(switcherOpen ? 180 : 0))
                     }
                     if let subtitle {
-                        Text(subtitle).font(.rounded(13)).foregroundStyle(.secondary)
+                        Text(subtitle).font(.rounded(11)).foregroundStyle(.secondary)
                     }
                 }
-                .padding(.horizontal, 22)
+                .padding(.horizontal, 18)
                 .frame(height: subtitle == nil ? 50 : 58)
                 .background(.regularMaterial, in: Capsule())
                 .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
@@ -107,7 +107,7 @@ struct HubTopBar: View {
             .accessibilityHint("Switch groups or make a new one")
             Spacer(minLength: 0)
             // Same width as the cog, so the group name stays centered.
-            Color.clear.frame(width: 50, height: 50)
+            Color.clear.frame(width: 41, height: 41)
         }
         .padding(.horizontal)
     }
@@ -136,9 +136,9 @@ struct GroupSwitcher: View {
                         manage(group)
                     } label: {
                         Image(systemName: "person.2.badge.gearshape.fill")
-                            .font(.system(size: 17, weight: .semibold))
+                            .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(Color.brand)
-                            .frame(width: 44, height: 44)
+                            .frame(width: 36, height: 36)
                             .background(Color.chip, in: Circle())
                     }
                     .buttonStyle(.plain)
@@ -163,7 +163,7 @@ struct GroupSwitcher: View {
                 }
                 .buttonStyle(.pill(.soft))
             }
-            .padding(14)
+            .padding(11)
         }
         .background(Color.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         .shadow(color: .black.opacity(0.2), radius: 16, y: 6)
@@ -191,8 +191,8 @@ struct GroupSwitcher: View {
         } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(name).font(.rounded(17, .bold))
-                    Text(subtitle).font(.rounded(13)).foregroundStyle(.secondary)
+                    Text(name).font(.rounded(14, .bold))
+                    Text(subtitle).font(.rounded(11)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 AvatarStack(drivers: members)
@@ -200,8 +200,8 @@ struct GroupSwitcher: View {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.brand).font(.title3)
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 14)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 11)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -221,7 +221,7 @@ struct AvatarStack: View {
             }
             if drivers.count > 4 {
                 Text("+\(drivers.count - 4)")
-                    .font(.rounded(12, .bold))
+                    .font(.rounded(10, .bold))
                     .frame(width: size, height: size)
                     .background(Color.chip, in: Circle())
                     .overlay(Circle().stroke(Color.card, lineWidth: 2))
@@ -261,10 +261,10 @@ struct HubPanel<Accessory: View>: View {
                 VStack(alignment: .leading, spacing: 12) {
                     if let person = selected {
                         // Their photo sits in a bump at the top of the card.
-                        Color.clear.frame(height: 44)
+                        Color.clear.frame(height: 36)
                         VStack(spacing: 8) {
                             Text(person.driver.name)
-                                .font(.rounded(28, .heavy))
+                                .font(.rounded(23, .heavy))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.6)
                             HStack(spacing: 8) {
@@ -274,32 +274,32 @@ struct HubPanel<Accessory: View>: View {
                                 }
                                 Label(personState(person), systemImage: "location.fill")
                             }
-                            .font(.rounded(14, .medium))
+                            .font(.rounded(11, .medium))
                             .foregroundStyle(.secondary)
-                            .padding(.horizontal, 12).frame(height: 32)
+                            .padding(.horizontal, 10).frame(height: 26)
                             .background(Color.card, in: Capsule())
                             .overlay(Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1))
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(.horizontal, 22)
+                        .padding(.horizontal, 18)
                     } else {
                         Capsule()
                             .fill(Color.secondary.opacity(0.4))
-                            .frame(width: 40, height: 5)
+                            .frame(width: 33, height: 4)
                             .padding(.top, 8)
                             .frame(maxWidth: .infinity)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(tab == .people ? title : tab.title)
-                                .font(.rounded(28, .heavy))
+                                .font(.rounded(23, .heavy))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
                                 .contentTransition(.opacity)
                             if tab == .people {
                                 Text("\(people.count) \(people.count == 1 ? "member" : "members") • Live location")
-                                    .font(.rounded(15)).foregroundStyle(.secondary)
+                                    .font(.rounded(12)).foregroundStyle(.secondary)
                             }
                         }
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, 16)
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
                                 ForEach(HubTab.allCases) { option in
@@ -311,10 +311,10 @@ struct HubPanel<Accessory: View>: View {
                                     } label: {
                                         HStack(spacing: 7) {
                                             GTIcon(name: "hub-\(option.rawValue)", symbol: option.symbol, size: 15, template: true)
-                                            Text(option.title).font(.rounded(16, .semibold))
+                                            Text(option.title).font(.rounded(13, .semibold))
                                         }
-                                        .padding(.horizontal, 16)
-                                        .frame(height: 42)
+                                        .padding(.horizontal, 13)
+                                        .frame(height: 34)
                                         .foregroundStyle(tab == option ? Color.white : .primary)
                                         .background(tab == option ? Color.navy : Color.chip, in: Capsule())
                                     }
@@ -322,7 +322,7 @@ struct HubPanel<Accessory: View>: View {
                                     .accessibilityAddTraits(tab == option ? .isSelected : [])
                                 }
                             }
-                            .padding(.horizontal, 20)
+                            .padding(.horizontal, 16)
                         }
                     }
                 }
@@ -364,11 +364,11 @@ struct HubPanel<Accessory: View>: View {
             .overlay(alignment: .top) {
                 if let person = selected {
                     ZStack(alignment: .bottomTrailing) {
-                        Circle().fill(Color.hubBackground).frame(width: 104, height: 104)
+                        Circle().fill(Color.hubBackground).frame(width: 85, height: 85)
                         PersonAvatar(driver: person.driver, size: 78, ring: .clear)
                             .padding(4)
                             .overlay(Circle().stroke(AngularGradient(colors: [Color.brand, Color.brandDeep, Color.brand], center: .center), lineWidth: 4))
-                            .frame(width: 104, height: 104)
+                            .frame(width: 85, height: 85)
                         if Date().timeIntervalSince(person.timestamp) < 15 * 60 {
                             Circle().fill(Color.green).frame(width: 18, height: 18)
                                 .overlay(Circle().stroke(Color.hubBackground, lineWidth: 3))
@@ -443,10 +443,10 @@ struct HubRow<Icon: View>: View {
             icon()
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(title).font(.rounded(17, .bold)).lineLimit(1)
+                    Text(title).font(.rounded(14, .bold)).lineLimit(1)
                     if let badge {
                         Text(badge)
-                            .font(.rounded(11, .heavy))
+                            .font(.rounded(9, .heavy))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 3)
@@ -454,7 +454,7 @@ struct HubRow<Icon: View>: View {
                     }
                 }
                 if let subtitle {
-                    Text(subtitle).font(.rounded(14)).foregroundStyle(.secondary).lineLimit(2)
+                    Text(subtitle).font(.rounded(11)).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
             Spacer(minLength: 0)
@@ -475,11 +475,11 @@ struct HubAddRow: View {
         Button(action: action) {
             HStack(spacing: 14) {
                 Image(systemName: symbol)
-                    .font(.system(size: 18, weight: .bold))
+                    .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(Color.brand)
-                    .frame(width: 48, height: 48)
+                    .frame(width: 39, height: 39)
                     .background(Color.brand.opacity(0.14), in: Circle())
-                Text(title).font(.rounded(17, .bold))
+                Text(title).font(.rounded(14, .bold))
                 Spacer()
             }
             .card(padding: 14, radius: 22)
@@ -500,9 +500,9 @@ private struct PeopleTab: View {
     var body: some View {
         if !app.hasFamily {
             VStack(alignment: .leading, spacing: 8) {
-                Label("See your family here", systemImage: "person.2.fill").font(.rounded(17, .bold))
+                Label("See your family here", systemImage: "person.2.fill").font(.rounded(14, .bold))
                 Text("Your vehicles, drives, pets, items and places work on this phone by itself. Invite your family to see each other on the map.")
-                    .font(.rounded(15))
+                    .font(.rounded(12))
                     .foregroundStyle(.secondary)
                 Button("Open Settings") { present(.groupSettings) }
                     .buttonStyle(.pill(.brand))
@@ -541,14 +541,14 @@ private struct PetsTab: View {
         ForEach(app.pets) { pet in
             Button { present(.pet(pet)) } label: {
                 HubRow(title: pet.name, subtitle: petLine(pet), badge: pet.isLost ? "LOST" : nil) {
-                    PetAvatar(pet: pet, size: 52)
+                    PetAvatar(pet: pet, size: 43)
                 }
             }
             .buttonStyle(.plain)
         }
         HubAddRow(title: "Add a pet", symbol: "pawprint.fill") { present(.addPet) }
         Text("Keep their details, daily walks and meals with reminders, and tell your family fast if they get out.")
-            .font(.rounded(13))
+            .font(.rounded(11))
             .foregroundStyle(.secondary)
             .padding(.horizontal, 6)
     }
@@ -574,7 +574,7 @@ private struct ItemsTab: View {
                 HubRow(title: item.name, subtitle: itemLine(item)) {
                     GTIcon(name: "item-\(item.icon)", symbol: item.symbol, size: 22)
                         .foregroundStyle(.white)
-                        .frame(width: 52, height: 52)
+                        .frame(width: 43, height: 43)
                         .background(Color.brandDeep.gradient, in: Circle())
                 }
             }
@@ -582,7 +582,7 @@ private struct ItemsTab: View {
         }
         HubAddRow(title: "Add an item", symbol: "key.fill") { present(.addItem) }
         Text("Keys, bags and bikes: use a GPS tracker or a Bluetooth key finder, or just mark where you left them.")
-            .font(.rounded(13))
+            .font(.rounded(11))
             .foregroundStyle(.secondary)
             .padding(.horizontal, 6)
     }
@@ -611,9 +611,9 @@ private struct PlacesTab: View {
                 } label: {
                     HubRow(title: place.name, subtitle: line(place)) {
                         Image(systemName: placeSymbol(place.name))
-                            .font(.system(size: 20, weight: .semibold))
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(.white)
-                            .frame(width: 52, height: 52)
+                            .frame(width: 43, height: 43)
                             .background(Color.brand.gradient, in: Circle())
                     }
                 }
@@ -624,12 +624,12 @@ private struct PlacesTab: View {
                 present(.newPlace(Place(id: 0, name: "", latitude: here?.latitude ?? 0, longitude: here?.longitude ?? 0, radiusM: 150, notify: true)))
             }
             Text("Tip: press and hold anywhere on the map to drop a pin and save it.")
-                .font(.rounded(13))
+                .font(.rounded(11))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 6)
             if showSuggestions && !suggestions.isEmpty {
                 Text("Suggested places")
-                    .font(.rounded(20, .heavy))
+                    .font(.rounded(16, .heavy))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 8)
                 ForEach(suggestions) { suggestion in
@@ -639,9 +639,9 @@ private struct PlacesTab: View {
                     } label: {
                         HubRow(title: "A spot your family visits", subtitle: "\(suggestion.names.joined(separator: ", ")) · \(suggestion.days) days lately. Tap to save it.") {
                             Image(systemName: "star.fill")
-                                .font(.system(size: 20, weight: .semibold))
+                                .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(.white)
-                                .frame(width: 52, height: 52)
+                                .frame(width: 43, height: 43)
                                 .background(Color.brandSky.gradient, in: Circle())
                         }
                     }
@@ -650,9 +650,9 @@ private struct PlacesTab: View {
             }
         } else {
             VStack(alignment: .leading, spacing: 8) {
-                Label("Save your first place", systemImage: "mappin.and.ellipse").font(.rounded(17, .bold))
+                Label("Save your first place", systemImage: "mappin.and.ellipse").font(.rounded(14, .bold))
                 Text("Places send alerts when someone arrives or leaves. Tap + on the map to add one.")
-                    .font(.rounded(15))
+                    .font(.rounded(12))
                     .foregroundStyle(.secondary)
             }
             .card()
@@ -697,18 +697,18 @@ struct PersonListRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            PersonAvatar(driver: person.driver, size: 50)
+            PersonAvatar(driver: person.driver, size: 41)
                 .padding(4)
                 .overlay(Circle().stroke(ringColor, lineWidth: 3))
             VStack(alignment: .leading, spacing: 3) {
-                Text(person.driver.name).font(.rounded(18, .bold)).lineLimit(1)
+                Text(person.driver.name).font(.rounded(15, .bold)).lineLimit(1)
                 HStack(spacing: 5) {
                     Image(systemName: driving ? "car.fill" : person.atPlace != nil ? "mappin" : "location.fill")
-                        .font(.system(size: 12, weight: .bold))
-                    Text(statusLine).font(.rounded(15, .semibold)).lineLimit(1)
+                        .font(.system(size: 10, weight: .bold))
+                    Text(statusLine).font(.rounded(12, .semibold)).lineLimit(1)
                 }
                 .foregroundStyle(inTrouble ? Color.red : driving ? Color.brand : Color.brandDeep)
-                Text(detailLine).font(.rounded(13)).foregroundStyle(.secondary).lineLimit(1)
+                Text(detailLine).font(.rounded(11)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 6) {
@@ -716,18 +716,18 @@ struct PersonListRow: View {
                     HStack(spacing: 4) {
                         Image(systemName: battery < 20 ? "battery.25percent" : battery < 60 ? "battery.50percent" : "battery.75percent")
                             .foregroundStyle(battery < 20 ? Color.red : .secondary)
-                        Text("\(Int(battery))%").font(.rounded(14, .semibold))
+                        Text("\(Int(battery))%").font(.rounded(11, .semibold))
                     }
                 }
                 Text(tag)
-                    .font(.rounded(12, .semibold))
+                    .font(.rounded(10, .semibold))
                     .foregroundStyle(inTrouble ? Color.red : Color.brandDeep)
                     .padding(.horizontal, 9).frame(height: 24)
                     .background((inTrouble ? Color.red : Color.brand).opacity(0.13), in: Capsule())
             }
             Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.tertiary)
         }
-        .padding(14)
+        .padding(11)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.primary.opacity(0.06), lineWidth: 1))
         .shadow(color: .black.opacity(0.05), radius: 6, y: 2)

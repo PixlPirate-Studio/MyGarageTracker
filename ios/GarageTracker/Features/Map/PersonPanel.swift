@@ -68,30 +68,30 @@ struct PersonPanelContent: View {
                 HStack(spacing: 6) {
                     Circle().fill(Date().timeIntervalSince(person.timestamp) < MapLabel.liveWindow ? Color.green : Color.secondary)
                         .frame(width: 9, height: 9)
-                    Text("Current activity").font(.rounded(15, .medium)).foregroundStyle(.secondary)
+                    Text("Current activity").font(.rounded(12, .medium)).foregroundStyle(.secondary)
                 }
-                Text(headline).font(.rounded(26, .heavy)).lineLimit(2)
+                Text(headline).font(.rounded(21, .heavy)).lineLimit(2)
                 if let since = currentStop?.startedAt, !isDriving {
                     Text("Since \(since.formatted(.dateTime.weekday(.abbreviated).hour().minute()))")
-                        .font(.rounded(16)).foregroundStyle(.secondary)
+                        .font(.rounded(13)).foregroundStyle(.secondary)
                 }
                 if let address, person.atPlace == nil || isDriving {
                     Text(person.isApproximate ? "Near \(address)" : address)
-                        .font(.rounded(15)).foregroundStyle(.secondary).lineLimit(2)
+                        .font(.rounded(12)).foregroundStyle(.secondary).lineLimit(2)
                 }
                 Text(Date().timeIntervalSince(person.timestamp) < 60 ? "Updated just now" : "Updated \(Format.ago(person.timestamp))")
-                    .font(.rounded(13)).foregroundStyle(.tertiary)
+                    .font(.rounded(11)).foregroundStyle(.tertiary)
             }
             Spacer(minLength: 0)
             if !isDriving, let place = savedPlaceHere {
                 // Tap to change how this place looks.
                 Button { lookingAt = place } label: {
                     PlaceMarkerView(place: place, size: 60, version: lookVersion)
-                        .frame(width: 84, height: 84)
+                        .frame(width: 69, height: 69)
                         .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                         .overlay(alignment: .bottomTrailing) {
                             Image(systemName: "pencil")
-                                .font(.system(size: 11, weight: .bold))
+                                .font(.system(size: 9, weight: .bold))
                                 .foregroundStyle(.white)
                                 .frame(width: 24, height: 24)
                                 .background(Color.brand, in: Circle())
@@ -101,9 +101,9 @@ struct PersonPanelContent: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Change how \(place.name) looks")
             } else {
-                GTIcon(name: placeIconName, symbol: placeSymbol, size: 34)
+                GTIcon(name: placeIconName, symbol: placeSymbol, size: 28)
                     .foregroundStyle(Color.brand)
-                    .frame(width: 72, height: 72)
+                    .frame(width: 59, height: 59)
                     .background(Color.brand.opacity(0.12), in: Circle())
             }
         }
@@ -170,19 +170,19 @@ struct PersonPanelContent: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text("\(Date().formatted(.dateTime.weekday(.wide).month(.abbreviated).day())) • Activity Timeline")
-                    .font(.rounded(19, .bold))
+                    .font(.rounded(16, .bold))
                     .lineLimit(1).minimumScaleFactor(0.7)
                 Spacer()
                 if !drives.isEmpty {
                     Text("\(drives.count) \(drives.count == 1 ? "trip" : "trips") • \(Format.distance(km: drives.reduce(0) { $0 + $1.distanceKm }))")
-                        .font(.rounded(14)).foregroundStyle(.secondary)
+                        .font(.rounded(11)).foregroundStyle(.secondary)
                 }
             }
             .padding(.top, 4)
             if !loaded {
                 ProgressView().frame(maxWidth: .infinity).padding()
             } else if items.isEmpty {
-                Text("Nothing yet today.").font(.rounded(15)).foregroundStyle(.secondary).card()
+                Text("Nothing yet today.").font(.rounded(12)).foregroundStyle(.secondary).card()
             }
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                 TimelineEntry(last: index == items.count - 1, label: timelineLabel(item)) {
@@ -204,11 +204,11 @@ struct PersonPanelContent: View {
 
     private func drivingCard(_ report: DrivingReport) -> some View {
         HStack(spacing: 14) {
-            if let score = report.score { ScoreRing(score: score, size: 52) }
+            if let score = report.score { ScoreRing(score: score, size: 43) }
             VStack(alignment: .leading, spacing: 3) {
-                Text("Driving this week").font(.rounded(18, .bold))
+                Text("Driving this week").font(.rounded(15, .bold))
                 Text("\(report.drives) drives · \(Format.distance(km: report.distanceKm)) · top \(Format.speed(kmh: report.maxSpeedKmh))")
-                    .font(.rounded(14)).foregroundStyle(.secondary)
+                    .font(.rounded(11)).foregroundStyle(.secondary)
             }
             Spacer()
             Image(systemName: "chevron.right").foregroundStyle(.tertiary)
@@ -249,16 +249,16 @@ struct StopCard: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 14) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("At \(stop.placeName ?? name ?? "…")").font(.sentient(22, .bold)).lineLimit(2)
-                    Text(times).font(.rounded(15)).foregroundStyle(.secondary)
+                    Text("At \(stop.placeName ?? name ?? "…")").font(.sentient(18, .bold)).lineLimit(2)
+                    Text(times).font(.rounded(12)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 thumbnail
             }
             HStack {
                 Label(length, systemImage: "clock")
-                    .font(.rounded(15, .bold))
-                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .font(.rounded(12, .bold))
+                    .padding(.horizontal, 10).padding(.vertical, 8)
                     .background(Color.chip, in: Capsule())
                 Spacer()
                 if stop.placeName == nil {
@@ -269,10 +269,10 @@ struct StopCard: View {
                             Text("Save place")
                             Image(systemName: "mappin.and.ellipse")
                                 .foregroundStyle(.white)
-                                .frame(width: 30, height: 30)
+                                .frame(width: 25, height: 25)
                                 .background(Color.brand, in: Circle())
                         }
-                        .font(.rounded(15, .bold))
+                        .font(.rounded(12, .bold))
                         .padding(.leading, 12).padding(.trailing, 4).padding(.vertical, 4)
                         .background(Color.brand.opacity(0.12), in: Capsule())
                     }
@@ -299,18 +299,18 @@ struct StopCard: View {
 
     @ViewBuilder private var thumbnail: some View {
         if let saved = savedPlace {
-            PlaceMarkerView(place: saved, size: 56)
-                .frame(width: 92, height: 92)
+            PlaceMarkerView(place: saved, size: 46)
+                .frame(width: 75, height: 75)
                 .background(Color.brand.opacity(0.1), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         } else if let scene {
             LookAroundPreview(initialScene: scene, allowsNavigation: false, badgePosition: .bottomTrailing)
-                .frame(width: 104, height: 92)
+                .frame(width: 85, height: 75)
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .allowsHitTesting(false)
         } else {
             Image(systemName: "mappin.circle.fill")
-                .font(.system(size: 34)).foregroundStyle(Color.brand)
-                .frame(width: 92, height: 92)
+                .font(.system(size: 28)).foregroundStyle(Color.brand)
+                .frame(width: 75, height: 75)
                 .background(Color.brand.opacity(0.1), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
     }
@@ -337,9 +337,9 @@ struct StopDetailSheet: View {
                     .stroke(Color.brand, lineWidth: 2)
                 Annotation("", coordinate: stop.coordinate) {
                     Image(systemName: "mappin")
-                        .font(.system(size: 20, weight: .bold))
+                        .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(.white)
-                        .frame(width: 46, height: 46)
+                        .frame(width: 38, height: 38)
                         .background(Color.brand, in: Circle())
                         .overlay(Circle().stroke(.white, lineWidth: 3))
                         .shadow(radius: 4)
@@ -349,14 +349,14 @@ struct StopDetailSheet: View {
             .ignoresSafeArea()
 
             VStack(alignment: .leading, spacing: 10) {
-                Text(who.isEmpty ? "Their location" : "\(who)'s location").font(.sentient(28, .bold))
-                Text(stop.placeName.map { "At \($0)" } ?? "Near \(name)").font(.rounded(18, .bold))
-                if let address { Text(address).font(.rounded(16)) }
-                Text(times).font(.rounded(16)).foregroundStyle(.secondary)
-                Text("How long").font(.rounded(17, .bold)).padding(.top, 6)
+                Text(who.isEmpty ? "Their location" : "\(who)'s location").font(.sentient(23, .bold))
+                Text(stop.placeName.map { "At \($0)" } ?? "Near \(name)").font(.rounded(15, .bold))
+                if let address { Text(address).font(.rounded(13)) }
+                Text(times).font(.rounded(13)).foregroundStyle(.secondary)
+                Text("How long").font(.rounded(14, .bold)).padding(.top, 6)
                 Label(length, systemImage: "clock")
-                    .font(.rounded(15, .bold))
-                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .font(.rounded(12, .bold))
+                    .padding(.horizontal, 10).padding(.vertical, 8)
                     .background(Color.chip, in: Capsule())
                 if stop.placeName == nil {
                     Button {
@@ -369,17 +369,17 @@ struct StopDetailSheet: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(22)
+            .padding(18)
             .background(Color.hubBackground, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
             .padding(10)
         }
         .overlay(alignment: .topLeading) {
             Button { dismiss() } label: {
-                Image(systemName: "chevron.left").font(.system(size: 17, weight: .bold))
-                    .frame(width: 46, height: 46).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                Image(systemName: "chevron.left").font(.system(size: 14, weight: .bold))
+                    .frame(width: 38, height: 38).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
             }
             .buttonStyle(.plain)
-            .padding(16)
+            .padding(13)
         }
         .fontDesign(.default)
         .task {
@@ -426,7 +426,7 @@ struct PersonActionBar: View {
             }
         }
         .buttonStyle(PressableStyle())
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 10)
         .sheet(item: $rule) { rule in
             NavigationStack { ArrivalRuleEditView(rule: rule, isNew: true, members: members) }
         }
@@ -442,11 +442,11 @@ struct PersonActionBar: View {
 
     private func chip(_ title: String, _ symbol: String) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol).font(.system(size: 17, weight: .semibold))
-            Text(title).font(.rounded(16, .bold)).lineLimit(1).minimumScaleFactor(0.8)
+            Image(systemName: symbol).font(.system(size: 14, weight: .semibold))
+            Text(title).font(.rounded(13, .bold)).lineLimit(1).minimumScaleFactor(0.8)
         }
         .foregroundStyle(.primary)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 13)
         .frame(maxWidth: .infinity, minHeight: 54)
         .background(Color.card, in: Capsule())
         .shadow(color: .black.opacity(0.14), radius: 8, y: 3)
@@ -472,7 +472,7 @@ struct TimelineEntry<Content: View>: View {
             }
             .frame(width: 14)
             VStack(alignment: .leading, spacing: 8) {
-                Text(label).font(.rounded(15, .semibold)).foregroundStyle(.secondary)
+                Text(label).font(.rounded(12, .semibold)).foregroundStyle(.secondary)
                 content()
             }
             .padding(.bottom, 8)
@@ -494,9 +494,9 @@ struct TimelineDriveCard: View {
         let score = drive.summary?.score ?? InsightTotals.score(hardBrakes: s.hardBrakes, rapidAccels: s.rapidAccels, speedingSeconds: s.speedingSeconds, phoneSeconds: s.phoneSeconds)
         let hours = max(drive.end.timeIntervalSince(drive.start) / 3600, 1.0 / 60)
         VStack(alignment: .leading, spacing: 10) {
-            Text("Drive: \(from ?? "…") to \(to ?? "…")").font(.rounded(18, .bold)).lineLimit(2)
+            Text("Drive: \(from ?? "…") to \(to ?? "…")").font(.rounded(15, .bold)).lineLimit(2)
             Text("\(drive.start.formatted(date: .omitted, time: .shortened)) – \(drive.end.formatted(date: .omitted, time: .shortened)) • \(Format.distance(km: drive.distanceKm))")
-                .font(.rounded(15)).foregroundStyle(.secondary)
+                .font(.rounded(12)).foregroundStyle(.secondary)
             HStack(spacing: 6) {
                 pill("Avg: \(Format.speed(kmh: drive.distanceKm / hours))")
                 pill("Top: \(Format.speed(kmh: max(s.maxSpeedKmh, drive.topSpeedKmh ?? 0)))")
@@ -505,19 +505,19 @@ struct TimelineDriveCard: View {
                     Text(score >= 90 ? "Great" : score >= 80 ? "Good" : score >= 70 ? "Fair" : "Low")
                         .foregroundStyle(score >= 70 ? Color.brand : Color.red).bold()
                 }
-                .font(.rounded(13, .medium))
-                .padding(.horizontal, 9).frame(height: 28)
+                .font(.rounded(11, .medium))
+                .padding(.horizontal, 9).frame(height: 23)
                 .background(Color.chip, in: Capsule())
             }
             Button { playing = true } label: {
                 InsightRouteMap(coordinates: drive.coordinates)
-                    .frame(height: 150)
+                    .frame(height: 123)
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .overlay(alignment: .bottomTrailing) {
                         Label("Play route replay", systemImage: "play.fill")
-                            .font(.rounded(14, .semibold))
+                            .font(.rounded(11, .semibold))
                             .foregroundStyle(.primary)
-                            .padding(.horizontal, 12).frame(height: 34)
+                            .padding(.horizontal, 10).frame(height: 28)
                             .background(Color.card, in: Capsule())
                             .shadow(color: .black.opacity(0.15), radius: 4, y: 1)
                             .padding(10)
@@ -525,12 +525,12 @@ struct TimelineDriveCard: View {
             }
             .buttonStyle(.plain)
             Label(focusLine(s), systemImage: "checkmark.circle.fill")
-                .font(.rounded(13, .medium))
+                .font(.rounded(11, .medium))
                 .foregroundStyle(s.phoneSeconds == 0 && s.hardBrakes == 0 ? Color.brandDeep : .secondary)
-                .padding(.horizontal, 10).frame(height: 28)
+                .padding(.horizontal, 10).frame(height: 23)
                 .background(Color.chip, in: Capsule())
         }
-        .padding(14)
+        .padding(11)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.primary.opacity(0.06), lineWidth: 1))
         .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
@@ -544,8 +544,8 @@ struct TimelineDriveCard: View {
     }
 
     private func pill(_ text: String) -> some View {
-        Text(text).font(.rounded(13, .medium))
-            .padding(.horizontal, 9).frame(height: 28)
+        Text(text).font(.rounded(11, .medium))
+            .padding(.horizontal, 9).frame(height: 23)
             .background(Color.chip, in: Capsule())
     }
 

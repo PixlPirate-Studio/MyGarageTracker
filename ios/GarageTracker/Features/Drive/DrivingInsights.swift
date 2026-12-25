@@ -52,8 +52,8 @@ struct DrivingInsightsView: View {
             VStack(alignment: .leading, spacing: 18) {
                 header
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Driving Insights").font(.rounded(34, .heavy))
-                    Text("\(firstName) • \(weekName) (\(weekRange))").font(.rounded(17)).foregroundStyle(.secondary)
+                    Text("Driving Insights").font(.rounded(28, .heavy))
+                    Text("\(firstName) • \(weekName) (\(weekRange))").font(.rounded(14)).foregroundStyle(.secondary)
                 }
                 segmentPicker
                 if loading && drives.isEmpty && totalsOnly == nil {
@@ -66,7 +66,7 @@ struct DrivingInsightsView: View {
                     }
                 }
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, 15)
             .padding(.bottom, 30)
         }
         .refreshable { await load() }
@@ -103,9 +103,9 @@ struct DrivingInsightsView: View {
                 HStack(spacing: 12) {
                     ZStack(alignment: .bottomTrailing) {
                         if let person {
-                            PersonAvatar(driver: person.asDriver, size: 48)
+                            PersonAvatar(driver: person.asDriver, size: 39)
                         } else {
-                            Image(systemName: "person.crop.circle.fill").font(.system(size: 44)).foregroundStyle(Color.brand)
+                            Image(systemName: "person.crop.circle.fill").font(.system(size: 30)).foregroundStyle(Color.brand)
                         }
                         if activeNow {
                             Circle().fill(Color.green).frame(width: 13, height: 13)
@@ -114,10 +114,10 @@ struct DrivingInsightsView: View {
                     }
                     VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 4) {
-                            Text(person?.name ?? "You").font(.rounded(18, .bold))
-                            Image(systemName: "chevron.down").font(.system(size: 11, weight: .heavy)).foregroundStyle(.secondary)
+                            Text(person?.name ?? "You").font(.rounded(15, .bold))
+                            Image(systemName: "chevron.down").font(.system(size: 9, weight: .heavy)).foregroundStyle(.secondary)
                         }
-                        Text(statusText).font(.rounded(14)).foregroundStyle(.secondary)
+                        Text(statusText).font(.rounded(11)).foregroundStyle(.secondary)
                     }
                 }
                 .foregroundStyle(.primary)
@@ -130,9 +130,9 @@ struct DrivingInsightsView: View {
                 }
             } label: {
                 Image(systemName: "calendar.badge.clock")
-                    .font(.system(size: 19, weight: .semibold))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(.primary)
-                    .frame(width: 50, height: 50)
+                    .frame(width: 41, height: 41)
                     .background(Color.card, in: Circle())
                     .shadow(color: .black.opacity(0.1), radius: 6, y: 2)
             }
@@ -144,9 +144,9 @@ struct DrivingInsightsView: View {
     private func circleButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 19, weight: .semibold))
+                .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(.primary)
-                .frame(width: 50, height: 50)
+                .frame(width: 41, height: 41)
                 .background(Color.card, in: Circle())
                 .shadow(color: .black.opacity(0.1), radius: 6, y: 2)
         }
@@ -186,9 +186,9 @@ struct DrivingInsightsView: View {
                     withAnimation(.snappy) { section = s }
                 } label: {
                     Text(title(s))
-                        .font(.rounded(17, section == s ? .bold : .medium))
+                        .font(.rounded(14, section == s ? .bold : .medium))
                         .foregroundStyle(section == s ? .primary : .secondary)
-                        .frame(maxWidth: .infinity).frame(height: 44)
+                        .frame(maxWidth: .infinity).frame(height: 36)
                         .background {
                             if section == s {
                                 Capsule().fill(Color.card).shadow(color: .black.opacity(0.1), radius: 4, y: 1)
@@ -243,10 +243,10 @@ struct DrivingInsightsView: View {
                 MyTripsView()
             } label: {
                 Label("Mileage log and my trips", systemImage: "road.lanes")
-                    .font(.rounded(16, .semibold))
+                    .font(.rounded(13, .semibold))
                     .foregroundStyle(Color.brand)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
+                    .padding(.vertical, 10)
             }
         }
     }
@@ -259,9 +259,9 @@ struct DrivingInsightsView: View {
                 if let previousScore, let score {
                     let diff = score - previousScore
                     HStack(spacing: 3) {
-                        Image(systemName: diff >= 0 ? "arrow.up" : "arrow.down").font(.system(size: 11, weight: .bold))
-                        Text(diff == 0 ? "Same as last week" : "\(diff > 0 ? "+" : "")\(diff) pts").font(.rounded(13, .bold))
-                        if diff != 0 { Text("from last week").font(.rounded(13)) }
+                        Image(systemName: diff >= 0 ? "arrow.up" : "arrow.down").font(.system(size: 9, weight: .bold))
+                        Text(diff == 0 ? "Same as last week" : "\(diff > 0 ? "+" : "")\(diff) pts").font(.rounded(11, .bold))
+                        if diff != 0 { Text("from last week").font(.rounded(11)) }
                     }
                     .foregroundStyle(diff >= 0 ? Color.brand : Color.red)
                 }
@@ -274,16 +274,16 @@ struct DrivingInsightsView: View {
                 miniTile(duration(totals.seconds), "duration")
                 if let score, score >= 85 {
                     Label("Safe driver", systemImage: "checkmark.seal.fill")
-                        .font(.rounded(13, .bold))
+                        .font(.rounded(11, .bold))
                         .foregroundStyle(Color.brand)
-                        .padding(.horizontal, 10).frame(height: 28)
+                        .padding(.horizontal, 10).frame(height: 23)
                         .background(Color.brand.opacity(0.12), in: Capsule())
                         .overlay(Capsule().stroke(Color.brand.opacity(0.3), lineWidth: 1))
                 }
             }
             Spacer(minLength: 0)
         }
-        .padding(16)
+        .padding(13)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(Color.primary.opacity(0.06), lineWidth: 1))
         .shadow(color: .black.opacity(0.06), radius: 10, y: 3)
@@ -291,8 +291,8 @@ struct DrivingInsightsView: View {
 
     private func miniTile(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(value).font(.rounded(17, .bold)).lineLimit(1).minimumScaleFactor(0.7)
-            Text(label).font(.rounded(13)).foregroundStyle(.secondary)
+            Text(value).font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(label).font(.rounded(11)).foregroundStyle(.secondary)
         }
         .padding(.horizontal, 10).padding(.vertical, 7)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -302,22 +302,22 @@ struct DrivingInsightsView: View {
     private func statTile(symbol: String, title: String?, value: String, note: String, good: Bool?, check: Bool = false) -> some View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
-                .font(.system(size: 21, weight: .semibold))
+                .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(Color.brandDeep)
-                .frame(width: 52, height: 52)
+                .frame(width: 43, height: 43)
                 .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
-                if let title { Text(title).font(.rounded(14)).foregroundStyle(.secondary) }
-                Text(value).font(.rounded(19, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                if let title { Text(title).font(.rounded(11)).foregroundStyle(.secondary) }
+                Text(value).font(.rounded(16, .bold)).lineLimit(1).minimumScaleFactor(0.7)
                 HStack(spacing: 4) {
-                    if check, good == true { Image(systemName: "checkmark.circle.fill").font(.system(size: 12)) }
-                    Text(note).font(.rounded(14)).lineLimit(1).minimumScaleFactor(0.7)
+                    if check, good == true { Image(systemName: "checkmark.circle.fill").font(.system(size: 10)) }
+                    Text(note).font(.rounded(11)).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .foregroundStyle(good == nil ? Color.secondary : good! ? Color.brand : Color.red)
             }
             Spacer(minLength: 0)
         }
-        .padding(14)
+        .padding(11)
         .frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.primary.opacity(0.06), lineWidth: 1))
@@ -334,23 +334,23 @@ struct DrivingInsightsView: View {
         let counts = days.map { day in drives.filter { Calendar.current.isDate($0.start, inSameDayAs: day) }.count }
         let top = max(counts.max() ?? 1, 1)
         return VStack(alignment: .leading, spacing: 4) {
-            Text("Weekly Driving Trend").font(.rounded(20, .bold))
-            Text("Trips per day").font(.rounded(15)).foregroundStyle(.secondary)
+            Text("Weekly Driving Trend").font(.rounded(16, .bold))
+            Text("Trips per day").font(.rounded(12)).foregroundStyle(.secondary)
             HStack(alignment: .bottom, spacing: 6) {
                 ForEach(Array(days.enumerated()), id: \.offset) { i, day in
                     let today = Calendar.current.isDateInToday(day)
                     VStack(spacing: 6) {
                         if today {
-                            Text("Today").font(.rounded(12, .bold)).foregroundStyle(.white)
+                            Text("Today").font(.rounded(10, .bold)).foregroundStyle(.white)
                                 .padding(.horizontal, 7).frame(height: 22)
                                 .background(Color.secondary, in: Capsule())
                         }
-                        Text("\(counts[i])").font(.rounded(16, .semibold))
+                        Text("\(counts[i])").font(.rounded(13, .semibold))
                         RoundedRectangle(cornerRadius: 9, style: .continuous)
                             .fill(today ? Color.brandDeep : Color.brand.opacity(0.75))
                             .frame(width: 34, height: max(8, CGFloat(counts[i]) / CGFloat(top) * 96))
-                        Text(day.formatted(.dateTime.weekday(.abbreviated))).font(.rounded(15, today ? .bold : .regular))
-                        Text(day.formatted(.dateTime.month(.abbreviated).day())).font(.rounded(11)).foregroundStyle(.secondary)
+                        Text(day.formatted(.dateTime.weekday(.abbreviated))).font(.rounded(12, today ? .bold : .regular))
+                        Text(day.formatted(.dateTime.month(.abbreviated).day())).font(.rounded(9)).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
@@ -368,35 +368,35 @@ struct DrivingInsightsView: View {
     private func lastDriveCard(_ drive: InsightDrive) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Last Drive • \(drive.start.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))").font(.rounded(19, .bold))
+                Text("Last Drive • \(drive.start.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))").font(.rounded(16, .bold))
                 Spacer()
                 Text("\(drive.start.formatted(date: .omitted, time: .shortened)) – \(drive.end.formatted(date: .omitted, time: .shortened))")
-                    .font(.rounded(14)).foregroundStyle(.secondary)
+                    .font(.rounded(11)).foregroundStyle(.secondary)
             }
             Button {
                 playing = drive.dayDrive
             } label: {
                 VStack(spacing: 0) {
                     InsightRouteMap(coordinates: drive.coordinates)
-                        .frame(height: 170)
+                        .frame(height: 139)
                         .overlay(alignment: .bottomLeading) {
                             HStack(spacing: 10) {
                                 Label(Format.distance(km: drive.distanceKm), systemImage: "point.topleft.down.to.point.bottomright.curvepath")
                                 Label("\(drive.minutes) min", systemImage: "clock")
                                 Label("\(drive.focusPercent)% Focused", systemImage: "eye")
                             }
-                            .font(.rounded(13, .semibold))
+                            .font(.rounded(11, .semibold))
                             .foregroundStyle(.primary)
-                            .padding(.horizontal, 10).frame(height: 30)
+                            .padding(.horizontal, 10).frame(height: 25)
                             .background(Color.card, in: Capsule())
                             .padding(10)
                         }
                     HStack(spacing: 8) {
                         Image(systemName: "sparkles").foregroundStyle(Color.brand)
-                        Text(drive.achievement).font(.rounded(15)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(drive.achievement).font(.rounded(12)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
                         Spacer(minLength: 0)
                     }
-                    .padding(12)
+                    .padding(10)
                 }
                 .background(Color.card)
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -414,25 +414,25 @@ struct DrivingInsightsView: View {
     @ViewBuilder private var tripsList: some View {
         if drives.isEmpty {
             Text(totals.trips == 0 ? "No trips \(weeksAgo == 0 ? "this week" : "that week") yet." : "\(totals.trips) trips. Open a drive from the map to see each one.")
-                .font(.rounded(16)).foregroundStyle(.secondary).padding(.top, 20)
+                .font(.rounded(13)).foregroundStyle(.secondary).padding(.top, 20)
         }
         ForEach(drives.sorted { $0.start > $1.start }) { drive in
             Button { playing = drive.dayDrive } label: {
                 HStack(spacing: 14) {
                     Image(systemName: "car.fill")
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Color.brandDeep)
-                        .frame(width: 46, height: 46)
+                        .frame(width: 38, height: 38)
                         .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("\(drive.fromName ?? "Start") → \(drive.toName ?? "End")").font(.rounded(16, .bold)).lineLimit(1)
+                        Text("\(drive.fromName ?? "Start") → \(drive.toName ?? "End")").font(.rounded(13, .bold)).lineLimit(1)
                         Text("\(drive.start.formatted(.dateTime.weekday(.abbreviated).hour().minute())) • \(Format.distance(km: drive.distanceKm)) • \(drive.minutes) min")
-                            .font(.rounded(14)).foregroundStyle(.secondary)
+                            .font(.rounded(11)).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    ScoreRing(score: drive.score, size: 40)
+                    ScoreRing(score: drive.score, size: 33)
                 }
-                .padding(12)
+                .padding(10)
                 .background(Color.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
             }
@@ -447,32 +447,32 @@ struct DrivingInsightsView: View {
         HStack {
             ScoreGauge(score: totals.score)
             VStack(alignment: .leading, spacing: 6) {
-                Text("Weekly score").font(.rounded(19, .bold))
+                Text("Weekly score").font(.rounded(16, .bold))
                 Text("Every drive starts at 100. Speeding, phone use, hard braking and rapid acceleration take points off.")
-                    .font(.rounded(14)).foregroundStyle(.secondary)
+                    .font(.rounded(11)).foregroundStyle(.secondary)
             }
         }
-        .padding(16)
+        .padding(13)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .shadow(color: .black.opacity(0.06), radius: 8, y: 2)
         ForEach(DriveEventKind.allCases) { kind in
             Button { explaining = kind } label: {
                 HStack(spacing: 14) {
                     Image(systemName: kind.symbol)
-                        .font(.system(size: 19, weight: .semibold))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Color.brandDeep)
-                        .frame(width: 48, height: 48)
+                        .frame(width: 39, height: 39)
                         .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(kind.title).font(.rounded(17, .bold))
-                        Text(eventLine(kind)).font(.rounded(14)).foregroundStyle(.secondary)
+                        Text(kind.title).font(.rounded(14, .bold))
+                        Text(eventLine(kind)).font(.rounded(11)).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Text("\(totals.count(kind))").font(.rounded(22, .heavy))
+                    Text("\(totals.count(kind))").font(.rounded(18, .heavy))
                         .foregroundStyle(totals.count(kind) == 0 ? Color.brand : Color.red)
                     Image(systemName: "chevron.right").foregroundStyle(.tertiary)
                 }
-                .padding(14)
+                .padding(11)
                 .background(Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
             }
@@ -681,13 +681,13 @@ struct ScoreGauge: View {
                 )
                 .rotationEffect(.degrees(135))
             VStack(spacing: 0) {
-                Text(score.map { "\($0)" } ?? "–").font(.rounded(46, .heavy))
+                Text(score.map { "\($0)" } ?? "–").font(.rounded(38, .heavy))
                 (Text("Score: ").foregroundStyle(.secondary) + Text(label).foregroundStyle(Color.brand).bold())
-                    .font(.rounded(14))
+                    .font(.rounded(11))
             }
             .offset(y: 4)
         }
-        .frame(width: 150, height: 150)
+        .frame(width: 123, height: 123)
         .accessibilityElement(children: .combine)
     }
 }
@@ -715,9 +715,9 @@ struct InsightRouteMap: View {
 
     private func pin(_ letter: String) -> some View {
         Text(letter)
-            .font(.rounded(13, .heavy))
+            .font(.rounded(11, .heavy))
             .foregroundStyle(.white)
-            .frame(width: 28, height: 28)
+            .frame(width: 23, height: 23)
             .background(Color.brandDeep, in: Circle())
             .overlay(Circle().stroke(.white, lineWidth: 2))
     }

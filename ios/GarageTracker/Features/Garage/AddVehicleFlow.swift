@@ -134,7 +134,7 @@ struct AddVehicleFlow: View {
         ZStack {
             VStack(spacing: 10) {
                 Text("[ Step \(phase) of 3 • \(phaseName) ]")
-                    .font(.rounded(15))
+                    .font(.rounded(12))
                     .foregroundStyle(.white.opacity(0.6))
                 HStack(spacing: 6) {
                     ForEach(1...3, id: \.self) { n in
@@ -150,8 +150,8 @@ struct AddVehicleFlow: View {
                     if step == .type { dismiss() } else { back() }
                 } label: {
                     Image(systemName: step == .type ? "xmark" : "chevron.left")
-                        .font(.system(size: 19, weight: .semibold))
-                        .frame(width: 58, height: 58)
+                        .font(.system(size: 16, weight: .semibold))
+                        .frame(width: 48, height: 48)
                         .background(.white.opacity(0.08), in: Circle())
                         .overlay(Circle().stroke(.white.opacity(0.12), lineWidth: 1))
                 }
@@ -159,14 +159,14 @@ struct AddVehicleFlow: View {
                 Spacer()
                 if canSkip {
                     Button("Skip") { skip() }
-                        .font(.rounded(16, .semibold))
-                        .padding(.horizontal, 16).frame(height: 46)
+                        .font(.rounded(13, .semibold))
+                        .padding(.horizontal, 13).frame(height: 38)
                         .background(.white.opacity(0.1), in: Capsule())
                 }
             }
         }
         .foregroundStyle(.white)
-        .padding(.horizontal, 18)
+        .padding(.horizontal, 15)
         .padding(.top, 8)
     }
 
@@ -217,20 +217,20 @@ struct AddVehicleFlow: View {
         }
     }
 
-    private func bold(_ text: String) -> Text { Text(text).font(.sentient(30, .bold)) }
+    private func bold(_ text: String) -> Text { Text(text).font(.sentient(25, .bold)) }
 
     private func question(_ text: Text, hint: String? = nil) -> some View {
         VStack(spacing: 10) {
             text
-                .font(.sentient(30))
+                .font(.sentient(25))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if let hint {
-                Text(hint).font(.rounded(16)).foregroundStyle(.white.opacity(0.55)).multilineTextAlignment(.center)
+                Text(hint).font(.rounded(13)).foregroundStyle(.white.opacity(0.55)).multilineTextAlignment(.center)
             }
         }
         .foregroundStyle(.white)
-        .padding(.horizontal, 28)
+        .padding(.horizontal, 23)
     }
 
     // MARK: - Steps
@@ -240,10 +240,10 @@ struct AddVehicleFlow: View {
             VStack(spacing: 14) {
                 VStack(spacing: 8) {
                     ProgressRing(progress: 0.3, symbol: "car.fill", tint: Color.brand)
-                        .frame(width: 70, height: 70)
+                        .frame(width: 57, height: 57)
                         .padding(.bottom, 8)
-                    Text("Select Vehicle Type").font(.rounded(30, .bold))
-                    Text("What kind of vehicle are you adding to your garage?").font(.rounded(17)).opacity(0.65)
+                    Text("Select Vehicle Type").font(.rounded(25, .bold))
+                    Text("What kind of vehicle are you adding to your garage?").font(.rounded(14)).opacity(0.65)
                 }
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
@@ -261,13 +261,13 @@ struct AddVehicleFlow: View {
                     .buttonStyle(PressableStyle())
                 }
                 Label("You can add a nickname, color and license plate next.", systemImage: "lightbulb.fill")
-                    .font(.rounded(14))
+                    .font(.rounded(11))
                     .foregroundStyle(.white.opacity(0.75))
-                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    .padding(.horizontal, 13).padding(.vertical, 10)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 16)
             .padding(.bottom, 30)
         }
     }
@@ -281,27 +281,27 @@ struct AddVehicleFlow: View {
         return ScrollView {
             VStack(spacing: 18) {
                 VStack(spacing: 8) {
-                    Text("Who makes your \(type.title.lowercased())?").font(.rounded(30, .bold))
-                    Text("Choose your vehicle's maker to load its service schedules.").font(.rounded(17)).opacity(0.65)
+                    Text("Who makes your \(type.title.lowercased())?").font(.rounded(25, .bold))
+                    Text("Choose your vehicle's maker to load its service schedules.").font(.rounded(14)).opacity(0.65)
                 }
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
                 .padding(.top, 18)
                 HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass").font(.system(size: 19)).opacity(0.7)
+                    Image(systemName: "magnifyingglass").font(.system(size: 16)).opacity(0.7)
                     TextField("", text: $brandSearch, prompt: Text("Search brands…").foregroundStyle(.white.opacity(0.45)))
-                        .font(.rounded(18))
+                        .font(.rounded(15))
                         .autocorrectionDisabled()
                     if !brandSearch.isEmpty {
                         Button { brandSearch = "" } label: { Image(systemName: "xmark.circle.fill").opacity(0.6) }
                     }
                     Button { vinSheet = true } label: {
-                        Image(systemName: "barcode.viewfinder").font(.system(size: 19)).opacity(0.8)
+                        Image(systemName: "barcode.viewfinder").font(.system(size: 16)).opacity(0.8)
                     }
                     .accessibilityLabel("Fill it in from the VIN")
                 }
                 .foregroundStyle(.white)
-                .padding(.horizontal, 18).frame(height: 60)
+                .padding(.horizontal, 15).frame(height: 49)
                 .background(.white.opacity(0.08), in: Capsule())
                 .overlay(Capsule().stroke(.white.opacity(0.14), lineWidth: 1))
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3), spacing: 14) {
@@ -312,12 +312,12 @@ struct AddVehicleFlow: View {
                             go(.model)
                         } label: {
                             VStack(spacing: 12) {
-                                BrandBadge(brand: brand, size: 64)
-                                Text(brand.name).font(.rounded(17, .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                                BrandBadge(brand: brand, size: 52)
+                                Text(brand.name).font(.rounded(14, .semibold)).lineLimit(1).minimumScaleFactor(0.7)
                             }
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 150)
+                            .frame(height: 123)
                             .background(
                                 LinearGradient(colors: [.white.opacity(make == brand.name ? 0.2 : 0.1), .white.opacity(make == brand.name ? 0.12 : 0.04)], startPoint: .top, endPoint: .bottom),
                                 in: RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -327,20 +327,20 @@ struct AddVehicleFlow: View {
                         .buttonStyle(PressableStyle())
                     }
                 }
-                Color.clear.frame(height: 60)
+                Color.clear.frame(height: 49)
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, 15)
             .padding(.bottom, 30)
         }
         .overlay(alignment: .bottom) {
             Button { typingMake = true } label: {
                 HStack(spacing: 6) {
                     Text("Can't find your brand? Enter custom manufacturer")
-                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
+                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
                 }
-                .font(.rounded(15))
+                .font(.rounded(12))
                 .foregroundStyle(.white.opacity(0.75))
-                .padding(.horizontal, 20).frame(height: 50)
+                .padding(.horizontal, 16).frame(height: 41)
                 .background(.ultraThinMaterial, in: Capsule())
                 .overlay(Capsule().stroke(.white.opacity(0.14), lineWidth: 1))
             }
@@ -359,7 +359,7 @@ struct AddVehicleFlow: View {
         return VStack(spacing: 16) {
             HStack(spacing: 14) {
                 if let brand = VehicleCatalog.brands(for: type).first(where: { $0.name == make }) {
-                    BrandBadge(brand: brand, size: 52)
+                    BrandBadge(brand: brand, size: 43)
                 }
                 question(make.isEmpty ? Text("What is it?") : Text("Which ") + bold(make) + Text("?"))
             }
@@ -367,19 +367,19 @@ struct AddVehicleFlow: View {
             if models.isEmpty {
                 VStack(spacing: 14) {
                     TextField("Model, like \(type.group == "moto" ? "Road King" : "Camry")", text: $model)
-                        .font(.sentient(26))
+                        .font(.sentient(21))
                         .multilineTextAlignment(.center)
-                        .padding(.vertical, 14)
+                        .padding(.vertical, 11)
                         .overlay(alignment: .bottom) { Rectangle().fill(Color.brandDeep).frame(height: 3) }
-                        .padding(.horizontal, 40)
+                        .padding(.horizontal, 33)
                     Button("Continue") { go(.year) }
                         .buttonStyle(.pill(.strong))
                         .disabled(model.trimmingCharacters(in: .whitespaces).isEmpty)
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, 16)
                 }
                 Spacer()
             } else {
-                SearchField(text: $modelSearch, prompt: "Search \(models.count) models").padding(.horizontal, 20)
+                SearchField(text: $modelSearch, prompt: "Search \(models.count) models").padding(.horizontal, 16)
                 ScrollView {
                     LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
                         ForEach(LetterSection.make(shown, name: { $0 })) { section in
@@ -390,29 +390,29 @@ struct AddVehicleFlow: View {
                                         go(.year)
                                     } label: {
                                         HStack {
-                                            Text(name).font(.rounded(19, .medium))
+                                            Text(name).font(.rounded(16, .medium))
                                             Spacer()
                                             if model == name { Image(systemName: "checkmark").foregroundStyle(Color.brandDeep) }
                                         }
                                         .foregroundStyle(.white)
-                                        .padding(.vertical, 14)
-                                        .padding(.horizontal, 20)
+                                        .padding(.vertical, 11)
+                                        .padding(.horizontal, 16)
                                         .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
                                     Divider().overlay(.white.opacity(0.08)).padding(.leading, 20)
                                 }
                             } header: {
-                                LetterHeader(letter: section.letter).padding(.horizontal, 20)
+                                LetterHeader(letter: section.letter).padding(.horizontal, 16)
                             }
                         }
                         Button { typingModel = true } label: {
-                            Label("Not listed? Type it", systemImage: "keyboard").font(.rounded(16, .semibold)).foregroundStyle(Color.brandDeep)
+                            Label("Not listed? Type it", systemImage: "keyboard").font(.rounded(13, .semibold)).foregroundStyle(Color.brandDeep)
                         }
-                        .padding(.vertical, 18)
+                        .padding(.vertical, 15)
                     }
                     .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, 16)
                     .padding(.bottom, 30)
                 }
             }
@@ -430,15 +430,15 @@ struct AddVehicleFlow: View {
             question(Text("What year is your ") + bold(shortName) + Text("?"))
                 .padding(.top, 18)
             Picker("Year", selection: $year) {
-                ForEach(Array((1950...(thisYear + 1)).reversed()), id: \.self) { Text(String($0)).font(.sentient(28, .medium)).tag($0) }
+                ForEach(Array((1950...(thisYear + 1)).reversed()), id: \.self) { Text(String($0)).font(.sentient(23, .medium)).tag($0) }
             }
             .pickerStyle(.wheel)
-            .frame(height: 240)
-            .padding(.horizontal, 40)
+            .frame(height: 197)
+            .padding(.horizontal, 33)
             Spacer()
             Button("Continue") { go(.odometer) }
                 .buttonStyle(.pill(.strong))
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 16)
                 .padding(.bottom, 20)
         }
     }
@@ -449,10 +449,10 @@ struct AddVehicleFlow: View {
             question(Text("What does your ") + bold(shortName) + Text("'s odometer read?"))
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(odometer.isEmpty ? " " : Units.number(Double(odometer) ?? 0))
-                    .font(.sentient(52, .medium))
+                    .font(.sentient(43, .medium))
                     .contentTransition(.numericText())
                     .animation(.snappy, value: odometer)
-                Text(Units.distanceUnit).font(.rounded(26)).foregroundStyle(.white.opacity(0.5))
+                Text(Units.distanceUnit).font(.rounded(21)).foregroundStyle(.white.opacity(0.5))
             }
             .foregroundStyle(.white)
             .frame(minWidth: 180)
@@ -463,7 +463,7 @@ struct AddVehicleFlow: View {
             Button("Continue") { go(.oil) }
                 .buttonStyle(.pill(.strong))
                 .disabled(odometer.isEmpty)
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 16)
                 .padding(.bottom, 14)
             NumberPad(text: $odometer, maxDigits: 7)
         }
@@ -493,12 +493,12 @@ struct AddVehicleFlow: View {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { go(next) }
                 } label: {
                     VStack(spacing: 3) {
-                        Text(option.1).font(.rounded(19, .semibold))
-                        if let detail = option.2 { Text(detail).font(.rounded(15)).foregroundStyle(.white.opacity(0.55)) }
+                        Text(option.1).font(.rounded(16, .semibold))
+                        if let detail = option.2 { Text(detail).font(.rounded(12)).foregroundStyle(.white.opacity(0.55)) }
                     }
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 22)
+                    .padding(.vertical, 18)
                     .background(.white.opacity(selection.wrappedValue == option.0 ? 0.22 : 0.08), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(selection.wrappedValue == option.0 ? Color.brandDeep : .clear, lineWidth: 2))
                 }
@@ -507,7 +507,7 @@ struct AddVehicleFlow: View {
             Spacer()
             Spacer()
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 16)
     }
 
     private var drivingPage: some View {
@@ -528,22 +528,22 @@ struct AddVehicleFlow: View {
             Spacer()
             question(Text("Give it a nickname?"), hint: "Optional. It's how it shows up in your garage.")
             TextField(model.isEmpty ? "Like The Truck" : "Like \(model)", text: $nickname)
-                .font(.sentient(28))
+                .font(.sentient(23))
                 .multilineTextAlignment(.center)
-                .padding(.vertical, 12)
+                .padding(.vertical, 10)
                 .overlay(alignment: .bottom) { Capsule().fill(Color.brandDeep).frame(height: 3) }
-                .padding(.horizontal, 40)
+                .padding(.horizontal, 33)
             TextField("License plate (optional)", text: $plate)
                 .textInputAutocapitalization(.characters)
-                .font(.rounded(18, .semibold))
+                .font(.rounded(15, .semibold))
                 .multilineTextAlignment(.center)
-                .padding(.vertical, 14)
+                .padding(.vertical, 11)
                 .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .padding(.horizontal, 60)
+                .padding(.horizontal, 49)
             Spacer()
             Button("Continue") { go(hasFamily ? .whose : .photo) }
                 .buttonStyle(.pill(.strong))
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 16)
                 .padding(.bottom, 20)
         }
     }
@@ -557,11 +557,11 @@ struct AddVehicleFlow: View {
             question(Text("Whose ") + bold(shortName) + Text(" is it?"),
                      hint: "It shows up with them on the family map. You can change it later.")
             WhosePicker(userId: $personUserId, name: $personName, onDark: true)
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 16)
             Spacer()
             Button("Continue") { go(.photo) }
                 .buttonStyle(.pill(.strong))
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 16)
                 .padding(.bottom, 20)
         }
     }
@@ -580,8 +580,8 @@ struct AddVehicleFlow: View {
                     VehicleTypeArt(type: type, height: 110)
                 }
             }
-            .frame(height: 200)
-            .padding(.horizontal, 20)
+            .frame(height: 164)
+            .padding(.horizontal, 16)
             HStack(spacing: 12) {
                 if UIImagePickerController.isSourceTypeAvailable(.camera) {
                     Button { camera = true } label: { Label("Take photo", systemImage: "camera.fill") }
@@ -590,11 +590,11 @@ struct AddVehicleFlow: View {
                 PhotosPicker(selection: $picked, matching: .images) { Label("Library", systemImage: "photo.on.rectangle") }
                     .buttonStyle(.pill(.soft))
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 16)
             Spacer()
             Button(photo == nil ? "Skip for now" : "Continue") { go(.done) }
                 .buttonStyle(.pill(.strong))
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 16)
                 .padding(.bottom, 20)
         }
     }
@@ -612,25 +612,25 @@ struct AddVehicleFlow: View {
                 } else {
                     VehicleTypeArt(type: type, height: 120)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                        .padding(20)
+                        .padding(16)
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(nickname.isEmpty ? (model.isEmpty ? make : model) : nickname).font(.sentient(32, .bold))
-                    Text([String(year), make, model].filter { !$0.isEmpty }.joined(separator: " ")).font(.rounded(16, .semibold)).opacity(0.8)
+                    Text(nickname.isEmpty ? (model.isEmpty ? make : model) : nickname).font(.sentient(26, .bold))
+                    Text([String(year), make, model].filter { !$0.isEmpty }.joined(separator: " ")).font(.rounded(13, .semibold)).opacity(0.8)
                     if let km = parseNumber(odometer) {
-                        Text("\(Units.number(km)) \(Units.distanceUnit)").font(.rounded(15)).opacity(0.7)
+                        Text("\(Units.number(km)) \(Units.distanceUnit)").font(.rounded(12)).opacity(0.7)
                     }
                 }
                 .foregroundStyle(.white)
-                .padding(22)
+                .padding(18)
             }
-            .frame(height: 260)
-            .padding(.horizontal, 20)
+            .frame(height: 213)
+            .padding(.horizontal, 16)
             question(Text("Your ") + bold(shortName) + Text(" is ready"), hint: summaryLine)
             Spacer()
             Button("Add to my garage") { save() }
                 .buttonStyle(.pill(.brand))
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 16)
                 .padding(.bottom, 20)
         }
     }
@@ -738,16 +738,16 @@ private struct TypeCard: View {
     var body: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(type.title).font(.rounded(26, .bold))
-                Text(type.detail).font(.rounded(15)).opacity(0.75).lineLimit(2)
+                Text(type.title).font(.rounded(21, .bold))
+                Text(type.detail).font(.rounded(12)).opacity(0.75).lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             VehicleTypeArt(type: type).frame(width: 120, alignment: .trailing)
-            Image(systemName: "chevron.right").font(.system(size: 16, weight: .semibold)).opacity(0.6)
+            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).opacity(0.6)
         }
         .foregroundStyle(.white)
-        .padding(.horizontal, 20)
-        .frame(height: 108)
+        .padding(.horizontal, 16)
+        .frame(height: 89)
         .background(LinearGradient(colors: type.colors, startPoint: .topLeading, endPoint: .bottomTrailing),
                     in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.15)))
@@ -769,7 +769,7 @@ struct ProgressRing: View {
                 .rotationEffect(.degrees(-90))
                 .animation(.spring(response: 0.6, dampingFraction: 0.8), value: progress)
             Image(systemName: symbol)
-                .font(.system(size: 22, weight: .semibold))
+                .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(tint)
                 .contentTransition(.symbolEffect(.replace))
         }
@@ -787,7 +787,7 @@ struct NumberPad: View {
             ForEach(keys.indices, id: \.self) { index in
                 let key = keys[index]
                 if key.isEmpty {
-                    Color.clear.frame(height: 56)
+                    Color.clear.frame(height: 46)
                 } else {
                     Button {
                         Haptics.tap()
@@ -795,8 +795,8 @@ struct NumberPad: View {
                         else if text.count < maxDigits, !(text.isEmpty && key == "0") { text += key }
                     } label: {
                         Group {
-                            if key == "⌫" { Image(systemName: "delete.left").font(.system(size: 22)) }
-                            else { Text(key).font(.rounded(28, .medium)) }
+                            if key == "⌫" { Image(systemName: "delete.left").font(.system(size: 18)) }
+                            else { Text(key).font(.rounded(23, .medium)) }
                         }
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, minHeight: 56)
@@ -825,10 +825,10 @@ private struct SearchField: View {
                 Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.white.opacity(0.5)) }
             }
         }
-        .font(.rounded(17))
+        .font(.rounded(14))
         .foregroundStyle(.white)
-        .padding(.horizontal, 16)
-        .frame(height: 48)
+        .padding(.horizontal, 13)
+        .frame(height: 39)
         .background(.white.opacity(0.08), in: Capsule())
     }
 }
@@ -844,9 +844,9 @@ private struct VINLookupSheet: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Text("Fill in from the VIN").font(.sentient(26, .bold)).padding(.top, 24)
+            Text("Fill in from the VIN").font(.sentient(21, .bold)).padding(.top, 24)
             Text("It's on the driver's side of the dashboard, the door frame, your registration or insurance card.")
-                .font(.rounded(14)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .font(.rounded(11)).foregroundStyle(.secondary).multilineTextAlignment(.center)
             HStack {
                 TextField("17-character VIN", text: $vin)
                     .textInputAutocapitalization(.characters).autocorrectionDisabled()
@@ -856,9 +856,9 @@ private struct VINLookupSheet: View {
                         .accessibilityLabel("Scan the VIN")
                 }
             }
-            .padding(14)
+            .padding(11)
             .background(Color.chip, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            if let message { Text(message).font(.rounded(14)).foregroundStyle(.secondary) }
+            if let message { Text(message).font(.rounded(11)).foregroundStyle(.secondary) }
             Button {
                 Task { await lookUp() }
             } label: {
@@ -868,7 +868,7 @@ private struct VINLookupSheet: View {
             .disabled(!VINDecoder.isValid(vin) || busy)
             Spacer()
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 16)
         .sheet(isPresented: $scanning) {
             VINScannerView { found in
                 scanning = false

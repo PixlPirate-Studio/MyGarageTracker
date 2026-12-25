@@ -5,7 +5,7 @@ import SwiftUI
 /// anywhere else by the business or street there.
 struct DriveTitle: View {
     let drive: DayDrive
-    var font: Font = .sentient(22, .bold)
+    var font: Font = .sentient(18, .bold)
     @State private var from: String?
     @State private var to: String?
 
@@ -41,20 +41,20 @@ struct DriveCard: View {
                     }
                     Annotation("", coordinate: drive.coordinates.last ?? drive.to) {
                         Image(systemName: "flag.checkered")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(.white)
-                            .frame(width: 28, height: 28)
+                            .frame(width: 23, height: 23)
                             .background(Color.brand, in: Circle())
                             .overlay(Circle().stroke(.white, lineWidth: 2))
                     }
                 }
                 .mapStyle(.standard(pointsOfInterest: .including([.gasStation, .restaurant, .store, .school, .hospital])))
-                .frame(height: 180)
+                .frame(height: 148)
                 .allowsHitTesting(false)
                 .overlay(alignment: .bottomTrailing) {
                     Label("Play", systemImage: "play.fill")
-                        .font(.rounded(13, .bold))
-                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .font(.rounded(11, .bold))
+                        .padding(.horizontal, 10).padding(.vertical, 7)
                         .background(.ultraThinMaterial, in: Capsule())
                         .padding(10)
                 }
@@ -62,12 +62,12 @@ struct DriveCard: View {
                 VStack(alignment: .leading, spacing: 12) {
                     DriveTitle(drive: drive)
                     Text("\(drive.start.formatted(date: .omitted, time: .shortened)) – \(drive.end.formatted(date: .omitted, time: .shortened)) · \(Format.distance(km: drive.distanceKm)) · \(drive.minutes) min")
-                        .font(.rounded(15)).foregroundStyle(.secondary)
+                        .font(.rounded(12)).foregroundStyle(.secondary)
                     HStack(spacing: 8) {
                         if let top = drive.topSpeedKmh {
                             Label(Format.speed(kmh: top), systemImage: "gauge.with.dots.needle.67percent")
-                                .font(.rounded(15, .bold))
-                                .padding(.horizontal, 12).padding(.vertical, 8)
+                                .font(.rounded(12, .bold))
+                                .padding(.horizontal, 10).padding(.vertical, 8)
                                 .background(Color.chip, in: Capsule())
                         }
                         Spacer()
@@ -75,22 +75,22 @@ struct DriveCard: View {
                             HStack(spacing: 8) {
                                 Text("\(drive.risky) risky \(drive.risky == 1 ? "moment" : "moments")")
                                 Image(systemName: "arrow.right")
-                                    .font(.system(size: 13, weight: .bold))
+                                    .font(.system(size: 11, weight: .bold))
                                     .foregroundStyle(.white)
-                                    .frame(width: 28, height: 28)
+                                    .frame(width: 23, height: 23)
                                     .background(Color(red: 0.45, green: 0.1, blue: 0.08), in: Circle())
                             }
-                            .font(.rounded(15, .bold))
+                            .font(.rounded(12, .bold))
                             .foregroundStyle(Color(red: 0.45, green: 0.1, blue: 0.08))
                             .padding(.leading, 12).padding(.trailing, 5).padding(.vertical, 5)
                             .background(Color.red.opacity(0.1), in: Capsule())
                         } else if drive.summary != nil {
                             Label("Smooth drive", systemImage: "checkmark.seal.fill")
-                                .font(.rounded(14, .bold)).foregroundStyle(Color.brand)
+                                .font(.rounded(11, .bold)).foregroundStyle(Color.brand)
                         }
                     }
                 }
-                .padding(16)
+                .padding(13)
             }
             .background(Color.card)
             .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
@@ -157,8 +157,8 @@ struct DrivePlaybackView: View {
                 MapPolyline(coordinates: drive.coordinates)
                     .stroke(Color.brand, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
                 Annotation("", coordinate: drive.coordinates.first ?? drive.from) {
-                    Image(systemName: "car.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(Color.brand)
-                        .frame(width: 30, height: 30).background(.white, in: Circle())
+                    Image(systemName: "car.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.brand)
+                        .frame(width: 25, height: 25).background(.white, in: Circle())
                         .shadow(color: .black.opacity(0.2), radius: 3, y: 1)
                 }
                 Annotation("", coordinate: drive.coordinates.last ?? drive.to) {
@@ -166,11 +166,11 @@ struct DrivePlaybackView: View {
                 }
                 Annotation(driver.firstName, coordinate: here.coordinate, anchor: .center) {
                     HStack(spacing: -4) {
-                        DriverMapIcon(driver: driver, size: 46)
+                        DriverMapIcon(driver: driver, size: 38)
                         Text(here.speed.map { Format.speed(kmh: $0) } ?? "0 mph")
-                            .font(.rounded(17, .semibold))
+                            .font(.rounded(14, .semibold))
                             .foregroundStyle(.black)
-                            .padding(.horizontal, 12).frame(height: 36)
+                            .padding(.horizontal, 10).frame(height: 30)
                             .background(.white, in: Capsule())
                             .shadow(color: .black.opacity(0.15), radius: 4, y: 1)
                             .contentTransition(.numericText())
@@ -192,44 +192,44 @@ struct DrivePlaybackView: View {
         .overlay(alignment: .top) {
             HStack(alignment: .top) {
                 Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.system(size: 18, weight: .bold))
+                    Image(systemName: "xmark").font(.system(size: 15, weight: .bold))
                         .foregroundStyle(.primary)
-                        .frame(width: 50, height: 50)
+                        .frame(width: 41, height: 41)
                         .background(.regularMaterial, in: Circle())
                         .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
                 }
                 .accessibilityLabel("Close")
                 Spacer()
                 VStack(spacing: 1) {
-                    Text("Drive Replay").font(.rounded(17, .bold))
+                    Text("Drive Replay").font(.rounded(14, .bold))
                     Text("\(driver.name) • \(drive.start.formatted(.dateTime.month(.abbreviated).day()))")
-                        .font(.rounded(13)).foregroundStyle(.secondary)
+                        .font(.rounded(11)).foregroundStyle(.secondary)
                 }
-                .padding(.horizontal, 20).frame(height: 54)
+                .padding(.horizontal, 16).frame(height: 44)
                 .background(.regularMaterial, in: Capsule())
                 .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
                 Spacer()
                 VStack(spacing: 0) {
                     Button { follow.toggle() } label: {
                         Image(systemName: follow ? "location.north.circle.fill" : "location.north.circle")
-                            .font(.system(size: 21, weight: .semibold))
+                            .font(.system(size: 17, weight: .semibold))
                             .foregroundStyle(follow ? Color.brand : .primary)
-                            .frame(width: 50, height: 50)
+                            .frame(width: 41, height: 41)
                     }
                     .accessibilityLabel(follow ? "Stop following" : "Follow along")
                     Divider().frame(width: 28)
                     Button { satellite.toggle() } label: {
                         Image(systemName: satellite ? "map.fill" : "map")
-                            .font(.system(size: 19, weight: .semibold))
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(.primary)
-                            .frame(width: 50, height: 50)
+                            .frame(width: 41, height: 41)
                     }
                     .accessibilityLabel(satellite ? "Standard map" : "Satellite map")
                 }
                 .background(.regularMaterial, in: Capsule())
                 .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 13)
             .padding(.top, 4)
         }
         .fontDesign(.default)
@@ -265,22 +265,22 @@ struct DrivePlaybackView: View {
         let speed = here.speed ?? 0
         let elapsed = duration * progress
         return VStack(alignment: .leading, spacing: 0) {
-            Capsule().fill(Color.secondary.opacity(0.4)).frame(width: 40, height: 5)
+            Capsule().fill(Color.secondary.opacity(0.4)).frame(width: 33, height: 4)
                 .frame(maxWidth: .infinity).padding(.top, 10)
-            Text("\(fromName ?? "…") → \(toName ?? "…")").font(.rounded(21, .bold)).lineLimit(2).padding(.top, 12)
+            Text("\(fromName ?? "…") → \(toName ?? "…")").font(.rounded(17, .bold)).lineLimit(2).padding(.top, 12)
             Text("\(drive.start.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) • \(Format.distance(km: drive.distanceKm)) • \(drive.minutes) min total")
-                .font(.rounded(15)).foregroundStyle(.secondary).padding(.top, 2)
+                .font(.rounded(12)).foregroundStyle(.secondary).padding(.top, 2)
 
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(here.time.formatted(date: .omitted, time: .shortened)).font(.rounded(28, .bold))
-                    Text("\(clock(elapsed)) / \(clock(duration))").font(.rounded(13)).monospacedDigit().foregroundStyle(.secondary)
+                    Text(here.time.formatted(date: .omitted, time: .shortened)).font(.rounded(23, .bold))
+                    Text("\(clock(elapsed)) / \(clock(duration))").font(.rounded(11)).monospacedDigit().foregroundStyle(.secondary)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text(Format.speed(kmh: speed)).font(.rounded(32, .heavy)).contentTransition(.numericText())
+                    Text(Format.speed(kmh: speed)).font(.rounded(26, .heavy)).contentTransition(.numericText())
                     Text(speed > limit ? "Over limit (\(Format.speed(kmh: limit)))" : "Under limit (\(Format.speed(kmh: limit)))")
-                        .font(.rounded(12, .semibold))
+                        .font(.rounded(10, .semibold))
                         .foregroundStyle(speed > limit ? Color.red : Color.brandDeep)
                         .padding(.horizontal, 8).frame(height: 22)
                         .background((speed > limit ? Color.red : Color.brand).opacity(0.13), in: Capsule())
@@ -294,11 +294,11 @@ struct DrivePlaybackView: View {
             HStack {
                 Text("Start"); Spacer(); Text("Midpoint"); Spacer(); Text(toName ?? "End").lineLimit(1)
             }
-            .font(.rounded(12)).foregroundStyle(.secondary)
+            .font(.rounded(10)).foregroundStyle(.secondary)
 
             HStack(spacing: 16) {
                 Button { progress = max(0, progress - 60 / duration) } label: {
-                    Image(systemName: "gobackward.10").font(.system(size: 24, weight: .semibold)).foregroundStyle(.primary)
+                    Image(systemName: "gobackward.10").font(.system(size: 20, weight: .semibold)).foregroundStyle(.primary)
                 }
                 .accessibilityLabel("Back a little")
                 Button {
@@ -306,15 +306,15 @@ struct DrivePlaybackView: View {
                     playing.toggle()
                 } label: {
                     Image(systemName: playing ? "pause.fill" : "play.fill")
-                        .font(.system(size: 24, weight: .bold))
+                        .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(.white)
-                        .frame(width: 64, height: 64)
+                        .frame(width: 52, height: 52)
                         .background(Color.navy, in: Circle())
                         .shadow(color: .black.opacity(0.2), radius: 6, y: 2)
                 }
                 .accessibilityLabel(playing ? "Pause" : "Play")
                 Button { progress = min(1, progress + 60 / duration) } label: {
-                    Image(systemName: "goforward.10").font(.system(size: 24, weight: .semibold)).foregroundStyle(.primary)
+                    Image(systemName: "goforward.10").font(.system(size: 20, weight: .semibold)).foregroundStyle(.primary)
                 }
                 .accessibilityLabel("Forward a little")
                 Spacer()
@@ -322,11 +322,11 @@ struct DrivePlaybackView: View {
                     ForEach([15.0, 30.0, 60.0], id: \.self) { option in
                         Button { rate = option } label: {
                             VStack(spacing: 0) {
-                                Text(option == 15 ? "0.5×" : option == 30 ? "1×" : "2×").font(.rounded(15, .bold))
-                                if option == 30 { Text("Normal").font(.rounded(10)) }
+                                Text(option == 15 ? "0.5×" : option == 30 ? "1×" : "2×").font(.rounded(12, .bold))
+                                if option == 30 { Text("Normal").font(.rounded(8)) }
                             }
                             .foregroundStyle(.primary)
-                            .frame(width: 52, height: 42)
+                            .frame(width: 43, height: 34)
                             .background(rate == option ? Color.card : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
                         .buttonStyle(.plain)
@@ -337,8 +337,8 @@ struct DrivePlaybackView: View {
             }
             .padding(.top, 14)
 
-            Text("Drive Summary").font(.rounded(19, .bold)).padding(.top, 20)
-            Text("How the drive went").font(.rounded(14)).foregroundStyle(.secondary)
+            Text("Drive Summary").font(.rounded(16, .bold)).padding(.top, 20)
+            Text("How the drive went").font(.rounded(11)).foregroundStyle(.secondary)
             HStack(spacing: 10) {
                 summaryTile("gauge.with.needle", Format.speed(kmh: max(s.maxSpeedKmh, drive.topSpeedKmh ?? 0)), "Top speed")
                 let harsh = s.hardBrakes + s.rapidAccels
@@ -352,9 +352,9 @@ struct DrivePlaybackView: View {
             }
             .padding(.top, 10)
             Label("Worked out from the phone's sensors during the drive.", systemImage: "checkmark")
-                .font(.rounded(12)).foregroundStyle(.secondary).padding(.top, 10)
+                .font(.rounded(10)).foregroundStyle(.secondary).padding(.top, 10)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 16)
         .padding(.bottom, 20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
@@ -367,14 +367,14 @@ struct DrivePlaybackView: View {
     private func summaryTile(_ symbol: String, _ value: String, _ label: String, alert: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Image(systemName: symbol)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(alert ? Color.red : Color.brandDeep)
-                .frame(width: 36, height: 36)
+                .frame(width: 30, height: 30)
                 .background((alert ? Color.red : Color.brand).opacity(0.13), in: Circle())
-            Text(value).font(.rounded(15, .bold)).lineLimit(1).minimumScaleFactor(0.7)
-            Text(label).font(.rounded(12)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+            Text(value).font(.rounded(12, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(label).font(.rounded(10)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
         }
-        .padding(12)
+        .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
@@ -387,9 +387,9 @@ struct DrivePlaybackView: View {
     private func timelineRow<Icon: View>(icon: Icon, name: String, time: Date) -> some View {
         HStack(spacing: 14) {
             icon
-            Text(name).font(.rounded(18)).lineLimit(1)
+            Text(name).font(.rounded(15)).lineLimit(1)
             Spacer()
-            Text(time.formatted(date: .omitted, time: .shortened)).font(.rounded(18))
+            Text(time.formatted(date: .omitted, time: .shortened)).font(.rounded(15))
         }
     }
 }
@@ -435,11 +435,11 @@ struct DriveMoments: View {
     private func chip(symbol: String, color: Color, glyph: Color = Color(hex: 0x1C1B22), text: String) -> some View {
         HStack(spacing: 10) {
             Image(systemName: symbol)
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(glyph)
-                .frame(width: 40, height: 40)
+                .frame(width: 33, height: 33)
                 .background(color, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            Text(text).font(.rounded(17, .bold)).foregroundStyle(.primary)
+            Text(text).font(.rounded(14, .bold)).foregroundStyle(.primary)
         }
         .padding(.leading, 8).padding(.trailing, 14).padding(.vertical, 7)
         .background(Color.chip.opacity(0.6), in: RoundedRectangle(cornerRadius: 18, style: .continuous))

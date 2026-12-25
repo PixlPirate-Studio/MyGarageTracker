@@ -57,7 +57,7 @@ struct GarageScreen: View {
 
                     if app.isConnected && !serverOnly.isEmpty {
                         Text(cars.isEmpty ? "Your family's vehicles" : "Shared with your family")
-                            .font(.rounded(20, .heavy))
+                            .font(.rounded(16, .heavy))
                             .padding(.top, cars.isEmpty ? 0 : 8)
                         ForEach(serverOnly) { vehicle in
                             NavigationLink(value: vehicle.vin) {
@@ -67,7 +67,7 @@ struct GarageScreen: View {
                         }
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 16)
                 .padding(.bottom, 30)
             }
             .background(Color.hubBackground)
@@ -147,21 +147,21 @@ struct GarageScreen: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(app.isDemo ? "Family Garage" : "Garage").font(.rounded(30, .heavy))
+                Text(app.isDemo ? "Family Garage" : "Garage").font(.rounded(25, .heavy))
                 let count = cars.count + (app.isConnected ? serverOnly.count : 0)
-                Text("\(count) \(count == 1 ? "vehicle" : "vehicles")").font(.rounded(15)).foregroundStyle(.secondary)
+                Text("\(count) \(count == 1 ? "vehicle" : "vehicles")").font(.rounded(12)).foregroundStyle(.secondary)
             }
             Spacer()
             Button { path.append(Page.reminders) } label: {
                 Image(systemName: "bell")
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.primary)
-                    .frame(width: 46, height: 46)
+                    .frame(width: 38, height: 38)
                     .background(Color.card, in: Circle())
                     .shadow(color: .black.opacity(0.08), radius: 5, y: 2)
                     .overlay(alignment: .topTrailing) {
                         if overdue > 0 {
-                            Text("\(overdue)").font(.rounded(11, .heavy)).foregroundStyle(.white)
+                            Text("\(overdue)").font(.rounded(9, .heavy)).foregroundStyle(.white)
                                 .frame(minWidth: 18, minHeight: 18).background(Color.red, in: Circle())
                                 .offset(x: 3, y: -3)
                         }
@@ -171,9 +171,9 @@ struct GarageScreen: View {
             .accessibilityLabel(overdue > 0 ? "Reminders, \(overdue) overdue" : "Reminders")
             Button { adding = true } label: {
                 Label("Add", systemImage: "plus")
-                    .font(.rounded(16, .semibold))
+                    .font(.rounded(13, .semibold))
                     .foregroundStyle(.primary)
-                    .padding(.horizontal, 16).frame(height: 46)
+                    .padding(.horizontal, 13).frame(height: 38)
                     .background(Color.card, in: Capsule())
                     .shadow(color: .black.opacity(0.08), radius: 5, y: 2)
             }
@@ -185,10 +185,10 @@ struct GarageScreen: View {
 
     private var emptyState: some View {
         VStack(spacing: 14) {
-            Image(systemName: "car.side.fill").font(.system(size: 54)).foregroundStyle(Color.brand)
-            Text("Add your first vehicle").font(.rounded(22, .heavy))
+            Image(systemName: "car.side.fill").font(.system(size: 36)).foregroundStyle(Color.brand)
+            Text("Add your first vehicle").font(.rounded(18, .heavy))
             Text("Type or scan the VIN and GarageTracker fills in the rest. Then log fill-ups and services and it keeps track of what's due.")
-                .font(.rounded(15)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .font(.rounded(12)).foregroundStyle(.secondary).multilineTextAlignment(.center)
             Button("Add a vehicle") { adding = true }.buttonStyle(.pill(.strong))
         }
         .frame(maxWidth: .infinity)
@@ -214,10 +214,10 @@ struct GarageScreen: View {
             HStack(alignment: .center, spacing: 14) {
                 VStack(alignment: .leading, spacing: 6) {
                     Label("Spent this year", systemImage: "dollarsign.circle")
-                        .font(.rounded(16, .semibold))
-                    Text(moneyShort(spent)).font(.rounded(36, .heavy))
+                        .font(.rounded(13, .semibold))
+                    Text(moneyShort(spent)).font(.rounded(30, .heavy))
                     Text("Avg. \(moneyShort(spent / months)) / month • \(cars.count) \(cars.count == 1 ? "vehicle" : "vehicles")")
-                        .font(.rounded(14)).foregroundStyle(.secondary)
+                        .font(.rounded(11)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 HStack(alignment: .bottom, spacing: 6) {
@@ -230,7 +230,7 @@ struct GarageScreen: View {
                 .frame(height: 64, alignment: .bottom)
                 Image(systemName: "chevron.right").foregroundStyle(.tertiary)
             }
-            .padding(18)
+            .padding(15)
             .background(Color.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.primary.opacity(0.06), lineWidth: 1))
             .shadow(color: .black.opacity(0.06), radius: 8, y: 2)
@@ -242,7 +242,7 @@ struct GarageScreen: View {
         Button { path.append(page) } label: {
             HStack {
                 Image(systemName: symbol).foregroundStyle(color)
-                Text(title).font(.rounded(16, .bold))
+                Text(title).font(.rounded(13, .bold))
                 Spacer()
                 Image(systemName: "chevron.right").foregroundStyle(.tertiary)
             }
@@ -379,13 +379,13 @@ struct CarCard: View {
                     }
                     HStack(alignment: .center, spacing: 10) {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(car.title).font(.rounded(26, .heavy)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
+                            Text(car.title).font(.rounded(21, .heavy)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
                             if let subtitle = car.subtitle {
-                                Text(subtitle).font(.rounded(15)).foregroundStyle(.secondary).lineLimit(1)
+                                Text(subtitle).font(.rounded(12)).foregroundStyle(.secondary).lineLimit(1)
                             }
                             if !car.personName.isEmpty, car.personUserId != app.profile?.userId {
                                 Label("\(car.personName.split(separator: " ").first.map(String.init) ?? car.personName)'s", systemImage: "person.fill")
-                                    .font(.rounded(13, .semibold)).foregroundStyle(Color.brandDeep)
+                                    .font(.rounded(11, .semibold)).foregroundStyle(Color.brandDeep)
                             }
                         }
                         Spacer(minLength: 0)
@@ -401,25 +401,25 @@ struct CarCard: View {
                         let text = urgent.nextText(odometerKm: car.odometerKm).replacingOccurrences(of: "Next in about ", with: "In ")
                         HStack(spacing: 5) {
                             if status == .overdue { Circle().fill(Color.red).frame(width: 8, height: 8) }
-                            Text(text).font(.rounded(15, .bold))
+                            Text(text).font(.rounded(12, .bold))
                                 .foregroundStyle(status == .overdue ? Color.red : .primary)
                                 .lineLimit(2).minimumScaleFactor(0.8)
                         }
                     } else {
-                        Text("Log a service to start").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
+                        Text("Log a service to start").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
                     }
                 }
                 infoTile(symbol: "gauge.with.dots.needle.33percent", title: "Odometer") {
                     Text(car.odometerKm > 0 ? "\(Units.number(Units.displayDistance(km: car.odometerKm))) \(Units.distanceUnit)" : "–")
-                        .font(.rounded(15, .bold))
+                        .font(.rounded(12, .bold))
                 }
             }
 
             if !car.troubleCodes.isEmpty {
                 Label("Check engine light: \(car.troubleCodes.replacingOccurrences(of: ",", with: ", "))", systemImage: "exclamationmark.triangle.fill")
-                    .font(.rounded(15, .medium))
+                    .font(.rounded(12, .medium))
                     .foregroundStyle(Color.orange)
-                    .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .padding(.horizontal, 11).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .background(Color.orange.opacity(0.13), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
 
@@ -427,30 +427,30 @@ struct CarCard: View {
                 if let urgent, status == .overdue {
                     Button { log(urgent.code.isEmpty ? urgent.title : urgent.code) } label: {
                         Label("Service due • Log", systemImage: "wrench.adjustable")
-                            .font(.rounded(16, .semibold)).foregroundStyle(.red)
-                            .frame(maxWidth: .infinity).frame(height: 48)
+                            .font(.rounded(13, .semibold)).foregroundStyle(.red)
+                            .frame(maxWidth: .infinity).frame(height: 39)
                             .background(Color.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                     .buttonStyle(.plain)
                 } else {
                     Button { log(nil) } label: {
                         Label("Log service", systemImage: "wrench.adjustable")
-                            .font(.rounded(16, .semibold)).foregroundStyle(.primary)
-                            .frame(maxWidth: .infinity).frame(height: 48)
+                            .font(.rounded(13, .semibold)).foregroundStyle(.primary)
+                            .frame(maxWidth: .infinity).frame(height: 39)
                             .background(Color.chip, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                     .buttonStyle(.plain)
                 }
                 Button(action: fillUp) {
                     Label("Fill up", systemImage: "fuelpump.fill")
-                        .font(.rounded(16, .semibold)).foregroundStyle(Color.brandDeep)
-                        .frame(maxWidth: .infinity).frame(height: 48)
+                        .font(.rounded(13, .semibold)).foregroundStyle(Color.brandDeep)
+                        .frame(maxWidth: .infinity).frame(height: 39)
                         .background(Color.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(18)
+        .padding(15)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(Color.primary.opacity(0.06), lineWidth: 1))
         .shadow(color: .black.opacity(0.07), radius: 10, y: 4)
@@ -458,31 +458,31 @@ struct CarCard: View {
 
     private func tag(_ text: String, symbol: String?, color: Color) -> some View {
         HStack(spacing: 4) {
-            if let symbol { Image(systemName: symbol).font(.system(size: 11, weight: .bold)) }
-            Text(text).font(.rounded(13, .semibold)).lineLimit(1)
+            if let symbol { Image(systemName: symbol).font(.system(size: 9, weight: .bold)) }
+            Text(text).font(.rounded(11, .semibold)).lineLimit(1)
         }
         .foregroundStyle(color)
-        .padding(.horizontal, 10).frame(height: 28)
+        .padding(.horizontal, 10).frame(height: 23)
         .background(color.opacity(0.13), in: Capsule())
     }
 
     private func plainChip(_ text: String) -> some View {
-        Text(text).font(.rounded(13, .semibold)).foregroundStyle(.secondary)
+        Text(text).font(.rounded(11, .semibold)).foregroundStyle(.secondary)
             .padding(.horizontal, 8).frame(height: 26)
             .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Color.primary.opacity(0.15), lineWidth: 1))
     }
 
     private func infoTile<Value: View>(symbol: String, title: String, @ViewBuilder value: () -> Value) -> some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
+            Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                 .padding(.top, 2)
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.rounded(14)).foregroundStyle(.secondary).lineLimit(1)
+                Text(title).font(.rounded(11)).foregroundStyle(.secondary).lineLimit(1)
                 value()
             }
             Spacer(minLength: 0)
         }
-        .padding(12)
+        .padding(10)
         .frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.primary.opacity(0.12), lineWidth: 1))
     }

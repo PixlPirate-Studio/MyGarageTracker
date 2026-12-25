@@ -72,7 +72,7 @@ struct FamilyDrivingView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 16) {
                 header
                 weekChips
                 if let w = shown {
@@ -86,8 +86,8 @@ struct FamilyDrivingView: View {
                         .font(.rounded(15)).foregroundStyle(.secondary)
                 }
             }
-            .padding(.horizontal, 18)
-            .padding(.bottom, 30)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 90)
         }
         .refreshable { await load() }
         .background(Color.hubBackground)
@@ -109,55 +109,58 @@ struct FamilyDrivingView: View {
                     ForEach(groups) { g in Button(g.name) { groupId = g.id } }
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: "person.2.fill").font(.system(size: 14))
-                        Text(groupName).font(.rounded(17, .semibold))
-                        Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
+                        Image(systemName: "person.2.fill").font(.system(size: 12))
+                        Text(groupName).font(.system(size: 15, weight: .medium))
+                        Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                     }
                     .foregroundStyle(.primary)
                 }
-                Text("Family Weekly Report").font(.rounded(30, .heavy))
+                Text("Family Weekly Report").font(.system(size: 24, weight: .bold))
+                    .lineLimit(1).minimumScaleFactor(0.8)
             }
-            Spacer()
-            if let w = shown {
-                ShareLink(item: shareText(w)) { roundIcon("square.and.arrow.up") }
-                    .accessibilityLabel("Share the report")
+            Spacer(minLength: 8)
+            HStack(spacing: 10) {
+                if let w = shown {
+                    ShareLink(item: shareText(w)) { roundIcon("square.and.arrow.up") }
+                        .accessibilityLabel("Share the report")
+                }
+                NavigationLink {
+                    DrivingInsightsView()
+                } label: {
+                    roundIcon("person.3.fill")
+                }
+                .accessibilityLabel("Driving insights")
             }
-            NavigationLink {
-                DrivingInsightsView()
-            } label: {
-                roundIcon("person.crop.circle")
-            }
-            .accessibilityLabel("My driving insights")
         }
         .padding(.top, 6)
     }
 
     private func roundIcon(_ symbol: String) -> some View {
         Image(systemName: symbol)
-            .font(.system(size: 19, weight: .semibold))
+            .font(.system(size: 15, weight: .medium))
             .foregroundStyle(.primary)
-            .frame(width: 50, height: 50)
+            .frame(width: 38, height: 38)
             .background(Color.card, in: Circle())
-            .shadow(color: .black.opacity(0.1), radius: 6, y: 2)
+            .shadow(color: .black.opacity(0.1), radius: 5, y: 2)
     }
 
     private var weekChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 ForEach(0..<6) { n in
                     Button { weeksAgo = n } label: {
                         Text(n == 0 ? "This Week" : n == 1 ? "Last Week" : weekTitle(n))
-                            .font(.rounded(17, weeksAgo == n ? .bold : .medium))
+                            .font(.system(size: 14, weight: weeksAgo == n ? .medium : .regular))
                             .foregroundStyle(weeksAgo == n ? Color.white : .primary)
-                            .padding(.horizontal, 18).frame(height: 44)
+                            .padding(.horizontal, 13).frame(height: 32)
                             .background(weeksAgo == n ? Color.navy : Color.chip, in: Capsule())
                     }
                     .buttonStyle(.plain)
                 }
             }
         }
-        .padding(.horizontal, -18)
-        .contentMargins(.horizontal, 18, for: .scrollContent)
+        .padding(.horizontal, -16)
+        .contentMargins(.horizontal, 16, for: .scrollContent)
     }
 
     // MARK: - Overview
@@ -179,49 +182,50 @@ struct FamilyDrivingView: View {
     private func overview(_ w: FamilyWeek) -> some View {
         let score = familyScore(w)
         let active = w.people.filter { $0.drives > 0 }.count
-        return HStack(spacing: 18) {
+        return HStack(spacing: 14) {
             ZStack {
-                Circle().stroke(Color.chip, lineWidth: 12)
+                Circle().stroke(Color.primary.opacity(0.08), lineWidth: 6)
                 Circle()
                     .trim(from: 0, to: Double(score ?? 0) / 100)
-                    .stroke(AngularGradient(colors: [Color.brandDeep, Color.brand, Color.brandDeep], center: .center),
-                            style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                    .stroke(AngularGradient(colors: [Color.navy, Color.brandDeep, Color.brand], center: .center),
+                            style: StrokeStyle(lineWidth: 6, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                Text(score.map { "\($0)" } ?? "–").font(.rounded(40, .heavy))
+                Text(score.map { "\($0)" } ?? "–").font(.system(size: 30, weight: .semibold))
             }
-            .frame(width: 112, height: 112)
-            VStack(alignment: .leading, spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Family Driving Overview").font(.rounded(19, .bold))
-                    Text("Average family score • \(paceText(score))").font(.rounded(14)).foregroundStyle(.secondary)
+            .frame(width: 76, height: 76)
+            VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Family Driving Overview").font(.system(size: 15, weight: .semibold))
+                    Text("Average Family Score • \(paceText(score))").font(.system(size: 11)).foregroundStyle(.secondary)
                 }
                 Text("\(active) active \(active == 1 ? "driver" : "drivers") • \(w.drives) total \(w.drives == 1 ? "drive" : "drives") • \(Format.distance(km: w.distanceKm))")
-                    .font(.rounded(14, .medium))
-                    .lineLimit(2).minimumScaleFactor(0.8)
-                    .padding(.horizontal, 10).padding(.vertical, 6)
-                    .background(Color.card.opacity(0.7), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color.brand.opacity(0.25), lineWidth: 1))
+                    .font(.system(size: 11))
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                    .padding(.horizontal, 6).padding(.vertical, 4)
+                    .background(Color.card.opacity(0.8), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Color.brand.opacity(0.3), lineWidth: 1))
                 Label("\(focusedPercent(w))% of family trips were fully focused", systemImage: "checkmark")
-                    .font(.rounded(14, .medium))
+                    .font(.system(size: 11))
+                    .lineLimit(1).minimumScaleFactor(0.8)
                     .foregroundStyle(Color.brandDeep)
-                    .padding(.horizontal, 10).padding(.vertical, 7)
+                    .padding(.horizontal, 8).padding(.vertical, 6)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .background(Color.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
         }
-        .padding(18)
+        .padding(14)
         .background(
-            LinearGradient(colors: [Color.brand.opacity(0.16), Color.brand.opacity(0.05)], startPoint: .topLeading, endPoint: .bottomTrailing),
-            in: RoundedRectangle(cornerRadius: 24, style: .continuous)
+            LinearGradient(colors: [Color.brand.opacity(0.13), Color.brand.opacity(0.05)], startPoint: .topLeading, endPoint: .bottomTrailing),
+            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
         )
-        .background(Color.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(Color.brand.opacity(0.2), lineWidth: 1))
-        .shadow(color: .black.opacity(0.06), radius: 10, y: 3)
+        .background(Color.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.brand.opacity(0.18), lineWidth: 1))
+        .shadow(color: .black.opacity(0.07), radius: 8, y: 3)
     }
 
     private func paceText(_ score: Int?) -> String {
         guard let score else { return "No drives yet" }
-        return score >= 90 ? "Great pace" : score >= 80 ? "Good pace" : score >= 70 ? "Room to improve" : "Needs attention"
+        return score >= 90 ? "Great Pace" : score >= 80 ? "Good Pace" : score >= 70 ? "Room to Improve" : "Needs Attention"
     }
 
     // MARK: - Metrics
@@ -231,22 +235,22 @@ struct FamilyDrivingView: View {
     private func metrics(_ w: FamilyWeek) -> some View {
         let drivers = w.people.filter { $0.drives > 0 }.count
         let topName = w.people.first { $0.userId == w.topSpeedUserId }?.driver.firstName
-        return VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Weekly Driving Metrics").font(.rounded(20, .bold))
-                Text("Across all \(drivers) \(drivers == 1 ? "driver" : "drivers")").font(.rounded(15)).foregroundStyle(.secondary)
+        return VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Weekly Driving Metrics").font(.system(size: 17, weight: .semibold))
+                Text("Across all \(drivers) \(drivers == 1 ? "driver" : "drivers")").font(.system(size: 12)).foregroundStyle(.secondary)
             }
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                 metric(.speeding, "Speeding:", value: minutes(w.speedingSeconds),
                        detail: w.topSpeedKmh > 0 ? "Top speed: \(Format.speed(kmh: w.topSpeedKmh))\(topName.map { " (\($0))" } ?? "")" : "No speeding",
                        tag: w.speedingSeconds == 0 ? ("None", .good) : w.speedingSeconds < 600 ? ("Minor alert", .okay) : ("Slow down", .alert))
-                metric(.phone, "Phone use:", value: minutes(w.phoneSeconds),
+                metric(.phone, "Phone Distraction:", value: minutes(w.phoneSeconds),
                        detail: "Across \(w.drives) \(w.drives == 1 ? "drive" : "drives")",
                        tag: w.phoneSeconds < 300 ? ("Great focus", .good) : w.phoneSeconds < 900 ? ("Some distraction", .okay) : ("Too much", .alert))
-                metric(.accel, "Rapid accelerations:", value: "\(w.rapidAccels)",
+                metric(.accel, "Rapid Accelerations:", value: "\(w.rapidAccels)",
                        detail: w.rapidAccels <= 3 ? "Smooth starts overall" : "Some quick starts",
-                       tag: w.rapidAccels <= 3 ? ("Low", .good) : w.rapidAccels <= 8 ? ("Moderate", .okay) : ("High", .alert))
-                metric(.braking, "Hard braking:", value: "\(w.hardBrakes) \(w.hardBrakes == 1 ? "event" : "events")",
+                       tag: w.rapidAccels <= 3 ? ("Low occurrence", .good) : w.rapidAccels <= 8 ? ("Moderate", .okay) : ("High", .alert))
+                metric(.braking, "Hard Braking:", value: "\(w.hardBrakes) \(w.hardBrakes == 1 ? "event" : "events")",
                        detail: w.hardBrakes == 0 ? "Smooth stops" : "Sudden stops",
                        tag: w.hardBrakes <= 2 ? ("Low", .good) : w.hardBrakes <= 6 ? ("Moderate", .okay) : ("High", .alert))
             }
@@ -255,30 +259,31 @@ struct FamilyDrivingView: View {
 
     private func metric(_ kind: DriveEventKind, _ title: String, value: String, detail: String, tag: (String, Level)) -> some View {
         Button { explaining = kind } label: {
-            HStack(alignment: .top, spacing: 12) {
+            HStack(alignment: .top, spacing: 10) {
                 Image(systemName: kind.symbol)
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(Color.brandDeep)
-                    .frame(width: 50, height: 50)
-                    .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.rounded(14)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
-                    Text(value).font(.rounded(19, .bold)).lineLimit(1).minimumScaleFactor(0.7)
-                    Text(detail).font(.rounded(13)).foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.8)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(color(tag.1) == .red ? Color.red : Color.brandDeep)
+                    .frame(width: 32, height: 32)
+                    .background((color(tag.1) == .red ? Color.red : Color.brand).opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(value).font(.system(size: 15, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(detail).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
                     Text(tag.0)
-                        .font(.rounded(13, .semibold))
+                        .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(color(tag.1))
-                        .padding(.horizontal, 9).frame(height: 24)
+                        .lineLimit(1)
+                        .padding(.horizontal, 6).frame(height: 18)
                         .background(color(tag.1).opacity(0.14), in: Capsule())
                         .padding(.top, 3)
                 }
                 Spacer(minLength: 0)
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, minHeight: 140, alignment: .topLeading)
-            .background(Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.primary.opacity(0.06), lineWidth: 1))
-            .shadow(color: .black.opacity(0.05), radius: 8, y: 2)
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .background(Color.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.primary.opacity(0.1), lineWidth: 1))
+            .shadow(color: .black.opacity(0.04), radius: 4, y: 1)
         }
         .buttonStyle(.plain)
     }
@@ -295,13 +300,14 @@ struct FamilyDrivingView: View {
 
     private func leaderboard(_ w: FamilyWeek) -> some View {
         let ranked = w.people.sorted { ($0.score ?? -1, $0.distanceKm) > ($1.score ?? -1, $1.distanceKm) }
-        return VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Driver Leaderboard").font(.rounded(20, .bold))
-                Text("\(ranked.count) \(ranked.count == 1 ? "member" : "members")").font(.rounded(15)).foregroundStyle(.secondary)
+        return VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Driver Leaderboard").font(.system(size: 17, weight: .semibold))
+                Text("\(ranked.count) \(ranked.count == 1 ? "Member" : "Members")").font(.system(size: 12)).foregroundStyle(.secondary)
             }
+            .padding(.bottom, 4)
             if ranked.isEmpty {
-                Text("No drives \(weeksAgo == 0 ? "this week" : "that week") yet.").font(.rounded(16)).foregroundStyle(.secondary)
+                Text("No drives \(weeksAgo == 0 ? "this week" : "that week") yet.").font(.system(size: 14)).foregroundStyle(.secondary)
             }
             ForEach(Array(ranked.enumerated()), id: \.element.id) { index, person in
                 NavigationLink {
@@ -316,34 +322,41 @@ struct FamilyDrivingView: View {
 
     private func leaderRow(_ p: FamilyWeek.Person, first: Bool) -> some View {
         let alerts = DriveEventKind.allCases.reduce(0) { $0 + count($1, p) }
-        let tag: (String, Level) = first && (p.score ?? 0) >= 80 ? ("Top score", .good)
-            : (p.score ?? 100) >= 85 ? ("Steady driver", .good)
-            : (p.score ?? 100) >= 75 ? ("Room to improve", .okay) : ("Needs caution", .alert)
-        return HStack(spacing: 14) {
-            PersonAvatar(driver: p.driver, size: 56)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(p.name).font(.rounded(19, .bold)).lineLimit(1)
+        let tag: (String, Level) = first && (p.score ?? 0) >= 80 ? ("Top Score", .good)
+            : (p.score ?? 100) >= 85 ? ("Steady Driver", .good)
+            : (p.score ?? 100) >= 75 ? ("Room to Improve", .okay) : ("Needs Caution", .alert)
+        return HStack(spacing: 12) {
+            PersonAvatar(driver: p.driver, size: 34)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(p.name).font(.system(size: 15, weight: .semibold)).lineLimit(1)
                 Text("\(p.drives) \(p.drives == 1 ? "drive" : "drives") • \(Format.distance(km: p.distanceKm)) • \(alerts) \(alerts == 1 ? "alert" : "alerts")\(alerts > 3 && p.maxSpeedKmh > 0 ? " (max \(Format.speed(kmh: p.maxSpeedKmh)))" : "")")
-                    .font(.rounded(14)).foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.85)
+                    .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
             }
             Spacer(minLength: 6)
-            VStack(spacing: 4) {
+            VStack(spacing: 3) {
                 if let score = p.score {
-                    ScoreRing(score: score, size: 46)
+                    ZStack {
+                        Circle().stroke(Color.primary.opacity(0.08), lineWidth: 3)
+                        Circle().trim(from: 0, to: Double(score) / 100)
+                            .stroke(color(tag.1), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                        Text("\(score)").font(.system(size: 12, weight: .semibold))
+                    }
+                    .frame(width: 28, height: 28)
                 }
                 Text(tag.0)
-                    .font(.rounded(12, .semibold))
+                    .font(.system(size: 9, weight: .medium))
                     .foregroundStyle(color(tag.1))
-                    .padding(.horizontal, 8).frame(height: 22)
+                    .padding(.horizontal, 6).frame(height: 16)
                     .background(color(tag.1).opacity(0.14), in: Capsule())
                     .lineLimit(1).fixedSize()
             }
-            Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+            Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(.tertiary)
         }
-        .padding(14)
-        .background(Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.primary.opacity(0.06), lineWidth: 1))
-        .shadow(color: .black.opacity(0.05), radius: 8, y: 2)
+        .padding(.horizontal, 12).padding(.vertical, 12)
+        .background(Color.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.primary.opacity(0.1), lineWidth: 1))
+        .shadow(color: .black.opacity(0.04), radius: 4, y: 1)
     }
 
     // MARK: - Helpers

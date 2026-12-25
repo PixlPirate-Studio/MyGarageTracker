@@ -49,7 +49,7 @@ struct FuelLogView: View {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                     TextField("Search stations or notes", text: $search)
                 }
-                .padding(12)
+                .padding(10)
                 .background(Color.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 Picker("Show", selection: $filter) {
                     Text("All fill-ups").tag("all")
@@ -59,15 +59,15 @@ struct FuelLogView: View {
                 .pickerStyle(.segmented)
 
                 if entries.isEmpty {
-                    Text("No fill-ups yet. Tap + after you get gas.").font(.rounded(15)).foregroundStyle(.secondary)
+                    Text("No fill-ups yet. Tap + after you get gas.").font(.rounded(12)).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity).padding(.top, 30)
                 }
                 ForEach(months, id: \.self) { month in
                     let list = entries.filter { Calendar.current.isDate($0.date, equalTo: month, toGranularity: .month) }
                     HStack(alignment: .firstTextBaseline) {
-                        Text(month.formatted(.dateTime.month(.wide).year())).font(.rounded(20, .heavy))
+                        Text(month.formatted(.dateTime.month(.wide).year())).font(.rounded(16, .heavy))
                         Spacer()
-                        Text(Units.money(list.compactMap(\.totalCost).reduce(0, +))).font(.rounded(15, .semibold)).foregroundStyle(.secondary)
+                        Text(Units.money(list.compactMap(\.totalCost).reduce(0, +))).font(.rounded(12, .semibold)).foregroundStyle(.secondary)
                     }
                     .padding(.top, 6)
                     ForEach(list) { entry in
@@ -76,7 +76,7 @@ struct FuelLogView: View {
                     }
                 }
             }
-            .padding(20)
+            .padding(16)
         }
         .background(Color.hubBackground)
         .navigationTitle("Fuel")
@@ -136,7 +136,7 @@ struct FuelLogView: View {
                     }
                 } label: {
                     Label(range >= 600 ? "All" : range == 12 ? "1Y" : "\(range)M", systemImage: "chevron.down")
-                        .labelStyle(.titleAndIcon).font(.rounded(14, .bold))
+                        .labelStyle(.titleAndIcon).font(.rounded(11, .bold))
                 }
             }
             headline
@@ -176,7 +176,7 @@ struct FuelLogView: View {
             .growIn($grow, key: chart)
             .chartLegend(shown.count > 1 && chart != "spend" ? .visible : .hidden)
             .chartYScale(domain: .automatic(includesZero: chart == "spend"))
-            .frame(height: 190)
+            .frame(height: 156)
         }
         .card()
     }
@@ -189,29 +189,29 @@ struct FuelLogView: View {
             if !prices.isEmpty {
                 let avg = prices.reduce(0, +) / Double(prices.count)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Average price").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
-                    Text(Units.unitPrice(perLiter: avg)).font(.rounded(30, .heavy))
+                    Text("Average price").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
+                    Text(Units.unitPrice(perLiter: avg)).font(.rounded(25, .heavy))
                     Text("Low \(Units.unitPrice(perLiter: prices.min()!)) · High \(Units.unitPrice(perLiter: prices.max()!))")
-                        .font(.rounded(13)).foregroundStyle(.secondary)
+                        .font(.rounded(11)).foregroundStyle(.secondary)
                 }
             }
         case "spend":
             let total = inRange.compactMap(\.totalCost).reduce(0, +)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Fuel spend").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
-                Text(Units.money(total)).font(.rounded(30, .heavy))
-                Text("About \(moneyShort(total / Double(max(1, min(range, monthsOfData))))) a month").font(.rounded(13)).foregroundStyle(.secondary)
+                Text("Fuel spend").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
+                Text(Units.money(total)).font(.rounded(25, .heavy))
+                Text("About \(moneyShort(total / Double(max(1, min(range, monthsOfData))))) a month").font(.rounded(11)).foregroundStyle(.secondary)
             }
         default:
             let points = shown.flatMap(\.economyPoints).filter { $0.date >= since }
             VStack(alignment: .leading, spacing: 2) {
-                Text("Average \(economyUnit)").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
+                Text("Average \(economyUnit)").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
                 if points.isEmpty {
-                    Text("Needs two full-tank fill-ups").font(.rounded(17, .semibold))
+                    Text("Needs two full-tank fill-ups").font(.rounded(14, .semibold))
                 } else {
                     let avg = points.map { economyValue($0.lPer100km) }.reduce(0, +) / Double(points.count)
-                    BigNumber(value: Units.number(avg, digits: 1), unit: economyUnit, size: 30)
-                    Text("Full tank to full tank").font(.rounded(13)).foregroundStyle(.secondary)
+                    BigNumber(value: Units.number(avg, digits: 1), unit: economyUnit, size: 25)
+                    Text("Full tank to full tank").font(.rounded(11)).foregroundStyle(.secondary)
                 }
             }
         }
@@ -244,13 +244,13 @@ struct FuelLogView: View {
     private func stat(_ symbol: String, _ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
-                Image(systemName: symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.brandDeep)
-                Text(value).font(.rounded(17, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
+                Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.brandDeep)
+                Text(value).font(.rounded(14, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
             }
-            Text(label).font(.rounded(12)).foregroundStyle(.secondary).lineLimit(1)
+            Text(label).font(.rounded(10)).foregroundStyle(.secondary).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
+        .padding(10)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.primary.opacity(0.06), lineWidth: 1))
         .shadow(color: .black.opacity(0.04), radius: 5, y: 2)
@@ -267,20 +267,20 @@ struct FuelCard: View {
             HStack(spacing: 10) {
                 Image(systemName: "fuelpump.fill")
                     .foregroundStyle(Spend.Category.fuel.color)
-                    .frame(width: 34, height: 34)
+                    .frame(width: 28, height: 28)
                     .background(Spend.Category.fuel.color.opacity(0.16), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 VStack(alignment: .leading, spacing: 1) {
-                    if showCar, let car = entry.car { Text(car.title).font(.rounded(13, .bold)).foregroundStyle(Color.brand) }
+                    if showCar, let car = entry.car { Text(car.title).font(.rounded(11, .bold)).foregroundStyle(Color.brand) }
                     Text(entry.station.isEmpty ? entry.date.formatted(date: .abbreviated, time: .omitted) : entry.station)
-                        .font(.rounded(17, .bold)).lineLimit(1)
+                        .font(.rounded(14, .bold)).lineLimit(1)
                     if !entry.station.isEmpty {
-                        Text(entry.date.formatted(date: .abbreviated, time: .omitted)).font(.rounded(13)).foregroundStyle(.secondary)
+                        Text(entry.date.formatted(date: .abbreviated, time: .omitted)).font(.rounded(11)).foregroundStyle(.secondary)
                     }
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
-                    if let cost = entry.totalCost { Text(Units.money(cost)).font(.rounded(17, .heavy)) }
-                    Text(entry.fullTank ? "Full tank" : "Partial").font(.rounded(12)).foregroundStyle(.secondary)
+                    if let cost = entry.totalCost { Text(Units.money(cost)).font(.rounded(14, .heavy)) }
+                    Text(entry.fullTank ? "Full tank" : "Partial").font(.rounded(10)).foregroundStyle(.secondary)
                 }
             }
             HStack(spacing: 6) {
@@ -293,7 +293,7 @@ struct FuelCard: View {
                         if let trend = priceTrend { Image(systemName: trend > 0 ? "arrow.up.right" : "arrow.down.right").foregroundStyle(trend > 0 ? .red : Color.brand) }
                         Text(Units.unitPrice(perLiter: price))
                     }
-                    .font(.rounded(12, .semibold)).foregroundStyle(.secondary)
+                    .font(.rounded(10, .semibold)).foregroundStyle(.secondary)
                 }
             }
             if let economy = entry.car?.economy(of: entry) {
@@ -303,7 +303,7 @@ struct FuelCard: View {
                     }
                     Text("\(Units.number(economyValue(economy), digits: 1)) \(economyUnit)")
                 }
-                .font(.rounded(13, .bold))
+                .font(.rounded(11, .bold))
                 .foregroundStyle(Color.brand)
             }
         }
@@ -370,18 +370,18 @@ struct FuelEditView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     if ReceiptScannerView.isAvailable && entry == nil {
                         VStack(alignment: .leading, spacing: 10) {
-                            Label("Less typing", systemImage: "viewfinder").font(.rounded(18, .bold))
-                            Text("Scan the receipt or the pump and the numbers fill in.").font(.rounded(14)).foregroundStyle(.secondary)
+                            Label("Less typing", systemImage: "viewfinder").font(.rounded(15, .bold))
+                            Text("Scan the receipt or the pump and the numbers fill in.").font(.rounded(11)).foregroundStyle(.secondary)
                             Button { scanning = true } label: { Label("Scan receipt", systemImage: "camera.fill") }
                                 .buttonStyle(.pill(.brand))
-                            if let scanNote { Text(scanNote).font(.rounded(13)).foregroundStyle(Color.brand) }
+                            if let scanNote { Text(scanNote).font(.rounded(11)).foregroundStyle(Color.brand) }
                         }
                         .card()
                         .background(Color.brand.opacity(0.08).clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous)))
                     }
 
                     VStack(alignment: .leading, spacing: 14) {
-                        DatePicker("Date", selection: $date).font(.rounded(16, .semibold))
+                        DatePicker("Date", selection: $date).font(.rounded(13, .semibold))
                         OdometerField(label: "Odometer", text: $odometer, latest: car.odometerKm > 0 ? Units.displayDistance(km: car.odometerKm) : nil)
                     }
                     .card()
@@ -392,9 +392,9 @@ struct FuelEditView: View {
                             CardField(label: Units.gallons ? "Gallons" : "Liters", prompt: "0.000", text: $amount, keyboard: .decimalPad)
                             CardField(label: "Price per \(Units.volumeUnit)", prompt: "0.000", text: $unitPrice, keyboard: .decimalPad)
                         }
-                        Text("Fill any two and the third is worked out.").font(.rounded(13)).foregroundStyle(.secondary)
+                        Text("Fill any two and the third is worked out.").font(.rounded(11)).foregroundStyle(.secondary)
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("Fuel type").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
+                            Text("Fuel type").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 8) {
                                     ForEach(Self.grades, id: \.self) { option in
@@ -406,8 +406,8 @@ struct FuelEditView: View {
                         }
                         Toggle(isOn: $fullTank) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Filled the tank").font(.rounded(16, .semibold))
-                                Text("Full tanks give your \(economyUnit).").font(.rounded(13)).foregroundStyle(.secondary)
+                                Text("Filled the tank").font(.rounded(13, .semibold))
+                                Text("Full tanks give your \(economyUnit).").font(.rounded(11)).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -421,8 +421,8 @@ struct FuelEditView: View {
                                 HStack(spacing: 8) {
                                     ForEach(knownStations, id: \.self) { name in
                                         Button(name) { station = name }
-                                            .font(.rounded(14, .semibold))
-                                            .padding(.horizontal, 12).padding(.vertical, 8)
+                                            .font(.rounded(11, .semibold))
+                                            .padding(.horizontal, 10).padding(.vertical, 8)
                                             .background(station == name ? Color.brand.opacity(0.2) : Color.chip, in: Capsule())
                                             .buttonStyle(.plain)
                                     }
@@ -434,11 +434,11 @@ struct FuelEditView: View {
                     .card()
 
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Receipt photo").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
+                        Text("Receipt photo").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
                         if let receipt, let image = UIImage(data: receipt) {
                             HStack(spacing: 12) {
-                                Image(uiImage: image).resizable().scaledToFill().frame(width: 60, height: 80).clipShape(RoundedRectangle(cornerRadius: 10))
-                                Button("Remove", role: .destructive) { self.receipt = nil }.font(.rounded(15, .bold))
+                                Image(uiImage: image).resizable().scaledToFill().frame(width: 49, height: 66).clipShape(RoundedRectangle(cornerRadius: 10))
+                                Button("Remove", role: .destructive) { self.receipt = nil }.font(.rounded(12, .bold))
                             }
                         } else {
                             PhotosPicker(selection: $pickedPhoto, matching: .images) { Label("Add a photo", systemImage: "photo.badge.plus") }
@@ -452,11 +452,11 @@ struct FuelEditView: View {
                         .disabled(resolvedAmount == nil)
                     if entry != nil {
                         Button("Delete this fill-up", role: .destructive) { confirmDelete = true }
-                            .font(.rounded(16, .semibold))
+                            .font(.rounded(13, .semibold))
                             .frame(maxWidth: .infinity)
                     }
                 }
-                .padding(20)
+                .padding(16)
             }
             .background(Color.hubBackground)
             .navigationTitle(entry == nil ? "New fill-up" : "Edit fill-up")
@@ -465,7 +465,7 @@ struct FuelEditView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .principal) {
-                    Text(car.title).font(.rounded(16, .bold))
+                    Text(car.title).font(.rounded(13, .bold))
                 }
             }
             .onAppear(perform: load)
@@ -514,7 +514,7 @@ struct FuelEditView: View {
         if locating {
             HStack(spacing: 8) {
                 ProgressView()
-                Text("Finding where you are…").font(.rounded(14)).foregroundStyle(.secondary)
+                Text("Finding where you are…").font(.rounded(11)).foregroundStyle(.secondary)
             }
         } else if let nearby, let name = nearby.name, station != name {
             Button {
@@ -524,19 +524,19 @@ struct FuelEditView: View {
                 HStack(spacing: 10) {
                     Image(systemName: "fuelpump.circle.fill").font(.title2).foregroundStyle(Spend.Category.fuel.color)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("At \(name)?").font(.rounded(16, .bold))
-                        Text(Self.addressLine(nearby.placemark)).font(.rounded(13)).foregroundStyle(.secondary).lineLimit(1)
+                        Text("At \(name)?").font(.rounded(13, .bold))
+                        Text(Self.addressLine(nearby.placemark)).font(.rounded(11)).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer()
-                    Text("Use").font(.rounded(14, .bold)).foregroundStyle(Color.brand)
+                    Text("Use").font(.rounded(11, .bold)).foregroundStyle(Color.brand)
                 }
-                .padding(12)
+                .padding(10)
                 .background(Color.chip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
             .buttonStyle(.plain)
         } else if spot != nil || entry?.latitude != nil {
             Label(address.isEmpty ? "Location saved" : address, systemImage: "location.fill")
-                .font(.rounded(13, .semibold)).foregroundStyle(.secondary).lineLimit(1)
+                .font(.rounded(11, .semibold)).foregroundStyle(.secondary).lineLimit(1)
         }
     }
 
@@ -665,22 +665,22 @@ struct FuelDetailView: View {
                 if let mpg = entry.car?.economy(of: entry) {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(Units.miles ? "Fuel economy" : "Fuel use").font(.rounded(15, .semibold)).foregroundStyle(.secondary)
+                            Text(Units.miles ? "Fuel economy" : "Fuel use").font(.rounded(12, .semibold)).foregroundStyle(.secondary)
                             Text(Units.number(Units.gallons ? 235.214583 / mpg : Units.miles ? 282.480936 / mpg : mpg, digits: 1))
                                 .font(.figure(34))
-                            + Text(Units.gallons ? " mpg" : Units.miles ? " mpg" : " L/100km").font(.rounded(17)).foregroundStyle(.secondary)
+                            + Text(Units.gallons ? " mpg" : Units.miles ? " mpg" : " L/100km").font(.rounded(14)).foregroundStyle(.secondary)
                         }
                         Spacer()
                         GTIcon(name: "tile-mpg", symbol: "leaf.fill", size: 28).foregroundStyle(Color.brand)
                     }
                     .card()
                 }
-                if !entry.notes.isEmpty { Text(entry.notes).font(.rounded(16)).card() }
+                if !entry.notes.isEmpty { Text(entry.notes).font(.rounded(13)).card() }
                 if let data = entry.receipt, let image = UIImage(data: data) {
                     Button { showReceipt = true } label: {
                         HStack(spacing: 14) {
-                            Image(uiImage: image).resizable().scaledToFill().frame(width: 56, height: 72).clipShape(RoundedRectangle(cornerRadius: 8))
-                            Text("Receipt photo").font(.rounded(17, .bold))
+                            Image(uiImage: image).resizable().scaledToFill().frame(width: 46, height: 59).clipShape(RoundedRectangle(cornerRadius: 8))
+                            Text("Receipt photo").font(.rounded(14, .bold))
                             Spacer()
                             Image(systemName: "chevron.right").foregroundStyle(.tertiary)
                         }
@@ -690,9 +690,9 @@ struct FuelDetailView: View {
                     .sheet(isPresented: $showReceipt) { ScrollView { Image(uiImage: image).resizable().scaledToFit().padding() } }
                 }
                 Button("Delete this fill-up", role: .destructive) { confirmDelete = true }
-                    .font(.rounded(16, .semibold)).frame(maxWidth: .infinity).padding(.top, 6)
+                    .font(.rounded(13, .semibold)).frame(maxWidth: .infinity).padding(.top, 6)
             }
-            .padding(20)
+            .padding(16)
         }
         .background(
             LinearGradient(colors: [Spend.Category.fuel.color.opacity(0.22), Color.hubBackground], startPoint: .top, endPoint: .center)
@@ -740,20 +740,20 @@ struct FuelReceipt: View {
                             Rectangle().fill(.gray.opacity(0.25)).overlay(ProgressView())
                         }
                     }
-                    .frame(height: 150)
+                    .frame(height: 123)
                     .frame(maxWidth: .infinity)
                     .clipped()
                     .overlay {
                         Image(systemName: "fuelpump.circle.fill")
-                            .font(.system(size: 34))
+                            .font(.system(size: 28))
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(.white, Spend.Category.fuel.color)
                             .shadow(radius: 3)
                     }
                     Button(action: openInMaps) {
                         Label("Directions", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
-                            .font(.rounded(13, .bold))
-                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .font(.rounded(11, .bold))
+                            .padding(.horizontal, 10).padding(.vertical, 8)
                             .background(.ultraThinMaterial, in: Capsule())
                     }
                     .padding(10)
@@ -762,11 +762,11 @@ struct FuelReceipt: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(entry.station.isEmpty ? "Fill-up" : entry.station).font(.sentient(26, .bold))
+                        Text(entry.station.isEmpty ? "Fill-up" : entry.station).font(.sentient(21, .bold))
                         Text(entry.date.formatted(.dateTime.month(.abbreviated).day().year().hour().minute()))
-                            .font(.rounded(15)).opacity(0.6)
+                            .font(.rounded(12)).opacity(0.6)
                         if !entry.address.isEmpty {
-                            Text(entry.address).font(.rounded(14)).opacity(0.6).fixedSize(horizontal: false, vertical: true)
+                            Text(entry.address).font(.rounded(11)).opacity(0.6).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     Spacer()
@@ -779,18 +779,18 @@ struct FuelReceipt: View {
                 row("Price per \(Units.volumeUnit)", entry.pricePerLiter.map(Units.unitPrice(perLiter:)))
                 row("Fill", entry.fullTank ? "Full tank" : "Partial")
                 TearLine()
-                    .padding(.vertical, 18)
+                    .padding(.vertical, 15)
                     .padding(.horizontal, -22)
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Total").font(.rounded(19)).opacity(0.6)
+                    Text("Total").font(.rounded(16)).opacity(0.6)
                     Spacer()
                     Text(entry.totalCost.map(Units.money) ?? "—")
-                        .font(.sentient(42, .bold))
+                        .font(.sentient(34, .bold))
                         .contentTransition(.numericText())
                 }
                 .padding(.bottom, 8)
             }
-            .padding(22)
+            .padding(18)
         }
         .foregroundStyle(ink)
         .background(paper)
@@ -809,7 +809,7 @@ struct FuelReceipt: View {
                 Spacer()
                 Text(value).fontWeight(.semibold)
             }
-            .font(.rounded(17))
+            .font(.rounded(14))
             .padding(.vertical, 7)
         }
     }
@@ -922,11 +922,11 @@ struct TankRangeCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("This tank").font(.rounded(17, .semibold)).foregroundStyle(.secondary)
+                Text("This tank").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
                 Spacer()
                 GTIcon(name: "tile-trips", symbol: "point.topleft.down.to.point.bottomright.curvepath.fill", size: 22).foregroundStyle(.blue)
             }
-            (Text(d(range.distanceKm)).font(.figure(46)) + Text(" \(Units.distanceUnit)").font(.rounded(22)).foregroundStyle(.secondary))
+            (Text(d(range.distanceKm)).font(.figure(46)) + Text(" \(Units.distanceUnit)").font(.rounded(18)).foregroundStyle(.secondary))
             GeometryReader { geo in
                 let span = max(range.maxKm - range.minKm, 1)
                 let lo = geo.size.width * 0.1, hi = geo.size.width * 0.9
@@ -938,22 +938,22 @@ struct TankRangeCard: View {
                         .offset(x: lo)
                     Rectangle().fill(.secondary).frame(width: 2, height: 16).offset(x: x(range.averageKm) - 1)
                     VStack(spacing: 4) {
-                        Text(d(range.distanceKm)).font(.rounded(13, .bold))
+                        Text(d(range.distanceKm)).font(.rounded(11, .bold))
                         Capsule().fill(Color.primary).frame(width: 4, height: 22)
                     }
                     .offset(x: (shown ? x(range.distanceKm) : lo) - 14, y: -14)
                     .frame(width: 28)
                 }
-                .frame(height: 40)
+                .frame(height: 33)
             }
-            .frame(height: 40)
+            .frame(height: 33)
             HStack {
                 Text(d(range.minKm)); Spacer(); Text("avg \(d(range.averageKm))"); Spacer(); Text(d(range.maxKm))
             }
-            .font(.rounded(13)).foregroundStyle(.secondary)
-            .padding(.horizontal, 12)
+            .font(.rounded(11)).foregroundStyle(.secondary)
+            .padding(.horizontal, 10)
             (Text("Your average tank goes ") + Text("\(d(range.averageKm)) \(Units.distanceUnit)").bold() + Text("."))
-                .font(.rounded(16)).foregroundStyle(.secondary)
+                .font(.rounded(13)).foregroundStyle(.secondary)
         }
         .card()
         .onAppear { withAnimation(.spring(response: 0.9, dampingFraction: 0.8).delay(0.2)) { shown = true } }

@@ -46,7 +46,7 @@ struct AddPersonFlow: View {
                         roleStep
                     }
                 }
-                .padding(20)
+                .padding(16)
             }
         }
         .background(Color.hubBackground)
@@ -56,9 +56,9 @@ struct AddPersonFlow: View {
 
     private var roleStep: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Who are you adding?").font(.rounded(32, .bold))
+            Text("Who are you adding?").font(.rounded(26, .bold))
             Text("Pick a role to help label them in your group. You can change it any time in settings.")
-                .font(.rounded(17))
+                .font(.rounded(14))
                 .foregroundStyle(.secondary)
                 .padding(.bottom, 4)
             ForEach(Self.roles) { option in
@@ -67,17 +67,17 @@ struct AddPersonFlow: View {
                     nameFocused = true
                 } label: {
                     HStack(spacing: 16) {
-                        Text(option.emoji).font(.system(size: 34))
-                            .frame(width: 62, height: 62)
+                        Text(option.emoji).font(.system(size: 28))
+                            .frame(width: 51, height: 51)
                             .background(Color(hex: option.tint), in: Circle())
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(option.title).font(.rounded(20, .semibold)).foregroundStyle(.primary)
-                            Text(option.detail).font(.rounded(15)).foregroundStyle(.secondary)
+                            Text(option.title).font(.rounded(16, .semibold)).foregroundStyle(.primary)
+                            Text(option.detail).font(.rounded(12)).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Image(systemName: "chevron.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(.tertiary)
+                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(.tertiary)
                     }
-                    .padding(14)
+                    .padding(11)
                     .background(Color.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
                     .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
@@ -85,7 +85,7 @@ struct AddPersonFlow: View {
                 .buttonStyle(.plain)
             }
             Button("Skip for now") { role = Role(id: "", title: "", emoji: "") }
-                .font(.rounded(17, .medium))
+                .font(.rounded(14, .medium))
                 .foregroundStyle(Color.navy.opacity(0.8))
                 .frame(maxWidth: .infinity)
                 .padding(.top, 6)
@@ -96,14 +96,14 @@ struct AddPersonFlow: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("What's their name?").font(.hubTitle)
             VStack(alignment: .leading, spacing: 6) {
-                Text("Name").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
+                Text("Name").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
                 TextField("First and last name", text: $name)
-                    .font(.rounded(20, .semibold))
+                    .font(.rounded(16, .semibold))
                     .textContentType(.name)
                     .focused($nameFocused)
                     .submitLabel(.next)
                     .onSubmit(makeCode)
-                    .padding(16)
+                    .padding(13)
                     .background(Color.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
             if let error {
@@ -115,7 +115,7 @@ struct AddPersonFlow: View {
             .buttonStyle(.pill(.strong))
             .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || working)
             Button("Back") { self.role = nil }
-                .font(.rounded(16, .semibold))
+                .font(.rounded(13, .semibold))
                 .frame(maxWidth: .infinity)
         }
     }
@@ -140,7 +140,7 @@ struct AddPersonFlow: View {
             }
             .buttonStyle(.pill(.strong))
             Text("\(first) taps the link on their iPhone, and GarageTracker opens and adds them. The link keeps working until you remove them.")
-                .font(.rounded(15))
+                .font(.rounded(12))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             if let qr = QRCode.image(for: link.absoluteString) {
@@ -148,11 +148,11 @@ struct AddPersonFlow: View {
                     .interpolation(.none)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 180, height: 180)
-                    .padding(12)
+                    .frame(width: 148, height: 148)
+                    .padding(10)
                     .background(.white, in: RoundedRectangle(cornerRadius: 18))
                     .accessibilityLabel("QR code to join, for scanning in person")
-                Text("Together? They can scan this with their iPhone's Camera.").font(.rounded(13)).foregroundStyle(.secondary)
+                Text("Together? They can scan this with their iPhone's Camera.").font(.rounded(11)).foregroundStyle(.secondary)
             }
             Button("Done") { dismiss() }
                 .buttonStyle(.pill(.soft))
@@ -165,16 +165,16 @@ struct AddPersonFlow: View {
                 .font(.hubTitle)
                 .multilineTextAlignment(.center)
             Text(Self.pretty(invite.code))
-                .font(.system(size: 40, weight: .heavy))
+                .font(.system(size: 33, weight: .heavy))
                 .tracking(4)
                 .monospaced()
-                .padding(.vertical, 22)
+                .padding(.vertical, 18)
                 .frame(maxWidth: .infinity)
                 .background(Color.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                 .textSelection(.enabled)
                 .accessibilityLabel("Code \(invite.code.map(String.init).joined(separator: " "))")
             Text("They install GarageTracker, tap \"Use my own server\" and enter it, or just tap the link you send. It works once, for \(invite.expiresIn / 3600) hours.")
-                .font(.rounded(15))
+                .font(.rounded(12))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             if let link = app.inviteLink(invite) {
@@ -187,11 +187,11 @@ struct AddPersonFlow: View {
                         .interpolation(.none)
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 180, height: 180)
-                        .padding(12)
+                        .frame(width: 148, height: 148)
+                        .padding(10)
                         .background(.white, in: RoundedRectangle(cornerRadius: 18))
                         .accessibilityLabel("QR code to join, for scanning in person")
-                    Text("Or scan it in person").font(.rounded(13)).foregroundStyle(.secondary)
+                    Text("Or scan it in person").font(.rounded(11)).foregroundStyle(.secondary)
                 }
             }
             Button("Done") { dismiss() }
@@ -242,29 +242,29 @@ struct NewGroupFlow: View {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("Name your group").font(.hubTitle)
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Group name").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
+                        Text("Group name").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
                         TextField("Like \"Family\"", text: $name)
-                            .font(.rounded(20, .semibold))
-                            .padding(16)
+                            .font(.rounded(16, .semibold))
+                            .padding(13)
                             .background(Color.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     }
                     FlowChips(options: suggestions, selected: name) { name = $0 }
 
-                    Text("What do they see?").font(.rounded(20, .heavy)).padding(.top, 8)
+                    Text("What do they see?").font(.rounded(16, .heavy)).padding(.top, 8)
                     sharingOption("full", "Everything", "Live location, the day's history and driving reports.", "person.2.wave.2.fill")
                     sharingOption("light", "Live location only", "Where you are now. No history, no driving.", "location.fill")
 
                     Toggle(isOn: $temporary.animation()) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Temporary").font(.rounded(17, .bold))
+                            Text("Temporary").font(.rounded(14, .bold))
                             Text("The group ends by itself, good for a trip or a night out.")
-                                .font(.rounded(14)).foregroundStyle(.secondary)
+                                .font(.rounded(11)).foregroundStyle(.secondary)
                         }
                     }
                     .card()
                     if temporary {
                         DatePicker("Ends", selection: $endsAt, in: Date()..., displayedComponents: [.date, .hourAndMinute])
-                            .font(.rounded(16, .semibold))
+                            .font(.rounded(13, .semibold))
                             .card()
                     }
                     if let error { Text(error).foregroundStyle(.red).font(.footnote) }
@@ -274,11 +274,11 @@ struct NewGroupFlow: View {
                     .buttonStyle(.pill(.strong))
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || working)
                     Text("Next, pick who's in it from the group's settings.")
-                        .font(.rounded(13))
+                        .font(.rounded(11))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
                 }
-                .padding(20)
+                .padding(16)
             }
         }
         .background(Color.hubBackground)
@@ -290,13 +290,13 @@ struct NewGroupFlow: View {
         } label: {
             HStack(spacing: 14) {
                 Image(systemName: symbol)
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Color.brand)
-                    .frame(width: 44, height: 44)
+                    .frame(width: 36, height: 36)
                     .background(Color.brand.opacity(0.14), in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.rounded(17, .bold))
-                    Text(detail).font(.rounded(14)).foregroundStyle(.secondary)
+                    Text(title).font(.rounded(14, .bold))
+                    Text(detail).font(.rounded(11)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Image(systemName: sharing == id ? "checkmark.circle.fill" : "circle")
@@ -335,8 +335,8 @@ struct FlowChips: View {
         WrapLayout(spacing: 8) {
             ForEach(options, id: \.self) { option in
                 Button(option) { pick(option) }
-                    .font(.rounded(15, .semibold))
-                    .padding(.horizontal, 14)
+                    .font(.rounded(12, .semibold))
+                    .padding(.horizontal, 11)
                     .padding(.vertical, 9)
                     .foregroundStyle(selected == option ? Color.onStrong : .primary)
                     .background(selected == option ? Color.strong : Color.card, in: Capsule())
@@ -403,11 +403,11 @@ struct FamilySettingsSections: View {
     var body: some View {
                 Section {
                     HStack(spacing: 12) {
-                        AvatarStack(drivers: members.map(\.asDriver), size: 38)
+                        AvatarStack(drivers: members.map(\.asDriver), size: 31)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(group?.name ?? "Everyone").font(.rounded(20, .heavy))
+                            Text(group?.name ?? "Everyone").font(.rounded(16, .heavy))
                             Text(group.map { $0.isLight ? "Live location only" : "Everything shared" } ?? "Your whole family")
-                                .font(.rounded(14)).foregroundStyle(.secondary)
+                                .font(.rounded(11)).foregroundStyle(.secondary)
                         }
                     }
                     .padding(.vertical, 4)
@@ -533,19 +533,19 @@ struct NotificationsSettingsView: View {
                         row(\.notifyPetRoutines, "Pet reminders", "Walks, meals and medicine at their times", "pawprint.fill")
                     }
                 } else {
-                    ProgressView().frame(maxWidth: .infinity).padding(40)
+                    ProgressView().frame(maxWidth: .infinity).padding(33)
                 }
                 SettingsCard(title: "This phone") {
                     SettingSwitchRow(title: "Let family ring this phone", detail: "Plays a loud sound for 30 seconds so they can help you find it",
                                      symbol: "bell.and.waves.left.and.right.fill", isOn: $ringAllowed)
                 }
                 Text("These alerts are for your whole family: turning one off turns it off for everyone.")
-                    .font(.rounded(13)).foregroundStyle(.secondary).padding(.horizontal, 8)
+                    .font(.rounded(11)).foregroundStyle(.secondary).padding(.horizontal, 8)
                 if let error {
-                    Text(error).font(.rounded(14, .semibold)).foregroundStyle(Color.important).padding(.horizontal, 8)
+                    Text(error).font(.rounded(11, .semibold)).foregroundStyle(Color.important).padding(.horizontal, 8)
                 }
             }
-            .padding(20)
+            .padding(16)
         }
         .background(Color.hubBackground)
         .navigationTitle("Notifications")
@@ -629,9 +629,9 @@ struct GroupManageView: View {
                                 removing = member
                             } label: {
                                 Image(systemName: "trash.fill")
-                                    .font(.system(size: 16, weight: .semibold))
+                                    .font(.system(size: 13, weight: .semibold))
                                     .foregroundStyle(.white)
-                                    .frame(width: 36, height: 36)
+                                    .frame(width: 30, height: 30)
                                     .background(Color.red, in: Circle())
                             }
                             .buttonStyle(.borderless)
@@ -695,7 +695,7 @@ struct GroupManageView: View {
 
     private func memberLabel(_ member: FamilyMember) -> some View {
         HStack(spacing: 10) {
-            PersonAvatar(driver: member.asDriver, size: 34)
+            PersonAvatar(driver: member.asDriver, size: 28)
             VStack(alignment: .leading, spacing: 1) {
                 Text(member.isYou ? "\(member.name) (you)" : member.name)
                 let role = [member.role, member.isAdmin ? "Admin" : nil].compactMap { $0 }.joined(separator: " · ")

@@ -84,7 +84,7 @@ struct MapScreen: View {
                     VStack(alignment: .leading, spacing: 10) {
                         if let streetView {
                             LookAroundPreview(initialScene: streetView, allowsNavigation: false, badgePosition: .bottomTrailing)
-                                .frame(width: 132, height: 92)
+                                .frame(width: 108, height: 75)
                                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                                 .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white, lineWidth: 3))
                                 .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
@@ -112,16 +112,16 @@ struct MapScreen: View {
                 HStack {
                     Button(action: closeSelected) {
                         Image(systemName: "chevron.left")
-                            .font(.system(size: 20, weight: .bold))
+                            .font(.system(size: 16, weight: .bold))
                             .foregroundStyle(.primary)
-                            .frame(width: 58, height: 52)
+                            .frame(width: 48, height: 43)
                             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                             .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
                     }
                     .accessibilityLabel("Back to everyone")
                     Spacer()
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 13)
                 .padding(.top, 4)
                 .transition(.opacity)
             } else {
@@ -155,7 +155,7 @@ struct MapScreen: View {
                 }
                 if let error = app.refreshError {
                     Label(error, systemImage: "wifi.exclamationmark")
-                        .font(.rounded(13))
+                        .font(.rounded(11))
                         .padding(10)
                         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
                         .padding(.horizontal)
@@ -203,7 +203,7 @@ struct MapScreen: View {
             if let dropped {
                 Annotation("", coordinate: dropped.coordinate, anchor: .bottom) {
                     Image(systemName: "mappin.circle.fill")
-                        .font(.system(size: 40))
+                        .font(.system(size: 27))
                         .symbolRenderingMode(.palette)
                         .foregroundStyle(.white, Color.brand)
                         .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
@@ -211,7 +211,7 @@ struct MapScreen: View {
             }
             UserAnnotation { _ in
                 if UserDefaults.standard.string(forKey: MyLook.styleKey) != nil || app.myMapIcon != nil {
-                    MyMapMarker(app: app, cars: cars, size: 42)
+                    MyMapMarker(app: app, cars: cars, size: 34)
                 } else {
                     ZStack {
                         Circle().fill(.white).frame(width: 22, height: 22)
@@ -241,9 +241,9 @@ struct MapScreen: View {
                                 present(.newPlace(Place(id: 0, name: "", latitude: suggestion.latitude, longitude: suggestion.longitude, radiusM: 150, notify: true)))
                             } label: {
                                 Image(systemName: "star.fill")
-                                    .font(.system(size: 13, weight: .bold))
+                                    .font(.system(size: 11, weight: .bold))
                                     .foregroundStyle(.white)
-                                    .frame(width: 28, height: 28)
+                                    .frame(width: 23, height: 23)
                                     .background(Circle().fill(Color.brandSky))
                                     .overlay(Circle().stroke(.white, lineWidth: 2))
                                     .shadow(radius: 2)
@@ -286,9 +286,9 @@ struct MapScreen: View {
                             present(.item(item))
                         } label: {
                             Image(systemName: item.symbol)
-                                .font(.system(size: 14, weight: .bold))
+                                .font(.system(size: 11, weight: .bold))
                                 .foregroundStyle(.white)
-                                .frame(width: 32, height: 32)
+                                .frame(width: 26, height: 26)
                                 .background(Circle().fill(Color.brandDeep))
                                 .overlay(Circle().stroke(.white, lineWidth: 2.5))
                                 .shadow(radius: 2)
@@ -298,7 +298,7 @@ struct MapScreen: View {
                 }
                 ForEach(app.pets.filter { $0.lostLatitude != nil && $0.isLost }) { pet in
                     Annotation("\(pet.name) went missing here", coordinate: CLLocationCoordinate2D(latitude: pet.lostLatitude ?? 0, longitude: pet.lostLongitude ?? 0)) {
-                        Button { present(.pet(pet)) } label: { PetAvatar(pet: pet, size: 40) }
+                        Button { present(.pet(pet)) } label: { PetAvatar(pet: pet, size: 33) }
                             .buttonStyle(.plain)
                     }
                 }
@@ -334,9 +334,9 @@ struct MapScreen: View {
                 if let spot = event.coordinate { focus(on: spot) }
             } label: {
                 Label(event.title + " · " + Format.ago(event.createdAt), systemImage: "exclamationmark.triangle.fill")
-                    .font(.rounded(15, .bold))
+                    .font(.rounded(12, .bold))
                     .foregroundStyle(.white)
-                    .padding(12)
+                    .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.red, in: RoundedRectangle(cornerRadius: 16))
             }
@@ -346,9 +346,9 @@ struct MapScreen: View {
         ForEach(app.pets.filter(\.isLost)) { pet in
             Button { present(.pet(pet)) } label: {
                 Label("\(pet.name) is missing", systemImage: "pawprint.fill")
-                    .font(.rounded(15, .bold))
+                    .font(.rounded(12, .bold))
                     .foregroundStyle(.white)
-                    .padding(12)
+                    .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color.brandDeep, in: RoundedRectangle(cornerRadius: 16))
             }
@@ -379,11 +379,11 @@ struct MapScreen: View {
                 if sosIntroSeen { sosOpen = true } else { present(.sosIntro) }
             } label: {
                 Text("SOS")
-                    .font(.system(size: 11, weight: .black))
+                    .font(.system(size: 9, weight: .black))
                     .foregroundStyle(.white)
-                    .frame(width: 34, height: 34)
+                    .frame(width: 28, height: 28)
                     .background(Color.red, in: Circle())
-                    .frame(width: 54, height: 54)
+                    .frame(width: 44, height: 44)
             }
             .accessibilityLabel("SOS")
             .accessibilityHint("Opens SOS, where you hold the button to alert your family")
@@ -395,9 +395,9 @@ struct MapScreen: View {
     private func toolButton(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 19, weight: .semibold))
+                .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(.primary)
-                .frame(width: 54, height: 54)
+                .frame(width: 44, height: 44)
         }
         .accessibilityLabel(label)
     }
@@ -409,10 +409,10 @@ struct MapScreen: View {
                 Task { await app.safety.imOK() }
             } label: {
                 Label("I'm safe", systemImage: "checkmark.shield.fill")
-                    .font(.rounded(18, .bold))
+                    .font(.rounded(15, .bold))
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 18)
-                    .frame(height: 50)
+                    .padding(.horizontal, 15)
+                    .frame(height: 41)
                     .background(Color.brand, in: Capsule())
                     .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
             }
@@ -429,11 +429,11 @@ struct MapScreen: View {
             HStack(spacing: 8) {
                 GTIcon(name: "sos", symbol: "exclamationmark.triangle", size: 20, template: true)
                     .foregroundStyle(.red)
-                Text("SOS").font(.rounded(19, .bold))
+                Text("SOS").font(.rounded(16, .bold))
             }
             .foregroundStyle(.primary)
-            .padding(.horizontal, 18)
-            .frame(height: 50)
+            .padding(.horizontal, 15)
+            .frame(height: 41)
             .background(.regularMaterial, in: Capsule())
             .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
         }
@@ -645,7 +645,7 @@ struct VehicleMarker: View {
                             .foregroundStyle(.white)
                     }
                 }
-                .frame(width: 42, height: 42)
+                .frame(width: 34, height: 34)
                 .clipShape(Circle())
                 .overlay(Circle().stroke(.white, lineWidth: 3))
                 .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
@@ -678,7 +678,7 @@ struct ParkedCarMarker: View {
                     }
                 }
             }
-            .frame(width: 42, height: 42)
+            .frame(width: 34, height: 34)
             .clipShape(Circle())
             .overlay(Circle().stroke(.white, lineWidth: 3))
             .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
@@ -719,12 +719,12 @@ struct PersonMarker: View {
             ?? (driving ? "Driving \(Format.speed(kmh: person.speedKmh ?? 0))"
                 : person.atPlace.map { "At \($0)" } ?? "Updated \(Format.ago(person.timestamp))")
         return VStack(spacing: 1) {
-            Text(person.driver.firstName).font(.rounded(15, .bold)).foregroundStyle(.primary)
-            Text(status).font(.rounded(13, .medium))
+            Text(person.driver.firstName).font(.rounded(12, .bold)).foregroundStyle(.primary)
+            Text(status).font(.rounded(11, .medium))
                 .foregroundStyle(driving ? Color.brand : person.atPlace != nil ? Color.brandDeep : Color.secondary)
         }
         .lineLimit(1)
-        .padding(.horizontal, 12).padding(.vertical, 6)
+        .padding(.horizontal, 10).padding(.vertical, 6)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
     }
@@ -752,19 +752,19 @@ struct PersonMarker: View {
                 TimelineView(.periodic(from: .now, by: 60)) { context in
                     HStack(spacing: 8) {
                         Image(systemName: person.atPlace?.lowercased().contains("home") == true ? "house.fill" : "mappin.circle.fill")
-                            .font(.system(size: 18)).foregroundStyle(Color.brand)
+                            .font(.system(size: 15)).foregroundStyle(Color.brand)
                         VStack(alignment: .leading, spacing: 0) {
-                            Text("here for").font(.rounded(12)).foregroundStyle(.secondary)
-                            Text(Self.length(from: hereSince, to: context.date)).font(.rounded(15, .bold))
+                            Text("here for").font(.rounded(10)).foregroundStyle(.secondary)
+                            Text(Self.length(from: hereSince, to: context.date)).font(.rounded(12, .bold))
                         }
                     }
-                    .padding(.horizontal, 12).padding(.vertical, 7)
+                    .padding(.horizontal, 10).padding(.vertical, 7)
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .shadow(color: .black.opacity(0.2), radius: 5, y: 2)
                 }
             } else if inTrouble {
                 Label("SOS", systemImage: "exclamationmark.triangle.fill")
-                    .font(.rounded(13, .heavy)).foregroundStyle(.white)
+                    .font(.rounded(11, .heavy)).foregroundStyle(.white)
                     .padding(.horizontal, 10).padding(.vertical, 6)
                     .background(Color.red, in: Capsule())
             }
@@ -855,7 +855,7 @@ struct DroppedPinCard: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(20)
+        .padding(16)
         .task(id: pin.id) {
             let spot = CLLocation(latitude: pin.coordinate.latitude, longitude: pin.coordinate.longitude)
             if let me = CLLocationManager().location {
