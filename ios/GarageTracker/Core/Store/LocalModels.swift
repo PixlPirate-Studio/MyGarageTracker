@@ -15,6 +15,8 @@ final class Car {
     var model: String = ""
     var trim: String = ""
     var vin: String = ""
+    /// License plate, shown as a chip on the card.
+    var plate: String = ""
     var vehicleType: String = "Car"
     var fuelType: String = ""
     var engine: String = ""
@@ -47,6 +49,7 @@ final class Car {
     @Relationship(deleteRule: .cascade, inverse: \FuelEntry.car) var fuelings: [FuelEntry]? = []
     @Relationship(deleteRule: .cascade, inverse: \ReminderItem.car) var reminders: [ReminderItem]? = []
     @Relationship(deleteRule: .cascade, inverse: \Trip.car) var trips: [Trip]? = []
+    @Relationship(deleteRule: .cascade, inverse: \CarDocument.car) var documents: [CarDocument]? = []
 
     init(name: String = "", year: Int? = nil, make: String = "", model: String = "", vin: String = "", vehicleType: String = "Car") {
         self.name = name
@@ -72,6 +75,14 @@ final class Car {
     var sortedServices: [ServiceEntry] { (services ?? []).sorted { $0.date > $1.date } }
     var sortedFuelings: [FuelEntry] { (fuelings ?? []).sorted { $0.date > $1.date } }
     var sortedTrips: [Trip] { (trips ?? []).sorted { $0.start > $1.start } }
+    var sortedDocuments: [CarDocument] { (documents ?? []).sorted { ($0.endDate ?? .distantFuture) > ($1.endDate ?? .distantFuture) } }
+
+    /// The newest document of each kind (insurance, registration...).
+    var currentDocuments: [CarDocument] {
+        var seen = Set<String>()
+        return (documents ?? []).sorted { ($0.startDate ?? .distantPast) > ($1.startDate ?? .distantPast) }
+            .filter { seen.insert($0.kind).inserted }
+    }
     var openReminders: [ReminderItem] { (reminders ?? []).filter { !$0.done }.sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) } }
 
     /// The last oil change, if one was logged.
@@ -112,7 +123,34 @@ final class ServiceEntry {
     var cost: Double?
     var shop: String = ""
     var notes: String = ""
+    /// "service", "repair" or "mod".
+    var category: String = "service"
+    /// Catalog code (like "engine_oil_filter"), when it's a known job.
+    var code: String = ""
+    /// Parts and labour: [LineItem] as JSON.
+    var lineItemsData: Data?
+    /// Did it yourself (no shop)?
+    var diy: Bool = false
+    @Attribute(.externalStorage) var receipt: Data?
+    /// The same record on the family server, once sent.
+    var serverID: Int?
+    var needsSync: Bool = true
     var car: Car?
+
+    struct LineItem: Codable, Hashable, Identifiable {
+        var id = UUID()
+        var name: String
+        var quantity: Double = 1
+        var unitPrice: Double = 0
+        var total: Double { quantity * unitPrice }
+    }
+
+    var lineItems: [LineItem] {
+        get { lineItemsData.flatMap { try? JSONDecoder().decode([LineItem].self, from: $0) } ?? [] }
+        set { lineItemsData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
+    }
+
+    var catalog: ServiceCatalog.Kind { ServiceCatalog.find(code: code, name: kind) }
 
     init(date: Date = Date(), kind: String, odometerKm: Double? = nil, cost: Double? = nil, shop: String = "", notes: String = "") {
         self.date = date
@@ -121,6 +159,7 @@ final class ServiceEntry {
         self.cost = cost
         self.shop = shop
         self.notes = notes
+        self.code = ServiceCatalog.find(code: "", name: kind).code
     }
 
     static let kinds = [
@@ -139,6 +178,13 @@ final class FuelEntry {
     var odometerKm: Double?
     var fullTank: Bool = true
     var station: String = ""
+    /// "Regular", "Midgrade", "Premium", "Diesel", "E85".
+    var grade: String = ""
+    var notes: String = ""
+    var latitude: Double?
+    var longitude: Double?
+    var serverID: Int?
+    var needsSync: Bool = true
     var car: Car?
 
     init(date: Date = Date(), liters: Double, totalCost: Double? = nil, odometerKm: Double? = nil, fullTank: Bool = true, station: String = "") {
@@ -166,6 +212,12 @@ final class ReminderItem {
     var repeatKm: Double?
     var done: Bool = false
     var notes: String = ""
+    /// Starred reminders show on the car page.
+    var starred: Bool = false
+    /// Turned off: kept, but no alerts and not counted as due.
+    var enabled: Bool = true
+    /// Catalog code, so logging that job moves the reminder on.
+    var code: String = ""
     var car: Car?
 
     init(title: String, dueDate: Date? = nil, dueOdometerKm: Double? = nil, repeatMonths: Int? = nil, repeatKm: Double? = nil) {
@@ -177,6 +229,7 @@ final class ReminderItem {
     }
 
     func isDue(odometerKm: Double, now: Date = Date()) -> Bool {
+        guard enabled else { return false }
         if let dueDate, dueDate <= now { return true }
         if let dueOdometerKm, odometerKm > 0, odometerKm >= dueOdometerKm { return true }
         return false
@@ -253,8 +306,109 @@ final class Trip {
     }
 }
 
+/// Insurance, registration, inspection, warranty: anything with dates and a renewal.
+@Model
+final class CarDocument {
+    var id: UUID = UUID()
+    /// "insurance", "registration", "inspection", "warranty", "roadside", "other".
+    var kind: String = "insurance"
+    var provider: String = ""
+    var number: String = ""
+    var cost: Double?
+    var startDate: Date?
+    var endDate: Date?
+    var notes: String = ""
+    @Attribute(.externalStorage) var photo: Data?
+    var car: Car?
+
+    init(kind: String = "insurance") {
+        self.kind = kind
+    }
+
+    var title: String { CarDocument.label(kind) }
+
+    var daysLeft: Int? {
+        guard let endDate else { return nil }
+        return Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: Date()), to: Calendar.current.startOfDay(for: endDate)).day
+    }
+
+    /// How much of the term has gone, 0 to 1.
+    var used: Double? {
+        guard let startDate, let endDate, endDate > startDate else { return nil }
+        return max(0, min(1, Date().timeIntervalSince(startDate) / endDate.timeIntervalSince(startDate)))
+    }
+
+    static let kinds = ["insurance", "registration", "inspection", "warranty", "roadside", "other"]
+
+    static func label(_ kind: String) -> String {
+        switch kind {
+        case "insurance": return "Insurance"
+        case "registration": return "Registration"
+        case "inspection": return "Inspection"
+        case "warranty": return "Warranty"
+        case "roadside": return "Roadside help"
+        default: return "Document"
+        }
+    }
+
+    static func symbol(_ kind: String) -> String {
+        switch kind {
+        case "insurance": return "shield.lefthalf.filled"
+        case "registration": return "doc.text.fill"
+        case "inspection": return "checkmark.seal.fill"
+        case "warranty": return "rosette"
+        case "roadside": return "car.side.rear.and.collision.and.car.side.front"
+        default: return "doc.fill"
+        }
+    }
+}
+
+/// A mechanic, tire shop, dealer or tow service.
+@Model
+final class Shop {
+    var id: UUID = UUID()
+    var name: String = ""
+    /// "mechanic", "dealer", "tires", "towing", "body", "parts", "other".
+    var kind: String = "mechanic"
+    var phone: String = ""
+    var address: String = ""
+    var notes: String = ""
+    var favorite: Bool = false
+    var createdAt: Date = Date()
+
+    init(name: String = "", kind: String = "mechanic") {
+        self.name = name
+        self.kind = kind
+    }
+
+    static let kinds = ["mechanic", "dealer", "tires", "towing", "body", "parts", "other"]
+
+    static func label(_ kind: String) -> String {
+        switch kind {
+        case "mechanic": return "Mechanic"
+        case "dealer": return "Dealer"
+        case "tires": return "Tires"
+        case "towing": return "Towing"
+        case "body": return "Body shop"
+        case "parts": return "Parts store"
+        default: return "Other"
+        }
+    }
+
+    static func symbol(_ kind: String) -> String {
+        switch kind {
+        case "dealer": return "building.2.fill"
+        case "tires": return "circle.circle.fill"
+        case "towing": return "truck.box.fill"
+        case "body": return "paintbrush.fill"
+        case "parts": return "shippingbox.fill"
+        default: return "wrench.and.screwdriver.fill"
+        }
+    }
+}
+
 enum LocalStore {
-    static let schema = Schema([Car.self, ServiceEntry.self, FuelEntry.self, ReminderItem.self, Trip.self])
+    static let schema = Schema([Car.self, ServiceEntry.self, FuelEntry.self, ReminderItem.self, Trip.self, CarDocument.self, Shop.self])
 
     /// The phone's own garage.
     static func main() -> ModelContainer {

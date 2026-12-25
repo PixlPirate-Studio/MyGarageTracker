@@ -379,7 +379,7 @@ enum Notifier {
     /// A reminder's notification at 9 in the morning on its due date.
     static func schedule(_ reminder: ReminderItem) {
         cancel(reminder)
-        guard !reminder.done, let due = reminder.dueDate, due > Date() else { return }
+        guard !reminder.done, reminder.enabled, let due = reminder.dueDate, due > Date() else { return }
         let content = UNMutableNotificationContent()
         content.title = reminder.title
         content.body = (reminder.car?.title).map { "Due today for \($0)" } ?? "Due today"
@@ -389,6 +389,32 @@ enum Notifier {
         let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
         UNUserNotificationCenter.current().add(
             UNNotificationRequest(identifier: reminder.id.uuidString, content: content, trigger: trigger)
+        )
+    }
+
+    /// Insurance, registration and the like: a heads-up 30 days and 7 days before it runs out.
+    static func schedule(_ document: CarDocument) {
+        cancel(document)
+        guard let end = document.endDate else { return }
+        for days in [30, 7, 0] {
+            guard let when = Calendar.current.date(byAdding: .day, value: -days, to: end), when > Date() else { continue }
+            let content = UNMutableNotificationContent()
+            content.title = days == 0 ? "\(document.title) runs out today" : "\(document.title) runs out in \(days) days"
+            content.body = [document.car?.title, document.provider].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+            content.sound = .default
+            var parts = Calendar.current.dateComponents([.year, .month, .day], from: when)
+            parts.hour = 9
+            UNUserNotificationCenter.current().add(UNNotificationRequest(
+                identifier: "doc-\(document.id.uuidString)-\(days)",
+                content: content,
+                trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
+            ))
+        }
+    }
+
+    static func cancel(_ document: CarDocument) {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(
+            withIdentifiers: [30, 7, 0].map { "doc-\(document.id.uuidString)-\($0)" }
         )
     }
 

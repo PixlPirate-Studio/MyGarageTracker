@@ -28,6 +28,7 @@ struct CarEditView: View {
 
     @State private var vin = ""
     @State private var name = ""
+    @State private var plate = ""
     @State private var year = ""
     @State private var make = ""
     @State private var model = ""
@@ -88,6 +89,7 @@ struct CarEditView: View {
                     LabeledField("Make", text: $make)
                     LabeledField("Model", text: $model)
                     LabeledField("Trim", prompt: "Optional", text: $trim)
+                    LabeledField("License plate", prompt: "Optional", text: $plate)
                     Picker("Type", selection: $vehicleType) {
                         ForEach(types, id: \.self) { Text($0).tag($0) }
                     }
@@ -156,6 +158,7 @@ struct CarEditView: View {
         guard let car else { return }
         vin = car.vin.hasPrefix("DEMO") ? "" : car.vin
         name = car.name
+        plate = car.plate
         year = car.year.map(String.init) ?? ""
         make = car.make
         model = car.model
@@ -191,6 +194,7 @@ struct CarEditView: View {
         if car == nil { context.insert(target) }
         target.vin = vin.uppercased().trimmingCharacters(in: .whitespaces)
         target.name = name.trimmingCharacters(in: .whitespaces)
+        target.plate = plate.trimmingCharacters(in: .whitespaces).uppercased()
         target.year = Int(year)
         target.make = make.trimmingCharacters(in: .whitespaces)
         target.model = model.trimmingCharacters(in: .whitespaces)

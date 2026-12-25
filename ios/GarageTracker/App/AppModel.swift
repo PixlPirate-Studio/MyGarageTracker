@@ -324,6 +324,7 @@ final class AppModel {
             refreshError = nil
             tracking.flush()
             await uploadPendingTrips()
+            await GarageSync.run(client: client, context: localStore.mainContext)
         } catch let error as APIError where error.status == 401 {
             refreshError = "This phone was signed out of your server. Sign in again in Settings."
         } catch {

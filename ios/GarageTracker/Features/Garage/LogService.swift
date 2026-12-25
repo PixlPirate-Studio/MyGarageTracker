@@ -1,0 +1,709 @@
+import SwiftData
+import SwiftUI
+
+// Logging a job (tap what, tap when, save), one job's page with its life
+// gauge and receipt-style cost breakdown, and a vehicle's whole history.
+
+struct ServiceEditView: View {
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @Query(sort: \Shop.name) private var shops: [Shop]
+    let car: Car
+    let entry: ServiceEntry?
+    /// Start with this job picked ("Log oil change now").
+    var preset: String?
+
+    @State private var kind: ServiceCatalog.Kind = ServiceCatalog.kind("engine_oil_filter")!
+    @State private var customName = ""
+    @State private var showAll = false
+    @State private var search = ""
+    @State private var when: When = .today
+    @State private var date = Date()
+    @State private var odometer = ""
+    @State private var cost = ""
+    @State private var items: [ServiceEntry.LineItem] = []
+    @State private var itemized = false
+    @State private var diy = false
+    @State private var shop = ""
+    @State private var notes = ""
+    @State private var receipt: Data?
+    @State private var remindNext = true
+    @State private var scanning = false
+    @State private var scanNote: String?
+
+    enum When: String, CaseIterable { case today = "Today", yesterday = "Yesterday", other = "Other date" }
+
+    private var needsName: Bool { ["other_service", "general_repair", "modification"].contains(kind.code) }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    whatCard
+                    whenCard
+                    detailsCard
+                    whoCard
+                    receiptCard
+                    if entry == nil && kind.hasSchedule {
+                        Toggle(isOn: $remindNext) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Remind me next time").font(.rounded(17, .bold))
+                                Text(scheduleText).font(.rounded(14)).foregroundStyle(.secondary)
+                            }
+                        }
+                        .card()
+                    }
+                    Button(action: save) { Text("Save") }
+                        .buttonStyle(.pill(.strong))
+                        .disabled(needsName && customName.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .padding(.top, 4)
+                }
+                .padding(20)
+            }
+            .background(Color.hubBackground)
+            .navigationTitle(entry == nil ? "Log a service" : "Edit service")
+            .navigationBarTitleDisplayMode(.inline)
+            .fontDesign(.rounded)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .principal) {
+                    HStack(spacing: 6) {
+                        VehicleGlyph(type: car.vehicleType).frame(width: 22, height: 16)
+                        Text(car.title).font(.rounded(16, .bold)).lineLimit(1)
+                    }
+                }
+            }
+            .onAppear(perform: load)
+            .sheet(isPresented: $scanning) {
+                ReceiptScannerView(onText: { lines in
+                    scanning = false
+                    apply(ReceiptReader.readService(lines))
+                }, onImage: { receipt = $0 })
+                .ignoresSafeArea()
+            }
+        }
+    }
+
+    // MARK: Cards
+
+    private var whatCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("WHAT").font(.rounded(12, .heavy)).tracking(1).foregroundStyle(.secondary)
+            if showAll {
+                HStack {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Search, like brakes or wipers", text: $search)
+                }
+                .padding(12)
+                .background(Color.chip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                    ForEach(ServiceCatalog.search(search)) { option in
+                        Button {
+                            kind = option
+                            withAnimation { showAll = false }
+                        } label: {
+                            VStack(spacing: 8) {
+                                KindIcon(kind: option, size: 40)
+                                Text(option.name).font(.rounded(13, .semibold)).multilineTextAlignment(.center).lineLimit(2)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 92)
+                            .padding(6)
+                            .background(kind == option ? option.color.opacity(0.18) : Color.chip, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            } else {
+                WrapLayout(spacing: 8) {
+                    ForEach(quickKinds) { option in
+                        Button {
+                            kind = option
+                        } label: {
+                            Label(option.name, systemImage: option.symbol)
+                                .font(.rounded(15, .semibold))
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 10)
+                                .foregroundStyle(kind == option ? Color.onStrong : .primary)
+                                .background(kind == option ? Color.strong : Color.chip, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Button {
+                        withAnimation { showAll = true }
+                    } label: {
+                        Label("More", systemImage: "square.grid.2x2")
+                            .font(.rounded(15, .semibold))
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                            .background(Color.chip, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            if needsName {
+                TextField(kind.code == "modification" ? "What did you add? Like a lift kit" : "What was done?", text: $customName)
+                    .font(.rounded(17))
+                    .padding(12)
+                    .background(Color.chip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+        }
+        .card()
+    }
+
+    private var quickKinds: [ServiceCatalog.Kind] {
+        var list = ServiceCatalog.quick.compactMap(ServiceCatalog.kind)
+        if !list.contains(kind) { list.insert(kind, at: 0) }
+        return list
+    }
+
+    private var whenCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("WHEN").font(.rounded(12, .heavy)).tracking(1).foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                ForEach(When.allCases, id: \.self) { option in
+                    ChipButton(selected: when == option) {
+                        when = option
+                        if option == .today { date = Date() }
+                        if option == .yesterday { date = Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date() }
+                    } label: { Text(option.rawValue) }
+                }
+            }
+            if when == .other {
+                DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date)
+                    .datePickerStyle(.wheel)
+                    .labelsHidden()
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .card()
+    }
+
+    private var detailsCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("DETAILS (OPTIONAL)").font(.rounded(12, .heavy)).tracking(1).foregroundStyle(.secondary)
+            OdometerField(label: "Odometer", text: $odometer, latest: car.odometerKm > 0 ? Units.displayDistance(km: car.odometerKm) : nil)
+            if itemized {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Parts and labour").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
+                    ForEach($items) { $item in
+                        HStack(spacing: 8) {
+                            TextField("Item, like Oil filter", text: $item.name).font(.rounded(16))
+                            TextField("Qty", value: $item.quantity, format: .number).keyboardType(.decimalPad).frame(width: 44)
+                            TextField("Price", value: $item.unitPrice, format: .number.precision(.fractionLength(2))).keyboardType(.decimalPad).frame(width: 76)
+                            Button {
+                                items.removeAll { $0.id == item.id }
+                            } label: { Image(systemName: "minus.circle.fill").foregroundStyle(.red) }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(10)
+                        .background(Color.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    Button {
+                        items.append(.init(name: ""))
+                    } label: { Label("Add a line", systemImage: "plus") }
+                    .font(.rounded(15, .bold))
+                    HStack {
+                        Text("Total").font(.rounded(16, .bold))
+                        Spacer()
+                        Text(Units.money(items.reduce(0) { $0 + $1.total })).font(.rounded(17, .heavy))
+                    }
+                }
+            } else {
+                CardField(label: "Cost", prompt: "0.00", text: $cost, keyboard: .decimalPad)
+                Button {
+                    itemized = true
+                    if items.isEmpty {
+                        items = [.init(name: kind.name, quantity: 1, unitPrice: parseNumber(cost) ?? 0)]
+                    }
+                } label: { Label("Break it down: parts and labour", systemImage: "list.bullet.rectangle") }
+                .font(.rounded(15, .bold))
+            }
+            CardField(label: "Notes", prompt: "Like 0W-20 full synthetic", text: $notes)
+        }
+        .card()
+    }
+
+    private var whoCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("WHO DID IT").font(.rounded(12, .heavy)).tracking(1).foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                ChipButton(selected: !diy) { diy = false } label: { Label("A shop", systemImage: "building.2") }
+                ChipButton(selected: diy) { diy = true; shop = "" } label: { Label("I did it", systemImage: "person.fill") }
+            }
+            if !diy {
+                TextField("Shop name", text: $shop)
+                    .font(.rounded(17))
+                    .padding(12)
+                    .background(Color.chip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                if !shops.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(shops.sorted { $0.favorite && !$1.favorite }) { saved in
+                                Button {
+                                    shop = saved.name
+                                } label: {
+                                    Label(saved.name, systemImage: saved.favorite ? "star.fill" : Shop.symbol(saved.kind))
+                                        .font(.rounded(14, .semibold))
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 8)
+                                        .background(shop == saved.name ? Color.brand.opacity(0.2) : Color.chip, in: Capsule())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .card()
+    }
+
+    private var receiptCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("RECEIPT").font(.rounded(12, .heavy)).tracking(1).foregroundStyle(.secondary)
+            if let receipt, let image = UIImage(data: receipt) {
+                HStack(spacing: 14) {
+                    Image(uiImage: image).resizable().scaledToFill().frame(width: 64, height: 84).clipShape(RoundedRectangle(cornerRadius: 10))
+                    VStack(alignment: .leading, spacing: 8) {
+                        if let scanNote { Text(scanNote).font(.rounded(13)).foregroundStyle(.green) }
+                        HStack {
+                            Button("Scan again") { scanning = true }
+                            Button("Remove", role: .destructive) { self.receipt = nil }
+                        }
+                        .font(.rounded(15, .bold))
+                    }
+                }
+            } else if ReceiptScannerView.isAvailable {
+                Button {
+                    scanning = true
+                } label: {
+                    Label("Scan the receipt to fill this in", systemImage: "doc.text.viewfinder")
+                }
+                .buttonStyle(.pill(.soft))
+                Text("Read on your phone: nothing leaves it.").font(.rounded(13)).foregroundStyle(.secondary)
+            }
+        }
+        .card()
+    }
+
+    private var scheduleText: String {
+        var parts: [String] = []
+        if kind.everyMonths > 0 { parts.append("\(kind.everyMonths) months") }
+        if kind.code == "engine_oil_filter" { parts.append(Format.distance(km: car.oilIntervalKm)) } else if kind.everyMiles > 0 { parts.append(Format.distance(km: kind.everyKm)) }
+        return "Next one in " + parts.joined(separator: " or ") + ", whichever comes first. Change it in reminders."
+    }
+
+    // MARK: Load and save
+
+    private func load() {
+        if let entry {
+            kind = entry.catalog
+            if needsName || entry.kind != kind.name { customName = entry.kind }
+            date = entry.date
+            when = Calendar.current.isDateInToday(date) ? .today : Calendar.current.isDateInYesterday(date) ? .yesterday : .other
+            odometer = numberText(entry.odometerKm.map { Units.displayDistance(km: $0) })
+            cost = numberText(entry.cost, digits: 2)
+            items = entry.lineItems
+            itemized = !items.isEmpty
+            diy = entry.diy
+            shop = entry.shop
+            notes = entry.notes
+            receipt = entry.receipt
+        } else {
+            if let preset { kind = ServiceCatalog.find(code: preset, name: preset) }
+            odometer = car.odometerKm > 0 ? numberText(Units.displayDistance(km: car.odometerKm)) : ""
+        }
+    }
+
+    private func apply(_ found: ReceiptReader.ServiceFound) {
+        if let total = found.total { cost = numberText(total, digits: 2) }
+        if let km = found.odometer { odometer = numberText(km) }
+        if let day = found.date { date = day; when = .other }
+        if let name = found.shop, shop.isEmpty { shop = name; diy = false }
+        if let kind = found.kind, entry == nil { self.kind = kind }
+        scanNote = found.summary
+    }
+
+    private func save() {
+        let name = needsName || (!customName.isEmpty && entry != nil) ? customName.trimmingCharacters(in: .whitespaces) : kind.name
+        let target = entry ?? ServiceEntry(kind: name)
+        if entry == nil {
+            context.insert(target)
+            target.car = car
+        }
+        target.kind = name.isEmpty ? kind.name : name
+        target.code = kind.code
+        target.category = kind.category == "mod" ? "mod" : kind.category == "repair" ? "repair" : "service"
+        target.date = date
+        target.odometerKm = parseNumber(odometer).map(Units.km(fromDisplay:))
+        let cleanItems = items.filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }
+        target.lineItems = itemized ? cleanItems : []
+        target.cost = itemized ? cleanItems.reduce(0) { $0 + $1.total } : parseNumber(cost)
+        target.diy = diy
+        target.shop = diy ? "" : shop.trimmingCharacters(in: .whitespaces)
+        target.notes = notes
+        target.receipt = receipt
+        GarageSync.touch(target)
+        car.noteOdometer(target.odometerKm)
+        // Remember a new shop.
+        if !target.shop.isEmpty, !shops.contains(where: { $0.name.caseInsensitiveCompare(target.shop) == .orderedSame }) {
+            context.insert(Shop(name: target.shop))
+        }
+        if entry == nil, remindNext, kind.hasSchedule {
+            Notifier.askPermission()
+            car.scheduleNext(after: target, in: context)
+        }
+        try? context.save()
+        dismiss()
+    }
+}
+
+// MARK: - One job
+
+struct ServiceDetailView: View {
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @Bindable var entry: ServiceEntry
+    @State private var editing = false
+    @State private var confirmDelete = false
+    @State private var showReceipt = false
+
+    private var car: Car? { entry.car }
+
+    /// The reminder this job feeds (oil change → next oil change).
+    private var reminder: ReminderItem? {
+        car?.openReminders.first { $0.code == entry.code && !entry.code.isEmpty }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                gauge
+                HStack(spacing: 12) {
+                    GarageTile(title: "Cost", value: entry.total.map(moneyShort) ?? "-", detail: entry.diy ? "Did it yourself" : "", symbol: "dollarsign.circle.fill", color: .yellow)
+                    GarageTile(title: "Date", value: entry.date.formatted(.dateTime.month(.abbreviated).day()), detail: entry.date.formatted(.dateTime.year()), symbol: "calendar", color: .blue)
+                }
+                if let km = entry.odometerKm {
+                    infoRow("Odometer", Format.distance(km: km), "gauge.with.dots.needle.33percent", .teal)
+                }
+                if !entry.shop.isEmpty {
+                    infoRow("Done by", entry.shop, "person.fill", .orange)
+                }
+                if !entry.lineItems.isEmpty || entry.total != nil {
+                    breakdown
+                }
+                if !entry.notes.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Notes").font(.rounded(15, .semibold)).foregroundStyle(.secondary)
+                        Text(entry.notes).font(.rounded(16))
+                    }
+                    .card()
+                }
+                if let data = entry.receipt, let image = UIImage(data: data) {
+                    Button { showReceipt = true } label: {
+                        HStack(spacing: 14) {
+                            Image(uiImage: image).resizable().scaledToFill().frame(width: 56, height: 72).clipShape(RoundedRectangle(cornerRadius: 8))
+                            Text("Receipt photo").font(.rounded(17, .bold))
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                        }
+                        .card(padding: 12)
+                    }
+                    .buttonStyle(.plain)
+                    .sheet(isPresented: $showReceipt) {
+                        ScrollView { Image(uiImage: image).resizable().scaledToFit().padding() }
+                    }
+                }
+                Button("Delete this record", role: .destructive) { confirmDelete = true }
+                    .font(.rounded(16, .semibold))
+                    .padding(.top, 8)
+            }
+            .padding(20)
+        }
+        .background(
+            LinearGradient(colors: [entry.catalog.color.opacity(0.22), Color.hubBackground], startPoint: .top, endPoint: .center)
+                .ignoresSafeArea()
+        )
+        .navigationTitle(entry.kind)
+        .navigationBarTitleDisplayMode(.inline)
+        .fontDesign(.rounded)
+        .toolbar { Button("Edit") { editing = true } }
+        .sheet(isPresented: $editing) {
+            if let car { ServiceEditView(car: car, entry: entry) }
+        }
+        .confirmationDialog("Delete this \(entry.kind)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                GarageSync.forget(entry)
+                context.delete(entry)
+                try? context.save()
+                dismiss()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var gauge: some View {
+        let kind = entry.catalog
+        let odo = car?.odometerKm ?? 0
+        let latest = car?.sortedServices.first { $0.code == entry.code } == entry
+        if latest, let reminder {
+            let life = reminder.lifeLeft(odometerKm: odo)
+            VStack(spacing: 10) {
+                ZStack {
+                    Circle()
+                        .trim(from: 0, to: 0.75)
+                        .stroke(Color.chip, style: StrokeStyle(lineWidth: 18, lineCap: .round))
+                        .rotationEffect(.degrees(135))
+                    Circle()
+                        .trim(from: 0, to: 0.75 * max(0.02, life ?? 0))
+                        .stroke(
+                            AngularGradient(colors: [kind.color.opacity(0.6), kind.color], center: .center, startAngle: .degrees(135), endAngle: .degrees(405)),
+                            style: StrokeStyle(lineWidth: 18, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(135))
+                    VStack(spacing: 2) {
+                        Image(systemName: kind.symbol).font(.system(size: 34, weight: .semibold)).foregroundStyle(kind.color)
+                        Text(life.map { "\(Int(($0 * 100).rounded()))%" } ?? "-").font(.rounded(36, .heavy))
+                        Text("life left").font(.rounded(14)).foregroundStyle(.secondary)
+                    }
+                }
+                .frame(width: 210, height: 210)
+                HStack(spacing: 18) {
+                    if let km = reminder.kmLeft(odometerKm: odo) {
+                        BigNumber(value: Units.number(Units.displayDistance(km: max(0, km))), unit: Units.distanceUnit, size: 24)
+                    }
+                    if let days = reminder.daysLeft() {
+                        BigNumber(value: ReminderItem.span(days: max(0, days)).components(separatedBy: " ").first ?? "", unit: ReminderItem.span(days: max(0, days)).components(separatedBy: " ").dropFirst().joined(separator: " "), size: 24)
+                    }
+                }
+                Text(reminder.nextText(odometerKm: odo)).font(.rounded(15, .semibold)).foregroundStyle(reminder.status(odometerKm: odo).color)
+            }
+            .padding(.vertical, 6)
+        } else {
+            VStack(spacing: 8) {
+                KindIcon(kind: kind, size: 76)
+                Text(entry.kind).font(.hubTitle)
+            }
+            .padding(.vertical, 8)
+        }
+    }
+
+    private func infoRow(_ title: String, _ value: String, _ symbol: String, _ color: Color) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.rounded(15, .semibold)).foregroundStyle(.secondary)
+                Text(value).font(.rounded(20, .bold))
+            }
+            Spacer()
+            Image(systemName: symbol).foregroundStyle(color).font(.title3)
+        }
+        .card(padding: 14, radius: 22)
+    }
+
+    /// Looks like a paper receipt.
+    private var breakdown: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Cost breakdown").font(.rounded(18, .bold))
+                    Text(entry.date.formatted(date: .abbreviated, time: .omitted)).font(.rounded(13)).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "receipt").foregroundStyle(.orange)
+            }
+            ForEach(entry.lineItems.isEmpty ? [ServiceEntry.LineItem(name: entry.kind, unitPrice: entry.cost ?? 0)] : entry.lineItems) { item in
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.name).font(.rounded(15, .semibold))
+                        if item.quantity != 1 {
+                            Text("Qty \(Units.number(item.quantity, digits: item.quantity.rounded() == item.quantity ? 0 : 2)) · \(Units.money(item.unitPrice)) each")
+                                .font(.rounded(13)).foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                    Text(Units.money(item.total)).font(.rounded(15, .semibold))
+                }
+            }
+            Line().stroke(style: StrokeStyle(lineWidth: 1, dash: [5, 4])).foregroundStyle(.secondary.opacity(0.5)).frame(height: 1)
+            HStack {
+                Text("Total").font(.rounded(16)).foregroundStyle(.secondary)
+                Spacer()
+                Text(Units.money(entry.total ?? 0)).font(.rounded(26, .heavy))
+            }
+        }
+        .padding(18)
+        .foregroundStyle(Color.black)
+        .background(Color(white: 0.93), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .environment(\.colorScheme, .light)
+    }
+
+    private struct Line: Shape {
+        func path(in rect: CGRect) -> Path {
+            var p = Path()
+            p.move(to: CGPoint(x: 0, y: rect.midY))
+            p.addLine(to: CGPoint(x: rect.width, y: rect.midY))
+            return p
+        }
+    }
+}
+
+// MARK: - A vehicle's history
+
+struct ServiceTimelineView: View {
+    @Bindable var car: Car
+    @State private var filter = "all"
+    @State private var search = ""
+    @State private var newest = true
+    @State private var adding = false
+
+    private var entries: [ServiceEntry] {
+        let list = car.sortedServices.filter { entry in
+            switch filter {
+            case "service": return entry.category == "service"
+            case "repair": return entry.category == "repair"
+            case "mod": return entry.category == "mod"
+            default: return true
+            }
+        }.filter { entry in
+            search.isEmpty || [entry.kind, entry.shop, entry.notes].joined(separator: " ").localizedCaseInsensitiveContains(search)
+                || entry.lineItems.contains { $0.name.localizedCaseInsensitiveContains(search) }
+        }
+        return newest ? list : list.reversed()
+    }
+
+    private var spent: Double { car.sortedServices.compactMap(\.total).reduce(0, +) }
+    private var spentThisYear: Double {
+        let year = Calendar.current.component(.year, from: Date())
+        return car.sortedServices.filter { Calendar.current.component(.year, from: $0.date) == year }.compactMap(\.total).reduce(0, +)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Spent on upkeep").font(.rounded(15, .semibold)).foregroundStyle(.secondary)
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(Units.money(spent)).font(.rounded(32, .heavy))
+                        Spacer()
+                        if car.odometerKm > 0 {
+                            Label(Format.distance(km: car.odometerKm), systemImage: "gauge.with.dots.needle.33percent")
+                                .font(.rounded(15, .semibold)).foregroundStyle(.secondary)
+                        }
+                    }
+                    Divider()
+                    HStack {
+                        Text("This year ").foregroundStyle(.secondary) + Text(Units.money(spentThisYear)).bold()
+                        Spacer()
+                        Text("\(car.sortedServices.count) records").foregroundStyle(.secondary)
+                    }
+                    .font(.rounded(15))
+                }
+                .card()
+
+                HStack {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Search jobs, parts, shops or notes", text: $search)
+                }
+                .padding(12)
+                .background(Color.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+                HStack(spacing: 8) {
+                    ForEach([("all", "All"), ("service", "Upkeep"), ("repair", "Repairs"), ("mod", "Mods")], id: \.0) { id, label in
+                        ChipButton(selected: filter == id) { filter = id } label: { Text(label) }
+                    }
+                    Spacer()
+                    Button {
+                        newest.toggle()
+                    } label: { Image(systemName: "arrow.up.arrow.down").padding(10).background(Color.card, in: Circle()) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(newest ? "Oldest first" : "Newest first")
+                }
+
+                if entries.isEmpty {
+                    Text(car.sortedServices.isEmpty ? "Nothing logged yet. Tap + to log your first job." : "Nothing matches.")
+                        .font(.rounded(15)).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity).padding(.top, 30)
+                }
+                ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                    NavigationLink {
+                        ServiceDetailView(entry: entry)
+                    } label: {
+                        TimelineCard(entry: entry, car: car, isLast: index == entries.count - 1)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(20)
+        }
+        .background(Color.hubBackground)
+        .navigationTitle("History")
+        .navigationBarTitleDisplayMode(.inline)
+        .fontDesign(.rounded)
+        .toolbar {
+            Button { adding = true } label: { Image(systemName: "plus") }
+                .accessibilityLabel("Log a service")
+        }
+        .sheet(isPresented: $adding) { ServiceEditView(car: car, entry: nil) }
+    }
+}
+
+/// A dated card on the history line, with a "life left" bar for the latest of each job.
+private struct TimelineCard: View {
+    let entry: ServiceEntry
+    let car: Car
+    let isLast: Bool
+
+    var body: some View {
+        let kind = entry.catalog
+        HStack(alignment: .top, spacing: 12) {
+            VStack(spacing: 0) {
+                Circle().fill(kind.color).frame(width: 10, height: 10).padding(.top, 6)
+                if !isLast { Rectangle().fill(kind.color.opacity(0.35)).frame(width: 2).frame(maxHeight: .infinity) }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text(([entry.date.formatted(date: .abbreviated, time: .omitted)] + (entry.odometerKm.map { [Format.distance(km: $0)] } ?? [])).joined(separator: " · ").uppercased())
+                    .font(.rounded(12, .heavy)).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        KindIcon(kind: kind, size: 34)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(entry.kind).font(.rounded(17, .bold)).lineLimit(1)
+                            if !entry.shop.isEmpty || entry.diy {
+                                Text(entry.diy ? "Did it yourself" : entry.shop).font(.rounded(13)).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                        }
+                        Spacer()
+                        if let total = entry.total { Text(Units.money(total)).font(.rounded(16, .bold)) }
+                    }
+                    if !entry.lineItems.isEmpty {
+                        Text(entry.lineItems.map(\.name).joined(separator: " · ")).font(.rounded(13)).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                    if let reminder = currentReminder {
+                        let life = reminder.lifeLeft(odometerKm: car.odometerKm) ?? 0
+                        HStack {
+                            Text(reminder.nextText(odometerKm: car.odometerKm).replacingOccurrences(of: "Next in about ", with: "")).font(.rounded(13)).foregroundStyle(.secondary)
+                            Spacer()
+                            if let due = reminder.dueDate { Text("~" + due.formatted(.dateTime.month(.abbreviated).year())).font(.rounded(13)).foregroundStyle(.secondary) }
+                        }
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(Color.chip)
+                                Capsule().fill(reminder.status(odometerKm: car.odometerKm) == .good ? kind.color : reminder.status(odometerKm: car.odometerKm).color)
+                                    .frame(width: max(6, geo.size.width * life))
+                            }
+                        }
+                        .frame(height: 7)
+                    }
+                }
+                .card(padding: 14, radius: 20)
+            }
+            .padding(.bottom, 4)
+        }
+    }
+
+    /// Only the latest record of a job shows the bar.
+    private var currentReminder: ReminderItem? {
+        guard !entry.code.isEmpty, car.sortedServices.first(where: { $0.code == entry.code }) == entry else { return nil }
+        return car.openReminders.first { $0.code == entry.code }
+    }
+}

@@ -113,6 +113,7 @@ extension DemoData {
         truck.parkedLongitude = -86.1620
         truck.parkedAt = now.addingTimeInterval(-1_800)
         truck.tankLiters = 98
+        truck.plate = "TRK 4821"
 
         let crv = Car(name: "", year: 2021, make: "Honda", model: "CR-V", vin: vehicles[1].vin, vehicleType: "SUV")
         crv.trim = "EX-L"
@@ -121,6 +122,7 @@ extension DemoData {
         crv.parkedLatitude = home.latitude
         crv.parkedLongitude = home.longitude
         crv.parkedAt = now.addingTimeInterval(-3_600)
+        crv.plate = "8GFB582"
 
         let corolla = Car(name: "Jordan's car", year: 2016, make: "Toyota", model: "Corolla", vin: vehicles[2].vin, vehicleType: "Car")
         corolla.odometerKm = 151_030
@@ -137,27 +139,73 @@ extension DemoData {
         service(truck, "Brakes", daysAgo: 210, km: 86_200, cost: 412.50, shop: "Main Street Auto")
         service(crv, "Oil change", daysAgo: 150, km: 33_000, cost: 64.99, shop: "Honda dealer")
         service(corolla, "Battery", daysAgo: 30, km: 150_600, cost: 189, shop: "Auto parts store")
+        service(truck, "Cabin air filter", daysAgo: 120, km: 91_800, cost: 24.99, shop: "")
+        // One with parts and labour, like a shop invoice.
+        let detailed = ServiceEntry(date: now.addingTimeInterval(-330 * day), kind: "Oil change", odometerKm: 86_000, shop: "Main Street Auto")
+        detailed.lineItems = [
+            .init(name: "Full synthetic 5W-30", quantity: 6, unitPrice: 8.99),
+            .init(name: "Oil filter", quantity: 1, unitPrice: 12.49),
+            .init(name: "Labour", quantity: 1, unitPrice: 35),
+        ]
+        detailed.cost = detailed.lineItems.reduce(0) { $0 + $1.total }
+        context.insert(detailed)
+        detailed.car = truck
+        for entry in truck.services ?? [] where entry.kind == "Cabin air filter" { entry.diy = true }
+        let lift = ServiceEntry(date: now.addingTimeInterval(-180 * day), kind: "Bed liner", odometerKm: 88_500, cost: 549, shop: "Truck Outfitters")
+        lift.code = "modification"
+        lift.category = "mod"
+        context.insert(lift)
+        lift.car = truck
 
         func fuel(_ car: Car, daysAgo: Double, liters: Double, cost: Double, km: Double) {
             let entry = FuelEntry(date: now.addingTimeInterval(-daysAgo * day), liters: liters, totalCost: cost, odometerKm: km, station: "Speedway")
+            entry.grade = "Regular"
             context.insert(entry)
             entry.car = car
         }
+        fuel(truck, daysAgo: 48, liters: 82, cost: 71.30, km: 95_900)
+        fuel(truck, daysAgo: 35, liters: 79, cost: 67.80, km: 96_500)
         fuel(truck, daysAgo: 21, liters: 85, cost: 69.40, km: 97_100)
         fuel(truck, daysAgo: 12, liters: 78, cost: 64.10, km: 97_700)
         fuel(truck, daysAgo: 3, liters: 80, cost: 66.20, km: 98_310)
         fuel(crv, daysAgo: 9, liters: 44, cost: 36.50, km: 40_700)
         fuel(crv, daysAgo: 2, liters: 41, cost: 34.10, km: 41_190)
 
-        func reminder(_ car: Car, _ title: String, days: Double?, km: Double?) {
-            let item = ReminderItem(title: title, dueDate: days.map { now.addingTimeInterval($0 * day) }, dueOdometerKm: km)
+        func reminder(_ car: Car, _ title: String, days: Double?, km: Double?, code: String = "", months: Int? = nil, everyKm: Double? = nil, starred: Bool = false) {
+            let item = ReminderItem(title: title, dueDate: days.map { now.addingTimeInterval($0 * day) }, dueOdometerKm: km, repeatMonths: months, repeatKm: everyKm)
+            item.code = code
+            item.starred = starred
             context.insert(item)
             item.car = car
         }
-        reminder(truck, "Oil change", days: 30, km: 101_950)
-        reminder(truck, "Registration renewal", days: 45, km: nil)
-        reminder(crv, "Oil change", days: -5, km: 41_000)
-        reminder(corolla, "Inspection", days: 90, km: nil)
+        reminder(truck, "Oil change", days: 116, km: 101_950, code: "engine_oil_filter", months: 6, everyKm: 8_047, starred: true)
+        reminder(truck, "Tire rotation", days: 116, km: 103_556, code: "tire_rotation", months: 6, everyKm: 9_656)
+        reminder(truck, "Cabin air filter", days: 245, km: 115_940, code: "cabin_air_filter", months: 12, everyKm: 24_140)
+        reminder(crv, "Oil change", days: -5, km: 41_000, code: "engine_oil_filter", months: 6, everyKm: 8_047, starred: true)
+        reminder(corolla, "Inspection", days: 20, km: nil, code: "state_inspection", months: 12)
+
+        func document(_ car: Car, _ kind: String, _ provider: String, number: String, cost: Double, startDaysAgo: Double, months: Int) {
+            let doc = CarDocument(kind: kind)
+            doc.provider = provider
+            doc.number = number
+            doc.cost = cost
+            doc.startDate = now.addingTimeInterval(-startDaysAgo * day)
+            doc.endDate = Calendar.current.date(byAdding: .month, value: months, to: doc.startDate ?? now)
+            context.insert(doc)
+            doc.car = car
+        }
+        document(truck, "insurance", "Hoosier Mutual", number: "HM-8203-2026", cost: 612, startDaysAgo: 300, months: 12)
+        document(truck, "insurance", "Hoosier Mutual", number: "HM-8203-2025", cost: 588, startDaysAgo: 665, months: 12)
+        document(truck, "registration", "Indiana BMV", number: "TRK 4821", cost: 144, startDaysAgo: 200, months: 12)
+        document(crv, "insurance", "Hoosier Mutual", number: "HM-1170-2026", cost: 498, startDaysAgo: 90, months: 6)
+
+        let shop = Shop(name: "Main Street Auto", kind: "mechanic")
+        shop.phone = "(317) 555-0142"
+        shop.favorite = true
+        context.insert(shop)
+        let tow = Shop(name: "24-hour towing", kind: "towing")
+        tow.phone = "(317) 555-0199"
+        context.insert(tow)
 
         let trip = Trip(start: now.addingTimeInterval(-2 * 3_600))
         context.insert(trip)

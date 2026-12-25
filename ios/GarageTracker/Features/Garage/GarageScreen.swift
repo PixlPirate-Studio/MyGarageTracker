@@ -7,6 +7,20 @@ struct GarageScreen: View {
     @Query(sort: \Car.createdAt) private var cars: [Car]
     @State private var adding = false
     @State private var match: GarageMatch?
+    @State private var sheet: Sheet?
+    @State private var path = NavigationPath()
+
+    enum Sheet: Identifiable {
+        case log(Car, String?), fuel(Car)
+        var id: String {
+            switch self {
+            case let .log(car, code): return "log-\(car.id)-\(code ?? "")"
+            case let .fuel(car): return "fuel-\(car.id)"
+            }
+        }
+    }
+
+    enum Page: Hashable { case reminders, costs, fuel, shops }
 
     /// Server vehicles not already joined to a vehicle on this phone.
     private var serverOnly: [GarageVehicle] {
@@ -14,34 +28,36 @@ struct GarageScreen: View {
         return app.vehicles.filter { !linked.contains($0.vin) }
     }
 
+    private var overdue: Int { cars.reduce(0) { $0 + $1.overdueCount } }
+
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
-                LazyVStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 16) {
+                    header
                     if cars.isEmpty && (!app.isConnected || app.vehicles.isEmpty) {
-                        ContentUnavailableView {
-                            Label("Add your first vehicle", systemImage: "car.badge.gearshape")
-                        } description: {
-                            Text("Type or scan the VIN and GarageTracker fills in the rest.")
-                        } actions: {
-                            Button("Add a vehicle") { adding = true }
-                                .buttonStyle(.borderedProminent)
-                        }
-                        .padding(.top, 40)
+                        emptyState
+                    } else if !cars.isEmpty {
+                        summaryCard
                     }
                     ForEach(cars) { car in
-                        NavigationLink(value: car.id) {
-                            CarCard(car: car)
+                        CarCard(car: car, path: $path) { code in
+                            sheet = .log(car, code)
+                        } fillUp: {
+                            sheet = .fuel(car)
                         }
-                        .buttonStyle(.plain)
+                    }
+                    if !cars.isEmpty {
+                        HStack(spacing: 10) {
+                            shortcut("Fuel", "fuelpump.fill", Spend.Category.fuel.color, .fuel)
+                            shortcut("Shops", "wrench.and.screwdriver.fill", .orange, .shops)
+                        }
                     }
 
                     if app.isConnected && !serverOnly.isEmpty {
-                        HStack {
-                            Text(cars.isEmpty ? "Your family's vehicles" : "On your family server").font(.headline)
-                            Spacer()
-                        }
-                        .padding(.top, cars.isEmpty ? 0 : 8)
+                        Text(cars.isEmpty ? "Your family's vehicles" : "On your family server")
+                            .font(.rounded(20, .heavy))
+                            .padding(.top, cars.isEmpty ? 0 : 8)
                         ForEach(serverOnly) { vehicle in
                             NavigationLink(value: vehicle.vin) {
                                 VehicleCard(vehicle: vehicle)
@@ -50,27 +66,33 @@ struct GarageScreen: View {
                         }
                     }
                 }
-                .padding()
+                .padding(.horizontal, 20)
+                .padding(.bottom, 30)
             }
+            .background(Color.hubBackground)
             .refreshable { await app.refresh() }
-            .navigationTitle(app.isDemo ? "Garage (demo)" : "Garage")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        adding = true
-                    } label: {
-                        Image(systemName: "plus")
-                    }
-                    .accessibilityLabel("Add a vehicle")
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: UUID.self) { id in
                 if let car = cars.first(where: { $0.id == id }) { CarDetailView(car: car) }
             }
             .navigationDestination(for: String.self) { vin in
                 VehicleDetailView(vin: vin)
             }
+            .navigationDestination(for: Page.self) { page in
+                switch page {
+                case .reminders: RemindersHubView()
+                case .costs: CostReportView()
+                case .fuel: FuelLogView()
+                case .shops: ShopsView()
+                }
+            }
             .sheet(isPresented: $adding) { CarEditView(car: nil) }
+            .sheet(item: $sheet) { which in
+                switch which {
+                case let .log(car, code): ServiceEditView(car: car, entry: nil, preset: code)
+                case let .fuel(car): FuelEditView(car: car, entry: nil)
+                }
+            }
             // A vehicle on this phone that looks like one on the server: ask once.
             .task(id: matchKey) {
                 guard match == nil, app.isConnected else { return }
@@ -93,6 +115,86 @@ struct GarageScreen: View {
                 Text(found.question)
             }
         }
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            Text(app.isDemo ? "Garage (demo)" : "Garage").font(.hubTitle)
+            Spacer()
+            Button { path.append(Page.reminders) } label: {
+                Image(systemName: "bell.fill")
+                    .font(.system(size: 17, weight: .semibold))
+                    .frame(width: 44, height: 44)
+                    .background(Color.card, in: Circle())
+                    .overlay(alignment: .topTrailing) {
+                        if overdue > 0 {
+                            Text("\(overdue)").font(.rounded(11, .heavy)).foregroundStyle(.white)
+                                .frame(minWidth: 18, minHeight: 18).background(Color.red, in: Circle())
+                        }
+                    }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(overdue > 0 ? "Reminders, \(overdue) overdue" : "Reminders")
+            Button { adding = true } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 17, weight: .bold))
+                    .frame(width: 44, height: 44)
+                    .foregroundStyle(Color.onStrong)
+                    .background(Color.strong, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Add a vehicle")
+        }
+        .padding(.top, 8)
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "car.side.fill").font(.system(size: 54)).foregroundStyle(Color.brand)
+            Text("Add your first vehicle").font(.rounded(22, .heavy))
+            Text("Type or scan the VIN and GarageTracker fills in the rest. Then log fill-ups and services and it keeps track of what's due.")
+                .font(.rounded(15)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Button("Add a vehicle") { adding = true }.buttonStyle(.pill(.strong))
+        }
+        .frame(maxWidth: .infinity)
+        .card(padding: 24)
+        .padding(.top, 20)
+    }
+
+    /// "Spent this year $2,654 · about $230 a month" and what's due next.
+    private var summaryCard: some View {
+        let year = Calendar.current.component(.year, from: Date())
+        let start = Calendar.current.date(from: DateComponents(year: year, month: 1, day: 1)) ?? Date()
+        let spent = CostBook.spends(cars).filter { $0.date >= start }.reduce(0) { $0 + $1.amount }
+        let months = max(1.0, Date().timeIntervalSince(start) / (30.44 * 86400))
+        return Button { path.append(Page.costs) } label: {
+            HStack(alignment: .center, spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("SPENT THIS YEAR").font(.rounded(12, .heavy)).tracking(1).foregroundStyle(.secondary)
+                    Text(moneyShort(spent)).font(.rounded(30, .heavy))
+                    Text(spent > 0 ? "About \(moneyShort(spent / months)) a month" : "Fill-ups and services add up here")
+                        .font(.rounded(14)).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chart.bar.fill").font(.title2).foregroundStyle(Color.brand)
+                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+            }
+            .card()
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func shortcut(_ title: String, _ symbol: String, _ color: Color, _ page: Page) -> some View {
+        Button { path.append(page) } label: {
+            HStack {
+                Image(systemName: symbol).foregroundStyle(color)
+                Text(title).font(.rounded(16, .bold))
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+            }
+            .card(padding: 14, radius: 20)
+        }
+        .buttonStyle(.plain)
     }
 
     private var matchKey: String {
@@ -188,85 +290,101 @@ struct CarPhoto: View {
     }
 }
 
+/// A vehicle in the garage: photo, chips, what's due next and quick buttons.
 struct CarCard: View {
     @Environment(AppModel.self) private var app
     let car: Car
+    @Binding var path: NavigationPath
+    var log: (String?) -> Void
+    var fillUp: () -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
-            ZStack(alignment: .bottomLeading) {
-                CarPhoto(car: car)
-                LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
-                    .frame(height: 170)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(car.title).font(.title3.bold()).foregroundStyle(.white)
-                    if let subtitle = car.subtitle {
-                        Text(subtitle).font(.subheadline).foregroundStyle(.white.opacity(0.85))
+        let urgent = car.mostUrgent
+        let status = urgent?.status(odometerKm: car.odometerKm) ?? .good
+        VStack(alignment: .leading, spacing: 0) {
+            Button { path.append(car.id) } label: {
+                ZStack(alignment: .bottomLeading) {
+                    CarPhoto(car: car, height: 170)
+                    LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            if let year = car.year { InfoChip(text: String(year), onDark: true) }
+                            if !car.plate.isEmpty { InfoChip(text: car.plate.uppercased(), onDark: true) }
+                            if app.isConnected && car.serverVIN != nil { InfoChip(text: "Synced", symbol: "checkmark.icloud.fill", onDark: true) }
+                        }
+                        Text(car.title).font(.rounded(22, .heavy)).foregroundStyle(.white).lineLimit(1)
+                        if let subtitle = car.subtitle {
+                            Text(subtitle).font(.rounded(14, .semibold)).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+                        }
                     }
+                    .padding(14)
                 }
-                .padding(14)
-            }
-            .overlay(alignment: .topLeading) {
-                if app.isConnected && car.serverVIN != nil {
-                    Label("Family server", systemImage: "checkmark.icloud.fill")
-                        .font(.caption.bold())
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(.ultraThinMaterial, in: Capsule())
-                        .padding(10)
-                }
-            }
-            .overlay(alignment: .topTrailing) {
-                if app.drive.activeCarID == car.id && app.drive.obd.state == .connected {
-                    Label("Live", systemImage: "dot.radiowaves.left.and.right")
-                        .font(.caption.bold())
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(.green, in: Capsule())
-                        .foregroundStyle(.white)
-                        .padding(10)
+                .overlay(alignment: .topTrailing) {
+                    HStack(spacing: 6) {
+                        if app.drive.activeCarID == car.id && app.drive.obd.state == .connected {
+                            Label("Live", systemImage: "dot.radiowaves.left.and.right")
+                                .font(.rounded(12, .bold)).padding(.horizontal, 8).padding(.vertical, 4)
+                                .background(.green, in: Capsule()).foregroundStyle(.white)
+                        }
+                        if urgent != nil { StatusTag(status: status) }
+                    }
+                    .padding(12)
                 }
             }
+            .buttonStyle(.plain)
 
-            VStack(spacing: 12) {
-                HStack(spacing: 8) {
-                    StatPill(
-                        symbol: "fuelpump.fill",
-                        value: car.fuelLevelPct.map { "\(Int($0))%" } ?? "-",
-                        label: "Fuel",
-                        tint: (car.fuelLevelPct ?? 100) < 20 ? .orange : .secondary
-                    )
-                    StatPill(
-                        symbol: "drop.fill",
-                        value: car.oilLife.map { "\(Int($0 * 100))%" } ?? "-",
-                        label: "Oil life",
-                        tint: (car.oilLife ?? 1) < 0.15 ? .orange : .secondary
-                    )
-                    StatPill(
-                        symbol: car.overdueCount > 0 ? "exclamationmark.triangle.fill" : "bell",
-                        value: "\(car.openReminders.count)",
-                        label: "Reminders",
-                        tint: car.overdueCount > 0 ? .orange : .secondary
-                    )
-                }
-                HStack {
-                    if car.odometerKm > 0 {
-                        Label(Format.distance(km: car.odometerKm), systemImage: "gauge.with.dots.needle.33percent")
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top) {
+                    if let urgent {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(urgent.title.uppercased()).font(.rounded(12, .heavy)).tracking(0.8).foregroundStyle(.secondary)
+                            Text(urgent.nextText(odometerKm: car.odometerKm).replacingOccurrences(of: "Next in about ", with: "In "))
+                                .font(.rounded(17, .bold))
+                                .foregroundStyle(status == .good ? Color.primary : status.color)
+                                .lineLimit(2)
+                        }
+                    } else {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("NEXT UP").font(.rounded(12, .heavy)).tracking(0.8).foregroundStyle(.secondary)
+                            Text("Log an oil change to start reminders").font(.rounded(15, .semibold)).foregroundStyle(.secondary)
+                        }
                     }
                     Spacer()
-                    if !car.troubleCodes.isEmpty {
-                        Label("Check engine", systemImage: "engine.combustion.fill").foregroundStyle(.orange)
-                    } else if let economy = car.averageLPer100km {
-                        Label(Format.economy(lPer100km: economy), systemImage: "leaf")
+                    if car.odometerKm > 0 {
+                        VStack(alignment: .trailing, spacing: 3) {
+                            Text("ODOMETER").font(.rounded(12, .heavy)).tracking(0.8).foregroundStyle(.secondary)
+                            BigNumber(value: Units.number(Units.displayDistance(km: car.odometerKm)), unit: Units.distanceUnit, size: 20)
+                        }
                     }
                 }
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    if let urgent, status == .overdue || status == .soon {
+                        Button { log(urgent.code.isEmpty ? urgent.title : urgent.code) } label: {
+                            Text("Log \(urgent.title.lowercased()) now").lineLimit(1)
+                        }
+                        .buttonStyle(PillButtonStyle(kind: status == .overdue ? .danger : .strong))
+                    } else {
+                        Button { log(nil) } label: { Label("Log service", systemImage: "wrench.adjustable") }
+                            .buttonStyle(.pill(.soft))
+                    }
+                    Button(action: fillUp) { Label("Fill up", systemImage: "fuelpump.fill") }
+                        .buttonStyle(.pill(.brand))
+                        .frame(maxWidth: 130)
+                }
+                if !car.troubleCodes.isEmpty {
+                    Label("Check engine light: \(car.troubleCodes.replacingOccurrences(of: ",", with: ", "))", systemImage: "engine.combustion.fill")
+                        .font(.rounded(13, .bold)).foregroundStyle(.orange)
+                }
             }
             .padding(14)
         }
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(.quaternary))
+        .background(Color.card)
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .overlay(alignment: .leading) {
+            if status == .overdue {
+                RoundedRectangle(cornerRadius: 2).fill(Color.red).frame(width: 4).padding(.vertical, 24)
+            }
+        }
+        .shadow(color: .black.opacity(0.07), radius: 10, y: 4)
     }
 }

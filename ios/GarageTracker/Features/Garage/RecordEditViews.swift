@@ -3,230 +3,6 @@ import SwiftUI
 import Vision
 import VisionKit
 
-// MARK: - Service
-
-struct ServiceEditView: View {
-    @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
-    let car: Car
-    let entry: ServiceEntry?
-
-    @State private var kind = "Oil change"
-    @State private var customKind = ""
-    @State private var date = Date()
-    @State private var odometer = ""
-    @State private var cost = ""
-    @State private var shop = ""
-    @State private var notes = ""
-    @State private var remindNext = true
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Picker("What was done", selection: $kind) {
-                        ForEach(ServiceEntry.kinds, id: \.self) { Text($0).tag($0) }
-                    }
-                    if kind == "Other" || kind == "Repair" {
-                        LabeledField("Describe it", text: $customKind)
-                    }
-                    DatePicker("Date", selection: $date, displayedComponents: .date)
-                    LabeledField("Odometer (\(Units.distanceUnit))", text: $odometer, keyboard: .decimalPad)
-                    LabeledField("Cost", text: $cost, keyboard: .decimalPad)
-                    LabeledField("Shop", prompt: "Optional", text: $shop)
-                    LabeledField("Notes", prompt: "Optional", text: $notes, axis: .vertical)
-                }
-                if entry == nil, kind == "Oil change" || kind == "Tire rotation" {
-                    Section {
-                        Toggle("Remind me next time", isOn: $remindNext)
-                    } footer: {
-                        Text(kind == "Oil change"
-                            ? "In 6 months or \(Format.distance(km: car.oilIntervalKm)), whichever comes first."
-                            : "In 6 months or \(Format.distance(km: Units.km(fromDisplay: Units.miles ? 6000 : 10000))).")
-                    }
-                }
-            }
-            .navigationTitle(entry == nil ? "Add service" : "Edit service")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { save() } }
-            }
-            .onAppear {
-                odometer = car.odometerKm > 0 ? numberText(Units.displayDistance(km: car.odometerKm)) : ""
-                guard let entry else { return }
-                if ServiceEntry.kinds.contains(entry.kind) {
-                    kind = entry.kind
-                } else {
-                    kind = "Other"
-                    customKind = entry.kind
-                }
-                date = entry.date
-                odometer = numberText(entry.odometerKm.map { Units.displayDistance(km: $0) })
-                cost = numberText(entry.cost, digits: 2)
-                shop = entry.shop
-                notes = entry.notes
-            }
-        }
-    }
-
-    private func save() {
-        let target = entry ?? ServiceEntry(kind: kind)
-        if entry == nil {
-            context.insert(target)
-            target.car = car
-        }
-        target.kind = (kind == "Other" || kind == "Repair") && !customKind.isEmpty ? customKind : kind
-        target.date = date
-        target.odometerKm = parseNumber(odometer).map(Units.km(fromDisplay:))
-        target.cost = parseNumber(cost)
-        target.shop = shop
-        target.notes = notes
-        car.noteOdometer(target.odometerKm)
-
-        if entry == nil, remindNext, kind == "Oil change" || kind == "Tire rotation" {
-            let everyKm = kind == "Oil change" ? car.oilIntervalKm : Units.km(fromDisplay: Units.miles ? 6000 : 10000)
-            // Replace an open reminder for the same job.
-            for old in car.openReminders where old.title == kind {
-                old.done = true
-                Notifier.cancel(old)
-            }
-            let next = ReminderItem(
-                title: kind,
-                dueDate: Calendar.current.date(byAdding: .month, value: 6, to: date),
-                dueOdometerKm: target.odometerKm.map { $0 + everyKm },
-                repeatMonths: 6,
-                repeatKm: everyKm
-            )
-            context.insert(next)
-            next.car = car
-            Notifier.schedule(next)
-        }
-        try? context.save()
-        dismiss()
-    }
-}
-
-// MARK: - Fuel
-
-struct FuelEditView: View {
-    @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
-    let car: Car
-    let entry: FuelEntry?
-
-    @State private var date = Date()
-    @State private var amount = ""
-    @State private var total = ""
-    @State private var unitPrice = ""
-    @State private var odometer = ""
-    @State private var fullTank = true
-    @State private var station = ""
-    @State private var scanning = false
-    @State private var scanNote: String?
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                if ReceiptScannerView.isAvailable {
-                    Section {
-                        Button {
-                            scanning = true
-                        } label: {
-                            Label("Scan the receipt or pump", systemImage: "doc.text.viewfinder")
-                        }
-                        if let scanNote { Text(scanNote).font(.footnote).foregroundStyle(.secondary) }
-                    } footer: {
-                        Text("GarageTracker reads the \(Units.gallons ? "gallons" : "litres"), price and total for you. Check them before saving.")
-                    }
-                }
-                Section {
-                    DatePicker("Date", selection: $date)
-                    LabeledField(Units.gallons ? "Gallons" : "Litres", text: $amount, keyboard: .decimalPad)
-                    LabeledField("Price per \(Units.gallons ? "gallon" : "litre")", text: $unitPrice, keyboard: .decimalPad)
-                    LabeledField("Total", text: $total, keyboard: .decimalPad)
-                    LabeledField("Odometer (\(Units.distanceUnit))", text: $odometer, keyboard: .decimalPad)
-                    Toggle("Filled the tank", isOn: $fullTank)
-                    LabeledField("Station", prompt: "Optional", text: $station)
-                } footer: {
-                    Text("Fill two of amount, price and total and the third is worked out. Full-tank fill-ups give your miles per gallon.")
-                }
-            }
-            .navigationTitle(entry == nil ? "Add fill-up" : "Edit fill-up")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }.disabled(resolvedAmount == nil)
-                }
-            }
-            .onAppear(perform: load)
-            .sheet(isPresented: $scanning) {
-                ReceiptScannerView { lines in
-                    scanning = false
-                    apply(ReceiptReader.read(lines))
-                }
-                .ignoresSafeArea()
-            }
-        }
-    }
-
-    /// The amount, worked out from the other two if it was left empty.
-    private var resolvedAmount: Double? {
-        if let a = parseNumber(amount), a > 0 { return a }
-        if let t = parseNumber(total), let p = parseNumber(unitPrice), p > 0 { return t / p }
-        return nil
-    }
-
-    private func load() {
-        odometer = car.odometerKm > 0 ? numberText(Units.displayDistance(km: car.odometerKm)) : ""
-        guard let entry else { return }
-        date = entry.date
-        amount = numberText(Units.displayVolume(liters: entry.liters), digits: 3)
-        total = numberText(entry.totalCost, digits: 2)
-        if let perL = entry.pricePerLiter {
-            unitPrice = numberText(Units.gallons ? perL * Units.litersPerGallon : perL, digits: 3)
-        }
-        odometer = numberText(entry.odometerKm.map { Units.displayDistance(km: $0) })
-        fullTank = entry.fullTank
-        station = entry.station
-    }
-
-    private func apply(_ found: ReceiptReader.Found) {
-        var parts: [String] = []
-        if let a = found.amount { amount = numberText(a, digits: 3); parts.append("amount") }
-        if let p = found.unitPrice { unitPrice = numberText(p, digits: 3); parts.append("price") }
-        if let t = found.total { total = numberText(t, digits: 2); parts.append("total") }
-        if let s = found.station, station.isEmpty { station = s }
-        scanNote = parts.isEmpty ? "Couldn't read the numbers. Type them in instead." : "Read the " + parts.joined(separator: ", ") + "."
-    }
-
-    private func save() {
-        guard let shown = resolvedAmount else { return }
-        let liters = Units.liters(fromDisplay: shown)
-        var cost = parseNumber(total)
-        if cost == nil, let p = parseNumber(unitPrice) { cost = p * shown }
-        let target = entry ?? FuelEntry(liters: liters)
-        if entry == nil {
-            context.insert(target)
-            target.car = car
-        }
-        target.date = date
-        target.liters = liters
-        target.totalCost = cost
-        target.odometerKm = parseNumber(odometer).map(Units.km(fromDisplay:))
-        target.fullTank = fullTank
-        target.station = station
-        car.noteOdometer(target.odometerKm)
-        if fullTank {
-            car.fuelLevelPct = 100
-            car.fuelUpdated = date
-        }
-        try? context.save()
-        dismiss()
-    }
-}
-
 /// Picks the gallons, price per gallon and total out of receipt or pump text.
 enum ReceiptReader {
     struct Found: Equatable {
@@ -280,11 +56,84 @@ enum ReceiptReader {
     }
 }
 
+extension ReceiptReader {
+    struct ServiceFound {
+        var total: Double?
+        var date: Date?
+        var odometer: Double?
+        var shop: String?
+        var kind: ServiceCatalog.Kind?
+
+        var summary: String {
+            var parts: [String] = []
+            if shop != nil { parts.append("shop") }
+            if total != nil { parts.append("cost") }
+            if odometer != nil { parts.append("odometer") }
+            if date != nil { parts.append("date") }
+            if kind != nil { parts.append("type") }
+            return parts.isEmpty ? "Couldn't read this receipt. Type the details instead." : "Filled in the " + parts.joined(separator: ", ") + ". Check before saving."
+        }
+    }
+
+    /// The shop, total, date, odometer and job from a shop invoice.
+    static func readService(_ lines: [String]) -> ServiceFound {
+        var found = ServiceFound()
+        let upper = lines.map { $0.uppercased() }
+        func number(_ pattern: String, in text: String) -> Double? {
+            guard let regex = try? NSRegularExpression(pattern: pattern),
+                  let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+                  match.numberOfRanges > 1, let range = Range(match.range(at: 1), in: text)
+            else { return nil }
+            return Double(text[range].replacingOccurrences(of: ",", with: ""))
+        }
+        var totals: [Double] = []
+        for (i, line) in upper.enumerated() {
+            let next = i + 1 < upper.count ? upper[i + 1] : ""
+            if line.range(of: #"\b(GRAND TOTAL|TOTAL DUE|AMOUNT DUE|BALANCE DUE|TOTAL)\b"#, options: .regularExpression) != nil,
+               !line.contains("SUBTOTAL"), let value = number(#"\$?\s*(\d[\d,]*\.\d{2})"#, in: line + " " + next) {
+                totals.append(value)
+            }
+            if found.odometer == nil, line.range(of: #"\b(ODOMETER|MILEAGE|MILES IN|ODO|KM IN)\b"#, options: .regularExpression) != nil {
+                found.odometer = number(#"(\d{1,3}(?:,\d{3})+|\d{4,7})"#, in: line + " " + next)
+            }
+            if found.date == nil, let range = line.range(of: #"\d{1,2}/\d{1,2}/\d{2,4}"#, options: .regularExpression) {
+                let text = String(line[range])
+                for format in ["M/d/yyyy", "M/d/yy"] {
+                    let f = DateFormatter()
+                    f.dateFormat = format
+                    f.locale = Locale(identifier: "en_US_POSIX")
+                    if let date = f.date(from: text), date <= Date() { found.date = date; break }
+                }
+            }
+            if found.kind == nil {
+                let kind = ServiceCatalog.find(code: "", name: line)
+                if kind.code != "other_service" { found.kind = kind }
+            }
+        }
+        found.total = totals.max()
+        found.shop = lines.prefix(3).first { line in
+            let letters = line.filter(\.isLetter).count
+            return letters >= 4 && line.range(of: #"\d{3}"#, options: .regularExpression) == nil
+        }?.capitalized
+        return found
+    }
+}
+
 /// Apple's document camera, then on-device text reading.
 struct ReceiptScannerView: UIViewControllerRepresentable {
     let onText: ([String]) -> Void
+    /// The first page as a JPEG, to keep with the record.
+    var onImage: ((Data) -> Void)?
 
     @MainActor static var isAvailable: Bool { VNDocumentCameraViewController.isSupported }
+
+    /// A receipt photo small enough to keep: 1600 px on the long side.
+    static func shrink(_ image: UIImage) -> Data? {
+        let scale = min(1, 1600 / max(image.size.width, image.size.height))
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let resized = UIGraphicsImageRenderer(size: size).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+        return resized.jpegData(compressionQuality: 0.7)
+    }
 
     func makeUIViewController(context: Context) -> VNDocumentCameraViewController {
         let camera = VNDocumentCameraViewController()
@@ -294,15 +143,20 @@ struct ReceiptScannerView: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: VNDocumentCameraViewController, context: Context) {}
 
-    func makeCoordinator() -> Coordinator { Coordinator(onText: onText) }
+    func makeCoordinator() -> Coordinator { Coordinator(onText: onText, onImage: onImage) }
 
     @MainActor
     final class Coordinator: NSObject, VNDocumentCameraViewControllerDelegate {
         let onText: ([String]) -> Void
+        let onImage: ((Data) -> Void)?
 
-        init(onText: @escaping ([String]) -> Void) { self.onText = onText }
+        init(onText: @escaping ([String]) -> Void, onImage: ((Data) -> Void)?) {
+            self.onText = onText
+            self.onImage = onImage
+        }
 
         func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
+            if scan.pageCount > 0, let jpeg = ReceiptScannerView.shrink(scan.imageOfPage(at: 0)) { onImage?(jpeg) }
             var images: [CGImage] = []
             for page in 0..<scan.pageCount {
                 if let image = scan.imageOfPage(at: page).cgImage { images.append(image) }
@@ -345,6 +199,7 @@ struct ReminderEditView: View {
     @State private var dueOdometer = ""
     @State private var repeatMonths = 0
     @State private var repeatDistance = ""
+    @State private var starred = false
 
     var body: some View {
         NavigationStack {
@@ -370,6 +225,9 @@ struct ReminderEditView: View {
                         Text("2 years").tag(24)
                     }
                     LabeledField("Or every (\(Units.distanceUnit))", text: $repeatDistance, keyboard: .numberPad)
+                }
+                Section {
+                    Toggle("Show on the vehicle's page", isOn: $starred)
                 }
                 if let item {
                     Section {
@@ -404,6 +262,7 @@ struct ReminderEditView: View {
                 dueOdometer = numberText(item.dueOdometerKm.map { Units.displayDistance(km: $0) })
                 repeatMonths = item.repeatMonths ?? 0
                 repeatDistance = numberText(item.repeatKm.map { Units.displayDistance(km: $0) })
+                starred = item.starred
             }
         }
     }
@@ -419,6 +278,11 @@ struct ReminderEditView: View {
         target.dueOdometerKm = parseNumber(dueOdometer).map(Units.km(fromDisplay:))
         target.repeatMonths = repeatMonths > 0 ? repeatMonths : nil
         target.repeatKm = parseNumber(repeatDistance).map(Units.km(fromDisplay:))
+        target.starred = starred
+        if target.code.isEmpty {
+            let kind = ServiceCatalog.find(code: "", name: target.title)
+            if kind.code != "other_service" { target.code = kind.code }
+        }
         try? context.save()
         Notifier.askPermission()
         Notifier.schedule(target)
