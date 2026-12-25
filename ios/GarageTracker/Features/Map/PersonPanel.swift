@@ -65,12 +65,12 @@ struct PersonPanelContent: View {
     private var statusCard: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) {
-                    Text(headline).font(.sentient(24, .bold)).lineLimit(2)
-                    if Date().timeIntervalSince(person.timestamp) < MapLabel.liveWindow {
-                        Circle().fill(Color.brand).frame(width: 10, height: 10).accessibilityLabel("Live")
-                    }
+                HStack(spacing: 6) {
+                    Circle().fill(Date().timeIntervalSince(person.timestamp) < MapLabel.liveWindow ? Color.green : Color.secondary)
+                        .frame(width: 9, height: 9)
+                    Text("Current activity").font(.rounded(15, .medium)).foregroundStyle(.secondary)
                 }
+                Text(headline).font(.rounded(26, .heavy)).lineLimit(2)
                 if let since = currentStop?.startedAt, !isDriving {
                     Text("Since \(since.formatted(.dateTime.weekday(.abbreviated).hour().minute()))")
                         .font(.rounded(16)).foregroundStyle(.secondary)
@@ -79,7 +79,8 @@ struct PersonPanelContent: View {
                     Text(person.isApproximate ? "Near \(address)" : address)
                         .font(.rounded(15)).foregroundStyle(.secondary).lineLimit(2)
                 }
-                Text("Updated \(Format.ago(person.timestamp))").font(.rounded(13)).foregroundStyle(.tertiary)
+                Text(Date().timeIntervalSince(person.timestamp) < 60 ? "Updated just now" : "Updated \(Format.ago(person.timestamp))")
+                    .font(.rounded(13)).foregroundStyle(.tertiary)
             }
             Spacer(minLength: 0)
             if !isDriving, let place = savedPlaceHere {
@@ -100,10 +101,10 @@ struct PersonPanelContent: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Change how \(place.name) looks")
             } else {
-                GTIcon(name: placeIconName, symbol: placeSymbol, size: 46)
+                GTIcon(name: placeIconName, symbol: placeSymbol, size: 34)
                     .foregroundStyle(Color.brand)
-                    .frame(width: 84, height: 84)
-                    .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .frame(width: 72, height: 72)
+                    .background(Color.brand.opacity(0.12), in: Circle())
             }
         }
         .card()
@@ -167,20 +168,37 @@ struct PersonPanelContent: View {
 
     private var todaySection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(Date().formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
-                .font(.sentient(22, .bold))
-                .padding(.top, 4)
+            HStack(alignment: .firstTextBaseline) {
+                Text("\(Date().formatted(.dateTime.weekday(.wide).month(.abbreviated).day())) • Activity Timeline")
+                    .font(.rounded(19, .bold))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                Spacer()
+                if !drives.isEmpty {
+                    Text("\(drives.count) \(drives.count == 1 ? "trip" : "trips") • \(Format.distance(km: drives.reduce(0) { $0 + $1.distanceKm }))")
+                        .font(.rounded(14)).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.top, 4)
             if !loaded {
                 ProgressView().frame(maxWidth: .infinity).padding()
             } else if items.isEmpty {
                 Text("Nothing yet today.").font(.rounded(15)).foregroundStyle(.secondary).card()
             }
-            ForEach(items) { item in
-                switch item {
-                case let .drive(drive): DriveCard(drive: drive, driver: person.driver)
-                case let .stop(stop): StopCard(stop: stop, isNow: stop.id == currentStop?.id, who: person.driver.firstName)
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                TimelineEntry(last: index == items.count - 1, label: timelineLabel(item)) {
+                    switch item {
+                    case let .drive(drive): TimelineDriveCard(drive: drive, driver: person.driver)
+                    case let .stop(stop): StopCard(stop: stop, isNow: stop.id == currentStop?.id, who: person.driver.firstName)
+                    }
                 }
             }
+        }
+    }
+
+    private func timelineLabel(_ item: Item) -> String {
+        switch item {
+        case .stop: return "Arrived / stop"
+        case let .drive(d): return "Drive • \(d.minutes) min"
         }
     }
 
@@ -432,5 +450,109 @@ struct PersonActionBar: View {
         .frame(maxWidth: .infinity, minHeight: 54)
         .background(Color.card, in: Capsule())
         .shadow(color: .black.opacity(0.14), radius: 8, y: 3)
+    }
+}
+
+
+/// A step on the day's timeline: a dot and a label on a line down the left.
+struct TimelineEntry<Content: View>: View {
+    var last = false
+    let label: String
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(spacing: 0) {
+                Circle().fill(Color.brandDeep).frame(width: 12, height: 12)
+                    .overlay(Circle().stroke(Color.hubBackground, lineWidth: 2))
+                    .padding(.top, 5)
+                if !last {
+                    Rectangle().fill(Color.secondary.opacity(0.3)).frame(width: 2)
+                }
+            }
+            .frame(width: 14)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(label).font(.rounded(15, .semibold)).foregroundStyle(.secondary)
+                content()
+            }
+            .padding(.bottom, 8)
+        }
+    }
+}
+
+/// A drive on the timeline: from and to, times, average and top speed,
+/// score, its route with a replay button, and how focused it was.
+struct TimelineDriveCard: View {
+    let drive: DayDrive
+    let driver: Driver
+    @State private var playing = false
+    @State private var from: String?
+    @State private var to: String?
+
+    var body: some View {
+        let s = drive.summary ?? drive.estimatedSummary
+        let score = drive.summary?.score ?? InsightTotals.score(hardBrakes: s.hardBrakes, rapidAccels: s.rapidAccels, speedingSeconds: s.speedingSeconds, phoneSeconds: s.phoneSeconds)
+        let hours = max(drive.end.timeIntervalSince(drive.start) / 3600, 1.0 / 60)
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Drive: \(from ?? "…") to \(to ?? "…")").font(.rounded(18, .bold)).lineLimit(2)
+            Text("\(drive.start.formatted(date: .omitted, time: .shortened)) – \(drive.end.formatted(date: .omitted, time: .shortened)) • \(Format.distance(km: drive.distanceKm))")
+                .font(.rounded(15)).foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                pill("Avg: \(Format.speed(kmh: drive.distanceKm / hours))")
+                pill("Top: \(Format.speed(kmh: max(s.maxSpeedKmh, drive.topSpeedKmh ?? 0)))")
+                HStack(spacing: 4) {
+                    Text("Score: \(score)")
+                    Text(score >= 90 ? "Great" : score >= 80 ? "Good" : score >= 70 ? "Fair" : "Low")
+                        .foregroundStyle(score >= 70 ? Color.brand : Color.red).bold()
+                }
+                .font(.rounded(13, .medium))
+                .padding(.horizontal, 9).frame(height: 28)
+                .background(Color.chip, in: Capsule())
+            }
+            Button { playing = true } label: {
+                InsightRouteMap(coordinates: drive.coordinates)
+                    .frame(height: 150)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(alignment: .bottomTrailing) {
+                        Label("Play route replay", systemImage: "play.fill")
+                            .font(.rounded(14, .semibold))
+                            .foregroundStyle(.primary)
+                            .padding(.horizontal, 12).frame(height: 34)
+                            .background(Color.card, in: Capsule())
+                            .shadow(color: .black.opacity(0.15), radius: 4, y: 1)
+                            .padding(10)
+                    }
+            }
+            .buttonStyle(.plain)
+            Label(focusLine(s), systemImage: "checkmark.circle.fill")
+                .font(.rounded(13, .medium))
+                .foregroundStyle(s.phoneSeconds == 0 && s.hardBrakes == 0 ? Color.brandDeep : .secondary)
+                .padding(.horizontal, 10).frame(height: 28)
+                .background(Color.chip, in: Capsule())
+        }
+        .padding(14)
+        .background(Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.primary.opacity(0.06), lineWidth: 1))
+        .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
+        .fullScreenCover(isPresented: $playing) { DrivePlaybackView(drive: drive, driver: driver) }
+        .task(id: drive.id) {
+            from = drive.fromPlace
+            to = drive.toPlace
+            if from == nil { from = await PlaceNamer.name(for: drive.from) }
+            if to == nil { to = await PlaceNamer.name(for: drive.to) }
+        }
+    }
+
+    private func pill(_ text: String) -> some View {
+        Text(text).font(.rounded(13, .medium))
+            .padding(.horizontal, 9).frame(height: 28)
+            .background(Color.chip, in: Capsule())
+    }
+
+    private func focusLine(_ s: DriveSummary) -> String {
+        let total = max(1, drive.end.timeIntervalSince(drive.start))
+        let focus = max(0, min(100, Int(((1 - Double(s.phoneSeconds) / total) * 100).rounded())))
+        let braking = s.hardBrakes == 0 ? "No sudden braking" : "\(s.hardBrakes) sudden \(s.hardBrakes == 1 ? "stop" : "stops")"
+        return "\(focus)% focused • \(braking)"
     }
 }

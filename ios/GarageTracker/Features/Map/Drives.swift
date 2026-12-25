@@ -147,6 +147,8 @@ struct DrivePlaybackView: View {
 
     @State private var fromName: String?
     @State private var toName: String?
+    @State private var satellite = false
+    @State private var explaining: DriveEventKind?
 
     var body: some View {
         let here = now
@@ -154,6 +156,11 @@ struct DrivePlaybackView: View {
             Map(position: $camera) {
                 MapPolyline(coordinates: drive.coordinates)
                     .stroke(Color.brand, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
+                Annotation("", coordinate: drive.coordinates.first ?? drive.from) {
+                    Image(systemName: "car.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(Color.brand)
+                        .frame(width: 30, height: 30).background(.white, in: Circle())
+                        .shadow(color: .black.opacity(0.2), radius: 3, y: 1)
+                }
                 Annotation("", coordinate: drive.coordinates.last ?? drive.to) {
                     Circle().fill(Color.brand).frame(width: 22, height: 22).overlay(Circle().stroke(.white, lineWidth: 3))
                 }
@@ -172,28 +179,58 @@ struct DrivePlaybackView: View {
                 }
                 .annotationTitles(.hidden)
             }
+            .mapStyle(satellite ? .hybrid : .standard)
             .ignoresSafeArea()
             .onMapCameraChange(frequency: .onEnd) { _ in
                 if !playing { follow = false }
             }
 
-            VStack(spacing: 10) {
-                playBar
-                card
-            }
-            .padding(.horizontal, 10)
-            .padding(.bottom, 4)
+            card
+                .padding(.horizontal, 10)
+                .padding(.bottom, 4)
         }
-        .overlay(alignment: .topLeading) {
-            Button { dismiss() } label: {
-                Image(systemName: "chevron.left").font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(.primary)
-                    .frame(width: 58, height: 50)
-                    .background(Color.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
+        .overlay(alignment: .top) {
+            HStack(alignment: .top) {
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark").font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 50, height: 50)
+                        .background(.regularMaterial, in: Circle())
+                        .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
+                }
+                .accessibilityLabel("Close")
+                Spacer()
+                VStack(spacing: 1) {
+                    Text("Drive Replay").font(.rounded(17, .bold))
+                    Text("\(driver.name) • \(drive.start.formatted(.dateTime.month(.abbreviated).day()))")
+                        .font(.rounded(13)).foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 20).frame(height: 54)
+                .background(.regularMaterial, in: Capsule())
+                .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
+                Spacer()
+                VStack(spacing: 0) {
+                    Button { follow.toggle() } label: {
+                        Image(systemName: follow ? "location.north.circle.fill" : "location.north.circle")
+                            .font(.system(size: 21, weight: .semibold))
+                            .foregroundStyle(follow ? Color.brand : .primary)
+                            .frame(width: 50, height: 50)
+                    }
+                    .accessibilityLabel(follow ? "Stop following" : "Follow along")
+                    Divider().frame(width: 28)
+                    Button { satellite.toggle() } label: {
+                        Image(systemName: satellite ? "map.fill" : "map")
+                            .font(.system(size: 19, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .frame(width: 50, height: 50)
+                    }
+                    .accessibilityLabel(satellite ? "Standard map" : "Satellite map")
+                }
+                .background(.regularMaterial, in: Capsule())
+                .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
             }
-            .padding(.leading, 16).padding(.top, 8)
-            .accessibilityLabel("Back")
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
         }
         .fontDesign(.rounded)
         .onAppear { camera = .rect(Self.wideFit(drive.coordinates)) }
@@ -219,71 +256,132 @@ struct DrivePlaybackView: View {
         }
     }
 
-    /// Play/pause, the scrubber and how fast it plays.
-    private var playBar: some View {
-        HStack(spacing: 14) {
-            Button {
-                if progress >= 1 { progress = 0 }
-                playing.toggle()
-            } label: {
-                Image(systemName: playing ? "pause.fill" : "play.fill")
-                    .font(.system(size: 22, weight: .bold))
-                    .foregroundStyle(.primary)
-                    .frame(width: 36, height: 36)
-            }
-            .accessibilityLabel(playing ? "Pause" : "Play")
-            Slider(value: Binding(get: { progress }, set: { progress = $0 }), in: 0...1)
-                .tint(.primary)
-            Menu {
-                Button("Slow") { rate = 10 }
-                Button("Normal") { rate = 30 }
-                Button("Fast") { rate = 90 }
-            } label: {
-                Text(rate == 10 ? "1×" : rate == 30 ? "3×" : "9×")
-                    .font(.rounded(15, .bold))
-                    .foregroundStyle(.primary)
-                    .frame(width: 40, height: 36)
-                    .background(Color.chip, in: Capsule())
-            }
-            .accessibilityLabel("Playback speed")
-        }
-        .padding(.horizontal, 18)
-        .frame(height: 62)
-        .background(Color.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
-    }
-
-    /// "Jess's drive": length, where from and to, and the drive events.
+    /// The card: where from and to, the clock and speed, the scrubber,
+    /// controls, and the drive summary.
     private var card: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let here = now
+        let s = drive.summary ?? drive.estimatedSummary
+        let limit = DriveService.speedingSetting
+        let speed = here.speed ?? 0
+        let elapsed = duration * progress
+        return VStack(alignment: .leading, spacing: 0) {
             Capsule().fill(Color.secondary.opacity(0.4)).frame(width: 40, height: 5)
                 .frame(maxWidth: .infinity).padding(.top, 10)
-            Text("\(driver.firstName)'s drive").font(.rounded(30, .heavy)).padding(.top, 14)
-            Text("\(Format.distance(km: drive.distanceKm)) • \(drive.minutes) min")
-                .font(.rounded(19)).foregroundStyle(.secondary).padding(.top, 2)
+            Text("\(fromName ?? "…") → \(toName ?? "…")").font(.rounded(21, .bold)).lineLimit(2).padding(.top, 12)
+            Text("\(drive.start.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) • \(Format.distance(km: drive.distanceKm)) • \(drive.minutes) min total")
+                .font(.rounded(15)).foregroundStyle(.secondary).padding(.top, 2)
 
-            VStack(alignment: .leading, spacing: 0) {
-                timelineRow(icon: Circle().fill(.primary).frame(width: 14, height: 14).frame(width: 28),
-                            name: fromName ?? "…", time: drive.start)
-                VStack(spacing: 6) {
-                    Circle().fill(Color.secondary.opacity(0.5)).frame(width: 5, height: 5)
-                    Circle().fill(Color.secondary.opacity(0.5)).frame(width: 5, height: 5)
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(here.time.formatted(date: .omitted, time: .shortened)).font(.rounded(28, .bold))
+                    Text("\(clock(elapsed)) / \(clock(duration))").font(.rounded(13)).monospacedDigit().foregroundStyle(.secondary)
                 }
-                .frame(width: 28).padding(.vertical, 6)
-                timelineRow(icon: Image(systemName: "flag.checkered").font(.system(size: 13, weight: .bold))
-                                .foregroundStyle(Color.onStrong).frame(width: 28, height: 28).background(Color.strong, in: Circle()),
-                            name: toName ?? "…", time: drive.end)
+                Spacer()
+                VStack(alignment: .trailing, spacing: 4) {
+                    Text(Format.speed(kmh: speed)).font(.rounded(32, .heavy)).contentTransition(.numericText())
+                    Text(speed > limit ? "Over limit (\(Format.speed(kmh: limit)))" : "Under limit (\(Format.speed(kmh: limit)))")
+                        .font(.rounded(12, .semibold))
+                        .foregroundStyle(speed > limit ? Color.red : Color.brandDeep)
+                        .padding(.horizontal, 8).frame(height: 22)
+                        .background((speed > limit ? Color.red : Color.brand).opacity(0.13), in: Capsule())
+                }
             }
-            .padding(.top, 20)
+            .padding(.top, 16)
 
-            Text("Drive events").font(.rounded(22, .heavy)).padding(.top, 24)
-            DriveMoments(drive: drive).padding(.top, 12)
+            Slider(value: Binding(get: { progress }, set: { progress = $0 }), in: 0...1)
+                .tint(Color.brandDeep)
+                .padding(.top, 10)
+            HStack {
+                Text("Start"); Spacer(); Text("Midpoint"); Spacer(); Text(toName ?? "End").lineLimit(1)
+            }
+            .font(.rounded(12)).foregroundStyle(.secondary)
+
+            HStack(spacing: 16) {
+                Button { progress = max(0, progress - 60 / duration) } label: {
+                    Image(systemName: "gobackward.10").font(.system(size: 24, weight: .semibold)).foregroundStyle(.primary)
+                }
+                .accessibilityLabel("Back a little")
+                Button {
+                    if progress >= 1 { progress = 0 }
+                    playing.toggle()
+                } label: {
+                    Image(systemName: playing ? "pause.fill" : "play.fill")
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 64, height: 64)
+                        .background(Color.brandDeep, in: Circle())
+                        .shadow(color: .black.opacity(0.2), radius: 6, y: 2)
+                }
+                .accessibilityLabel(playing ? "Pause" : "Play")
+                Button { progress = min(1, progress + 60 / duration) } label: {
+                    Image(systemName: "goforward.10").font(.system(size: 24, weight: .semibold)).foregroundStyle(.primary)
+                }
+                .accessibilityLabel("Forward a little")
+                Spacer()
+                HStack(spacing: 2) {
+                    ForEach([15.0, 30.0, 60.0], id: \.self) { option in
+                        Button { rate = option } label: {
+                            VStack(spacing: 0) {
+                                Text(option == 15 ? "0.5×" : option == 30 ? "1×" : "2×").font(.rounded(15, .bold))
+                                if option == 30 { Text("Normal").font(.rounded(10)) }
+                            }
+                            .foregroundStyle(.primary)
+                            .frame(width: 52, height: 42)
+                            .background(rate == option ? Color.card : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(3)
+                .background(Color.chip, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            .padding(.top, 14)
+
+            Text("Drive Summary").font(.rounded(19, .bold)).padding(.top, 20)
+            Text("How the drive went").font(.rounded(14)).foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                summaryTile("gauge.with.needle", Format.speed(kmh: max(s.maxSpeedKmh, drive.topSpeedKmh ?? 0)), "Top speed")
+                let harsh = s.hardBrakes + s.rapidAccels
+                Button { explaining = s.rapidAccels > s.hardBrakes ? .accel : .braking } label: {
+                    summaryTile("steeringwheel", harsh == 0 ? "Smooth pace" : "\(harsh) harsh", harsh == 0 ? "No harsh events" : "Stops and starts", alert: harsh > 0)
+                }.buttonStyle(.plain)
+                Button { explaining = .phone } label: {
+                    summaryTile("iphone.gen3", "\(DriveEventKind.phone.count(hardBrakes: 0, rapidAccels: 0, speedingSeconds: 0, phoneSeconds: s.phoneSeconds)) Phone use",
+                                s.phoneSeconds == 0 ? "Fully focused" : "Phone was used", alert: s.phoneSeconds > 0)
+                }.buttonStyle(.plain)
+            }
+            .padding(.top, 10)
+            Label("Worked out from the phone's sensors during the drive.", systemImage: "checkmark")
+                .font(.rounded(12)).foregroundStyle(.secondary).padding(.top, 10)
         }
-        .padding(.horizontal, 22)
-        .padding(.bottom, 26)
+        .padding(.horizontal, 20)
+        .padding(.bottom, 20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.card, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
         .shadow(color: .black.opacity(0.12), radius: 10, y: -2)
+        .sheet(item: $explaining) { kind in
+            DriveEventExplainer(kind: kind, count: kind.count(hardBrakes: s.hardBrakes, rapidAccels: s.rapidAccels, speedingSeconds: s.speedingSeconds, phoneSeconds: s.phoneSeconds), period: "on this drive")
+        }
+    }
+
+    private func summaryTile(_ symbol: String, _ value: String, _ label: String, alert: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Image(systemName: symbol)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(alert ? Color.red : Color.brandDeep)
+                .frame(width: 36, height: 36)
+                .background((alert ? Color.red : Color.brand).opacity(0.13), in: Circle())
+            Text(value).font(.rounded(15, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(label).font(.rounded(12)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func clock(_ seconds: TimeInterval) -> String {
+        let total = Int(seconds)
+        return String(format: "%02d:%02d", total / 60, total % 60)
     }
 
     private func timelineRow<Icon: View>(icon: Icon, name: String, time: Date) -> some View {

@@ -261,19 +261,26 @@ struct HubPanel<Accessory: View>: View {
                 VStack(alignment: .leading, spacing: 12) {
                     if let person = selected {
                         // Their photo sits in a bump at the top of the card.
-                        Color.clear.frame(height: 30)
-                        HStack(alignment: .center) {
+                        Color.clear.frame(height: 44)
+                        VStack(spacing: 8) {
                             Text(person.driver.name)
-                                .font(.sentient(32, .bold))
+                                .font(.rounded(28, .heavy))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.6)
-                            Spacer()
-                            if let battery = person.batteryPct {
-                                BatteryChip(percent: battery)
-                                    .scaleEffect(1.3)
-                                    .padding(.trailing, 8)
+                            HStack(spacing: 8) {
+                                if let battery = person.batteryPct {
+                                    Label("\(Int(battery))% battery", systemImage: battery < 20 ? "battery.25percent" : "battery.75percent")
+                                    Text("•")
+                                }
+                                Label(personState(person), systemImage: "location.fill")
                             }
+                            .font(.rounded(14, .medium))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 12).frame(height: 32)
+                            .background(Color.card, in: Capsule())
+                            .overlay(Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1))
                         }
+                        .frame(maxWidth: .infinity)
                         .padding(.horizontal, 22)
                     } else {
                         Capsule()
@@ -356,11 +363,19 @@ struct HubPanel<Accessory: View>: View {
             )
             .overlay(alignment: .top) {
                 if let person = selected {
-                    ZStack {
-                        Circle().fill(Color.hubBackground).frame(width: 92, height: 92)
-                        PersonAvatar(driver: person.driver, size: 74, ring: .clear)
+                    ZStack(alignment: .bottomTrailing) {
+                        Circle().fill(Color.hubBackground).frame(width: 104, height: 104)
+                        PersonAvatar(driver: person.driver, size: 78, ring: .clear)
+                            .padding(4)
+                            .overlay(Circle().stroke(AngularGradient(colors: [Color.brand, Color.brandDeep, Color.brand], center: .center), lineWidth: 4))
+                            .frame(width: 104, height: 104)
+                        if Date().timeIntervalSince(person.timestamp) < 15 * 60 {
+                            Circle().fill(Color.green).frame(width: 18, height: 18)
+                                .overlay(Circle().stroke(Color.hubBackground, lineWidth: 3))
+                                .offset(x: -10, y: -10)
+                        }
                     }
-                    .offset(y: -40)
+                    .offset(y: -48)
                     .transition(.scale.combined(with: .opacity))
                     .allowsHitTesting(false)
                 }
@@ -379,6 +394,14 @@ struct HubPanel<Accessory: View>: View {
         .onChange(of: selected?.id) { _, _ in
             withAnimation(.spring(duration: 0.4)) { height = .middle }
         }
+    }
+
+    /// "Active now • Driving", "Active now", "Seen 2 hr ago".
+    private func personState(_ person: LivePerson) -> String {
+        let age = Date().timeIntervalSince(person.timestamp)
+        let driving = age < MapLabel.liveWindow && (person.speedKmh ?? 0) >= 5
+        if age < 15 * 60 { return driving ? "Active now • Driving" : "Active now" }
+        return "Seen \(Format.ago(person.timestamp))"
     }
 
     private func panelDrag(target: CGFloat, full: CGFloat) -> some Gesture {
