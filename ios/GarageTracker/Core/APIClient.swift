@@ -207,7 +207,7 @@ actor APIClient {
         } catch let error as URLError where error.code == .cancelled {
             throw error
         } catch {
-            throw APIError(status: 0, message: "Couldn't reach your server. Check your connection.")
+            throw APIError(status: 0, message: "Couldn't connect. Check your internet connection.")
         }
     }
 }

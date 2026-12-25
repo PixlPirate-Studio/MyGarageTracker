@@ -25,6 +25,9 @@ final class DriveService {
 
     /// Speeding means faster than this (km/h). Default 80 mph.
     /// Stored (not computed) so SwiftUI sees the change and the picker updates.
+    /// The speeding setting, for explanations.
+    nonisolated static var speedingSetting: Double { UserDefaults.standard.object(forKey: "drive.speedingKmh") as? Double ?? 128.75 }
+
     var speedingKmh: Double = UserDefaults.standard.object(forKey: "drive.speedingKmh") as? Double ?? 128.75 {
         didSet { UserDefaults.standard.set(speedingKmh, forKey: "drive.speedingKmh") }
     }

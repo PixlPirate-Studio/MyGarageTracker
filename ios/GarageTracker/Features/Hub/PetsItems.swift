@@ -130,7 +130,7 @@ struct AddPetFlow: View {
                 .clipShape(Circle())
             }
             if !(app.isConnected || app.isDemo) {
-                Text("Photos are kept on your family server, so this one is skipped until you connect one.")
+                Text("Photos stay on this phone.")
                     .font(.rounded(13)).foregroundStyle(.secondary)
             }
         }

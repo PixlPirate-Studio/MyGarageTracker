@@ -2,25 +2,14 @@ import MapKit
 import SwiftData
 import SwiftUI
 
-/// The Drive tab: the family driving report (everyone, you too). Without a
-/// family server, your own driving. Your trips and mileage log are one tap away.
+/// The Drive tab: the family driving report (everyone, you too). Your trips
+/// and mileage log are one tap away.
 struct DriveScreen: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
         NavigationStack {
-            Group {
-                if app.isConnected || app.isDemo {
-                    FamilyDrivingView()
-                        .toolbar {
-                            ToolbarItem(placement: .primaryAction) {
-                                NavigationLink { MyTripsView() } label: { Label("My trips", systemImage: "road.lanes") }
-                            }
-                        }
-                } else {
-                    MyTripsView()
-                }
-            }
+            FamilyDrivingView()
         }
     }
 }

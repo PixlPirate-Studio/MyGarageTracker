@@ -465,7 +465,7 @@ private struct PeopleTab: View {
         if !app.hasFamily {
             VStack(alignment: .leading, spacing: 8) {
                 Label("See your family here", systemImage: "person.2.fill").font(.rounded(17, .bold))
-                Text("Your vehicles, drives, pets, items and places work on this phone by itself. To see each other on the map, connect your family server in Settings.")
+                Text("Your vehicles, drives, pets, items and places work on this phone by itself. Invite your family to see each other on the map.")
                     .font(.rounded(15))
                     .foregroundStyle(.secondary)
                 Button("Open Settings") { present(.groupSettings) }
@@ -622,8 +622,8 @@ private struct PlacesTab: View {
             }
         } else {
             VStack(alignment: .leading, spacing: 8) {
-                Label("Places need your family server", systemImage: "mappin.and.ellipse").font(.rounded(17, .bold))
-                Text("Places send alerts when someone arrives or leaves, so they live on your family server. Connect it in Settings.")
+                Label("Save your first place", systemImage: "mappin.and.ellipse").font(.rounded(17, .bold))
+                Text("Places send alerts when someone arrives or leaves. Tap + on the map to add one.")
                     .font(.rounded(15))
                     .foregroundStyle(.secondary)
             }

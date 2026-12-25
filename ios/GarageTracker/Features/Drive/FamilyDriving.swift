@@ -2,7 +2,7 @@ import Charts
 import SwiftUI
 
 // The family's weekly driving report and one person's driving over the
-// last few weeks. Everything comes from the family server.
+// last few weeks.
 
 /// "This week", "Last week", "Dec 8 – 14".
 private func weekTitle(_ weeksAgo: Int) -> String {
@@ -52,104 +52,242 @@ struct FamilyDrivingView: View {
     @Environment(AppModel.self) private var app
     @State private var weeksAgo = 0
     @State private var week: FamilyWeek?
+    @State private var lastWeek: FamilyWeek?
     @State private var loading = true
-    @State private var showTopSpeed = false
+    @State private var explaining: DriveEventKind?
+    @State private var groups: [CircleInfo] = []
+    @AppStorage("drive.groupId") private var groupId = 0
+    @State private var settingsOpen = false
+
+    private var group: CircleInfo? { groups.first { $0.id == groupId } }
+
+    /// Only the people in the group you picked (everyone if none).
+    private func filtered(_ week: FamilyWeek?) -> FamilyWeek? {
+        guard let week else { return nil }
+        guard let group else { return week }
+        let ids = Set(group.members.map(\.userId))
+        return FamilyWeek.from(weekStart: week.weekStart, people: week.people.filter { ids.contains($0.userId) })
+    }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(spacing: 22) {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 10) {
                         ForEach(0..<6) { n in
-                            ChipButton(selected: weeksAgo == n) { weeksAgo = n } label: { Text(weekTitle(n)) }
+                            Button { weeksAgo = n } label: {
+                                Text(weekTitle(n))
+                                    .font(.rounded(17, .bold))
+                                    .foregroundStyle(weeksAgo == n ? Color.onStrong : .primary)
+                                    .padding(.horizontal, 18).frame(height: 46)
+                                    .background(weeksAgo == n ? Color.strong : Color.chip, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
-                    .padding(.vertical, 4)
-                    .padding(.horizontal, 2)
+                    .padding(.horizontal, 16)
                 }
 
-                Text("Weekly driving report").font(.hubTitle)
+                Text("Weekly Driving Report")
+                    .font(.rounded(30, .heavy))
+                    .multilineTextAlignment(.center)
 
-                if let week {
+                if let week = filtered(week) {
+                    let before = filtered(lastWeek)
                     HStack(spacing: 8) {
-                        DrivingStatChip(symbol: "gauge.with.dots.needle.67percent", color: .eventSpeeding, value: minutesText(week.speedingSeconds), label: "Speeding")
-                        DrivingStatChip(symbol: "iphone", color: .eventPhone, value: minutesText(week.phoneSeconds), label: "Phone use")
-                    }
-                    HStack(spacing: 8) {
-                        DrivingStatChip(symbol: "hare.fill", color: .eventAccel, value: "\(week.rapidAccels)", label: "Fast starts")
-                        DrivingStatChip(symbol: "exclamationmark.octagon.fill", color: .eventBraking, value: "\(week.hardBrakes)", label: "Hard braking")
-                    }
-
-                    HStack(spacing: 10) {
-                        Button { showTopSpeed = true } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Label("Top speed", systemImage: "info.circle").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
-                                Text(week.topSpeedKmh > 0 ? Format.speed(kmh: week.topSpeedKmh) : "-").font(.rounded(24, .heavy))
-                                if let who = week.people.first(where: { $0.userId == week.topSpeedUserId }) {
-                                    Text(who.driver.firstName).font(.rounded(13)).foregroundStyle(.secondary)
+                        ForEach(DriveEventKind.allCases) { kind in
+                            let now = count(kind, week)
+                            Button { explaining = kind } label: {
+                                HStack(spacing: 6) {
+                                    DriveEventBadge(symbol: kind.symbol, color: kind.color, size: 30)
+                                    Text("\(now)").font(.rounded(18, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
+                                    trend(now, before.map { count(kind, $0) })
                                 }
+                                .padding(.horizontal, 8).frame(height: 50)
+                                .frame(maxWidth: .infinity)
+                                .background(Color.card, in: Capsule())
+                                .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
                             }
-                            .card()
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(kind.title): \(now)")
                         }
-                        .buttonStyle(.plain)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Drives").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
-                            Text("\(week.drives)").font(.rounded(24, .heavy))
-                            Text(Format.distance(km: week.distanceKm)).font(.rounded(13)).foregroundStyle(.secondary)
-                        }
-                        .card()
                     }
+                    .padding(.horizontal, 16)
 
-                    Text("Drivers").font(.rounded(20, .heavy)).padding(.top, 4)
-                    if week.people.isEmpty {
-                        Text("Nobody you can see drove this week.").font(.rounded(15)).foregroundStyle(.secondary)
-                    }
-                    ForEach(week.people) { person in
-                        NavigationLink {
-                            PersonDrivingView(driver: person.driver)
-                        } label: {
-                            HStack(spacing: 14) {
-                                PersonAvatar(driver: person.driver, size: 50)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(person.name).font(.rounded(17, .bold))
-                                    Text("\(person.drives) \(person.drives == 1 ? "drive" : "drives") · \(Format.distance(km: person.distanceKm))")
-                                        .font(.rounded(14)).foregroundStyle(.secondary)
-                                    Text(person.riskyEvents == 0 ? "No risky moments" : "\(person.riskyEvents) risky \(person.riskyEvents == 1 ? "moment" : "moments")")
-                                        .font(.rounded(13, .semibold))
-                                        .foregroundStyle(person.riskyEvents == 0 ? Color.brand : Color.brandDeep)
-                                }
-                                Spacer()
-                                if let score = person.score {
-                                    ScoreRing(score: score, size: 46)
-                                }
-                                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                    HStack(spacing: 12) {
+                        HStack(spacing: 12) {
+                            if let who = week.people.first(where: { $0.userId == week.topSpeedUserId }) {
+                                PersonAvatar(driver: who.driver, size: 50)
                             }
-                            .card(padding: 14, radius: 22)
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Top speed").font(.rounded(17))
+                                Text(week.topSpeedKmh > 0 ? Format.speed(kmh: week.topSpeedKmh) : "–").font(.rounded(19, .heavy))
+                            }
+                            Spacer(minLength: 0)
                         }
-                        .buttonStyle(.plain)
+                        .padding(16)
+                        .frame(maxWidth: .infinity, minHeight: 100)
+                        .background(Color.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                        .shadow(color: .black.opacity(0.06), radius: 8, y: 2)
+
+                        VStack(spacing: 12) {
+                            HStack { Text("Drives").font(.rounded(17)); Spacer(); Text("\(week.drives)").font(.rounded(18, .heavy)) }
+                            HStack { Text(Units.miles ? "Total mi" : "Total km").font(.rounded(17)); Spacer(); Text(totalDistance(week)).font(.rounded(18, .heavy)) }
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, minHeight: 100)
+                        .background(Color.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                        .shadow(color: .black.opacity(0.06), radius: 8, y: 2)
                     }
-                    Text("Only people who share \"Everything\" with you are shown. Their phones measure speed, braking and phone use on each drive; nothing leaves your family server.")
-                        .font(.rounded(13)).foregroundStyle(.secondary)
+                    .padding(.horizontal, 16)
+
+                    VStack(spacing: 14) {
+                        if week.people.isEmpty {
+                            Text("No drives yet this week.").font(.rounded(16)).foregroundStyle(.secondary).padding(.top, 20)
+                        }
+                        ForEach(week.people) { person in
+                            NavigationLink {
+                                PersonDrivingView(driver: person.driver)
+                            } label: {
+                                personCard(person)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 16)
                 } else if loading {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
                 } else {
-                    Text("Couldn't load the report. Check your family server connection.")
+                    Text("Couldn't load the report. Pull down to try again.")
                         .font(.rounded(15)).foregroundStyle(.secondary)
                 }
             }
-            .padding(20)
+            .padding(.top, 8)
+            .padding(.bottom, 30)
         }
+        .refreshable { await load() }
         .background(Color.hubBackground)
-        .navigationTitle("Family driving")
-        .navigationBarTitleDisplayMode(.inline)
-        .task(id: weeksAgo) {
-            loading = true
-            week = await app.familyWeek(weeksAgo: weeksAgo)
-            loading = false
+        .safeAreaInset(edge: .top) { topBar }
+        .toolbar(.hidden, for: .navigationBar)
+        .task(id: weeksAgo) { await load() }
+        .task { groups = await app.circles() }
+        .sheet(item: $explaining) { kind in
+            DriveEventExplainer(kind: kind, count: filtered(week).map { count(kind, $0) } ?? 0, period: weeksAgo == 0 ? "this week" : weeksAgo == 1 ? "last week" : "that week")
         }
-        .sheet(isPresented: $showTopSpeed) {
-            TopSpeedExplainer().presentationDetents([.medium])
+        .sheet(isPresented: $settingsOpen) {
+            SettingsScreen(group: group)
         }
+    }
+
+    /// Settings, the group, and your own trips, like the map.
+    private var topBar: some View {
+        HStack(spacing: 10) {
+            FloatingCircleButton(symbol: "gearshape.fill", label: "Settings", custom: "map-settings") { settingsOpen = true }
+            Spacer(minLength: 0)
+            Menu {
+                Button("Everyone") { groupId = 0 }
+                ForEach(groups) { g in
+                    Button(g.name) { groupId = g.id }
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Text(group?.name ?? "Everyone").font(.rounded(17, .bold)).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.system(size: 13, weight: .heavy))
+                }
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 18)
+                .frame(height: 50)
+                .background(.regularMaterial, in: Capsule())
+                .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+            }
+            Spacer(minLength: 0)
+            NavigationLink {
+                MyTripsView()
+            } label: {
+                Image(systemName: "road.lanes")
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: 50, height: 50)
+                    .background(.regularMaterial, in: Circle())
+                    .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+            }
+            .accessibilityLabel("My trips")
+        }
+        .padding(.horizontal)
+        .padding(.bottom, 6)
+    }
+
+    private func personCard(_ person: FamilyWeek.Person) -> some View {
+        let kinds = DriveEventKind.allCases.filter { count($0, person) > 0 }
+        let risky = kinds.reduce(0) { $0 + count($1, person) }
+        return HStack(spacing: 18) {
+            PersonAvatar(driver: person.driver, size: 78)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(person.driver.firstName).font(.rounded(22, .heavy))
+                Text("\(person.drives) \(person.drives == 1 ? "drive" : "drives") • \(Format.distance(km: person.distanceKm))")
+                    .font(.rounded(17)).foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    Text(risky == 0 ? "No risky events" : "\(risky) Risky \(risky == 1 ? "Event" : "Events")")
+                        .font(.rounded(15, .bold))
+                        .padding(.horizontal, 12).frame(height: 32)
+                        .background(Color.chip, in: Capsule())
+                    ForEach(kinds) { kind in
+                        DriveEventBadge(symbol: kind.symbol, color: kind.color, size: 30)
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.card, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
+        .shadow(color: .black.opacity(0.08), radius: 10, y: 3)
+    }
+
+    @ViewBuilder private func trend(_ now: Int, _ before: Int?) -> some View {
+        let symbol = before.map { now < $0 ? "arrow.down.right" : now > $0 ? "arrow.up.right" : "arrow.right" } ?? "arrow.right"
+        let color: Color = before.map { now < $0 ? Color.green : now > $0 ? Color.red : Color.primary } ?? .primary
+        Image(systemName: symbol).font(.system(size: 13, weight: .bold)).foregroundStyle(color)
+    }
+
+    private func count(_ kind: DriveEventKind, _ w: FamilyWeek) -> Int {
+        w.people.reduce(0) { $0 + count(kind, $1) }
+    }
+
+    private func count(_ kind: DriveEventKind, _ p: FamilyWeek.Person) -> Int {
+        kind.count(hardBrakes: p.hardBrakes, rapidAccels: p.rapidAccels, speedingSeconds: p.speedingSeconds, phoneSeconds: p.phoneSeconds)
+    }
+
+    private func totalDistance(_ w: FamilyWeek) -> String {
+        let value = Units.miles ? w.distanceKm / 1.609344 : w.distanceKm
+        return value >= 100 ? String(format: "%.0f", value) : String(format: "%.1f", value)
+    }
+
+    private func load() async {
+        loading = true
+        async let now = app.familyWeek(weeksAgo: weeksAgo)
+        async let before = app.familyWeek(weeksAgo: weeksAgo + 1)
+        (week, lastWeek) = await (now, before)
+        loading = false
+    }
+}
+
+extension FamilyWeek {
+    /// A week's totals from its people.
+    static func from(weekStart: String, people: [Person]) -> FamilyWeek {
+        let top = people.max { $0.maxSpeedKmh < $1.maxSpeedKmh }
+        return FamilyWeek(
+            weekStart: weekStart,
+            drives: people.reduce(0) { $0 + $1.drives },
+            distanceKm: people.reduce(0) { $0 + $1.distanceKm },
+            hardBrakes: people.reduce(0) { $0 + $1.hardBrakes },
+            rapidAccels: people.reduce(0) { $0 + $1.rapidAccels },
+            speedingSeconds: people.reduce(0) { $0 + $1.speedingSeconds },
+            phoneSeconds: people.reduce(0) { $0 + $1.phoneSeconds },
+            topSpeedKmh: top?.maxSpeedKmh ?? 0,
+            topSpeedUserId: top?.userId,
+            people: people
+        )
     }
 }
 

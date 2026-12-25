@@ -56,7 +56,7 @@ struct GarageScreen: View {
                     }
 
                     if app.isConnected && !serverOnly.isEmpty {
-                        Text(cars.isEmpty ? "Your family's vehicles" : "On your family server")
+                        Text(cars.isEmpty ? "Your family's vehicles" : "Shared with your family")
                             .font(.rounded(20, .heavy))
                             .padding(.top, cars.isEmpty ? 0 : 8)
                         ForEach(serverOnly) { vehicle in
@@ -244,7 +244,7 @@ struct GarageMatch: Identifiable {
         let server = vehicle.title
         let details = [vehicle.year.map(String.init), vehicle.make, vehicle.model].compactMap { $0 }.joined(separator: " ")
         let lead = sameVIN ? "They have the same VIN. " : ""
-        return "\(lead)Is \"\(phone)\" on this phone the same as \"\(server)\"\(details.isEmpty || details == server ? "" : " (\(details))") on your family server? If so, they're shown as one vehicle."
+        return "\(lead)Is \"\(phone)\" on this phone the same as \"\(server)\"\(details.isEmpty || details == server ? "" : " (\(details))") in your family's garage? If so, they're shown as one vehicle."
     }
 
     func link() {

@@ -214,7 +214,7 @@ final class SafetyCenter {
             await refresh()
             return nil
         } catch {
-            return (error as? LocalizedError)?.errorDescription ?? "Couldn't reach your server."
+            return (error as? LocalizedError)?.errorDescription ?? "Couldn't send it. Check your internet connection."
         }
     }
 

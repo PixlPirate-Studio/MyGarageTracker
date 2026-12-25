@@ -784,7 +784,7 @@ struct DroppedPinCard: View {
             }
             .controlSize(.large)
             if !app.hasFamily {
-                Text("Connect a family server in Settings to save places and get arrive and leave alerts.")
+                Text("Save places to get arrive and leave alerts.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

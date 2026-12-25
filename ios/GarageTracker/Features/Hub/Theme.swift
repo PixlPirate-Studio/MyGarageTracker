@@ -29,11 +29,12 @@ extension Color {
     static let strong = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .white : UIColor(white: 0.12, alpha: 1) })
     static let onStrong = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .black : .white })
 
-    // Driving event colors.
-    static let eventSpeeding = Color(red: 0.95, green: 0.45, blue: 0.40)
-    static let eventPhone = Color(red: 0.50, green: 0.70, blue: 0.96)
-    static let eventAccel = Color(red: 0.12, green: 0.31, blue: 0.70)
-    static let eventBraking = Color(red: 0.09, green: 0.19, blue: 0.42)
+    // Driving event colors (soft fills with a dark symbol on top).
+    static let eventSpeeding = Color(hex: 0xEF8F82)
+    static let eventPhone = Color(hex: 0x92DAF3)
+    static let eventAccel = Color(hex: 0xEE90E6)
+    static let eventBraking = Color(hex: 0xF5E183)
+    static let eventTopSpeed = Color(hex: 0xDDF3E2)
 }
 
 struct CardModifier: ViewModifier {

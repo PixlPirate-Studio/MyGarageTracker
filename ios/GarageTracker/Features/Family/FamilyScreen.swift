@@ -283,7 +283,7 @@ struct FamilyScreen: View {
             } header: {
                 Text("Family alerts")
             } footer: {
-                Text("For everyone in the family. Severe weather alerts are tornado, flood and similar warnings from the US National Weather Service for wherever each person is. Alerts go to the phones set up in your server's notification settings (ntfy and others).")
+                Text("For everyone in the family. Severe weather alerts are tornado, flood and similar warnings from the US National Weather Service for wherever each person is.")
             }
         }
     }
@@ -391,7 +391,7 @@ private struct InviteNewView: View {
                     LabeledField("Their name", prompt: "Like Sam Rivera", text: $name)
                         .textContentType(.name)
                 } footer: {
-                    Text("This makes their account on your family server. Next you'll get a QR code and a link for them.")
+                    Text("Next you'll get an invite link and a QR code for them.")
                 }
                 if let error {
                     Section { Text(error).foregroundStyle(.red) }

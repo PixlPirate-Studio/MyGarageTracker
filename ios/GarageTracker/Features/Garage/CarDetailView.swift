@@ -396,11 +396,11 @@ struct CarDetailView: View {
     @ViewBuilder private var serverCard: some View {
         if app.isConnected, let serverVIN = car.serverVIN {
             VStack(alignment: .leading, spacing: 10) {
-                Label("Synced with your family server", systemImage: "checkmark.icloud.fill").font(.rounded(16, .bold)).foregroundStyle(Color.brand)
+                Label("Shared with your family", systemImage: "checkmark.icloud.fill").font(.rounded(16, .bold)).foregroundStyle(Color.brand)
                 Text("Services and fill-ups logged here also show on the website, with its reminders and reports.")
                     .font(.rounded(13)).foregroundStyle(.secondary)
                 HStack {
-                    NavigationLink { VehicleDetailView(vin: serverVIN) } label: { Text("Open on the server") }
+                    NavigationLink { VehicleDetailView(vin: serverVIN) } label: { Text("More details") }
                         .font(.rounded(15, .bold))
                     Spacer()
                     Button("Not the same vehicle", role: .destructive) {
