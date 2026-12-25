@@ -201,7 +201,7 @@ struct ServiceEditView: View {
             OdometerField(label: "Odometer", text: $odometer, latest: car.odometerKm > 0 ? Units.displayDistance(km: car.odometerKm) : nil)
             if itemized {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Parts and labour").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
+                    Text("Parts and labor").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
                     ForEach($items) { $item in
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(spacing: 8) {
@@ -237,7 +237,7 @@ struct ServiceEditView: View {
                     if items.isEmpty {
                         items = [.init(name: kind.name, quantity: 1, unitPrice: parseNumber(cost) ?? 0)]
                     }
-                } label: { Label("Break it down: parts and labour", systemImage: "list.bullet.rectangle") }
+                } label: { Label("Break it down: parts and labor", systemImage: "list.bullet.rectangle") }
                 .font(.rounded(15, .bold))
             }
             CardField(label: "Notes", prompt: "Like 0W-20 full synthetic", text: $notes)

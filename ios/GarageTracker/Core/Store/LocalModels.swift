@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 // The garage kept on this phone, so the app works with no server at all.
-// Everything is stored in metric (km, litres) and shown in the phone's units.
+// Everything is stored in metric (km, liters) and shown in the phone's units.
 // Every property has a default and relationships are optional, which keeps
 // the door open for iCloud sync later.
 
@@ -100,8 +100,8 @@ final class Car {
     var averageLPer100km: Double? {
         let full = (fuelings ?? []).filter { $0.fullTank && $0.odometerKm != nil }.sorted { $0.date < $1.date }
         guard full.count >= 2, let first = full.first?.odometerKm, let last = full.last?.odometerKm, last > first else { return nil }
-        let litres = full.dropFirst().reduce(0) { $0 + $1.liters }
-        return litres > 0 ? litres / (last - first) * 100 : nil
+        let liters = full.dropFirst().reduce(0) { $0 + $1.liters }
+        return liters > 0 ? liters / (last - first) * 100 : nil
     }
 
     var overdueCount: Int { openReminders.filter { $0.isDue(odometerKm: odometerKm) }.count }
@@ -127,7 +127,7 @@ final class ServiceEntry {
     var category: String = "service"
     /// Catalog code (like "engine_oil_filter"), when it's a known job.
     var code: String = ""
-    /// Parts and labour: [LineItem] as JSON.
+    /// Parts and labor: [LineItem] as JSON.
     var lineItemsData: Data?
     /// Did it yourself (no shop)?
     var diy: Bool = false
@@ -327,7 +327,7 @@ final class CarDocument {
     var endDate: Date?
     var notes: String = ""
     @Attribute(.externalStorage) var photo: Data?
-    /// The card's colour: a palette name, or "#RRGGBB" for a custom colour.
+    /// The card's color: a palette name, or "#RRGGBB" for a custom color.
     var color: String = ""
     var car: Car?
 

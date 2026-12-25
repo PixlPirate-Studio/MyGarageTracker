@@ -140,12 +140,12 @@ extension DemoData {
         service(crv, "Oil change", daysAgo: 150, km: 33_000, cost: 64.99, shop: "Honda dealer")
         service(corolla, "Battery", daysAgo: 30, km: 150_600, cost: 189, shop: "Auto parts store")
         service(truck, "Cabin air filter", daysAgo: 120, km: 91_800, cost: 24.99, shop: "")
-        // One with parts and labour, like a shop invoice.
+        // One with parts and labor, like a shop invoice.
         let detailed = ServiceEntry(date: now.addingTimeInterval(-330 * day), kind: "Oil change", odometerKm: 86_000, shop: "Main Street Auto")
         detailed.lineItems = [
             .init(name: "Full synthetic 5W-30", quantity: 6, unitPrice: 8.99),
             .init(name: "Oil filter", quantity: 1, unitPrice: 12.49),
-            .init(name: "Labour", quantity: 1, unitPrice: 35),
+            .init(name: "Labor", quantity: 1, unitPrice: 35),
         ]
         detailed.cost = detailed.lineItems.reduce(0) { $0 + $1.total }
         context.insert(detailed)

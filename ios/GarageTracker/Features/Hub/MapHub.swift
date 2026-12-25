@@ -39,7 +39,6 @@ enum HubSheet: Identifiable {
     case addItem
     case item(TrackedItem)
     case sosIntro
-    case santa
 
     var id: String {
         switch self {
@@ -55,7 +54,6 @@ enum HubSheet: Identifiable {
         case .addItem: return "addItem"
         case .item(let i): return "item-\(i.id)"
         case .sosIntro: return "sosIntro"
-        case .santa: return "santa"
         }
     }
 }
@@ -381,17 +379,8 @@ private struct PeopleTab: View {
     let people: [LivePerson]
     var present: (HubSheet) -> Void
     var focus: (CLLocationCoordinate2D) -> Void
-    @AppStorage(FeatureFlag.holidayFun.key) private var holidayFun = true
 
     var body: some View {
-        if holidayFun && Santa.isFlying() {
-            Button { present(.santa) } label: {
-                HubRow(title: "Santa's out tonight", subtitle: "Follow the sleigh around the world") {
-                    Text("🎅").font(.system(size: 34)).frame(width: 52, height: 52).background(Color.red.opacity(0.15), in: Circle())
-                }
-            }
-            .buttonStyle(.plain)
-        }
         if !(app.isConnected || app.isDemo) {
             VStack(alignment: .leading, spacing: 8) {
                 Label("See your family here", systemImage: "person.2.fill").font(.rounded(17, .bold))

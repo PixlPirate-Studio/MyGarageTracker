@@ -2,7 +2,7 @@ import SwiftData
 import SwiftUI
 
 /// "Log service": a sheet that slides up (drag it higher to see everything)
-/// with a big, colourful tile for each job. Pick one and the rest of the
+/// with a big, colorful tile for each job. Pick one and the rest of the
 /// form opens in the same sheet.
 struct LogServiceSheet: View {
     let car: Car

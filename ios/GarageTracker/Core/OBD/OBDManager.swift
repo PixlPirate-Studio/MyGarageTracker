@@ -395,7 +395,7 @@ final class OBDManager {
         if supported.contains(0x5E) {
             next.fuelRateLph = await value(0x5E, OBDParser.fuelRateLph)
         } else if let maf = await value(0x10, OBDParser.maf) {
-            // Petrol: grams of air per second to litres of fuel per hour.
+            // Petrol: grams of air per second to liters of fuel per hour.
             next.fuelRateLph = maf * 3600 / (14.7 * 740)
         }
         next.loadPct = await value(0x04, OBDParser.percent)

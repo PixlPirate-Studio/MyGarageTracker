@@ -87,7 +87,7 @@ enum ResalePDF {
     private static let page = CGRect(x: 0, y: 0, width: 612, height: 792)
     private static let margin: CGFloat = 40
     private static let navy = UIColor(red: 0.12, green: 0.20, blue: 0.36, alpha: 1)
-    private static let grey = UIColor(white: 0.45, alpha: 1)
+    private static let gray = UIColor(white: 0.45, alpha: 1)
     private static let line = UIColor(white: 0.85, alpha: 1)
 
     static func csv(car: Car) -> URL? {
@@ -128,8 +128,8 @@ enum ResalePDF {
 
                 func footer(_ number: Int) {
                     draw("Owner-kept service records from GarageTracker. Not a mechanical inspection or dealer warranty record.",
-                         at: CGPoint(x: margin, y: page.height - 30), size: 7, color: grey, width: 440)
-                    draw("Page \(number)", at: CGPoint(x: page.width - margin - 50, y: page.height - 30), size: 7, color: grey, width: 50, align: .right)
+                         at: CGPoint(x: margin, y: page.height - 30), size: 7, color: gray, width: 440)
+                    draw("Page \(number)", at: CGPoint(x: page.width - margin - 50, y: page.height - 30), size: 7, color: gray, width: 50, align: .right)
                 }
 
                 func newPage() {
@@ -154,14 +154,14 @@ enum ResalePDF {
                     path.lineWidth = 0.8
                     path.stroke()
                     y += 4
-                    draw(detail, at: CGPoint(x: margin, y: y), size: 7.5, color: grey, width: 500)
+                    draw(detail, at: CGPoint(x: margin, y: y), size: 7.5, color: gray, width: 500)
                     y += 16
                 }
 
                 // Header
                 newPage()
                 draw("Service History Report", at: CGPoint(x: margin, y: y), size: 18, weight: .semibold, serif: true)
-                draw("Prepared with GarageTracker · \(Date().formatted(date: .abbreviated, time: .omitted))", at: CGPoint(x: page.width - margin - 260, y: y + 6), size: 8, color: grey, width: 260, align: .right)
+                draw("Prepared with GarageTracker · \(Date().formatted(date: .abbreviated, time: .omitted))", at: CGPoint(x: page.width - margin - 260, y: y + 6), size: 8, color: gray, width: 260, align: .right)
                 y += 30
                 stroke(y)
                 y += 12
@@ -214,7 +214,7 @@ enum ResalePDF {
                     let x = margin + CGFloat(i) * boxWidth
                     line.setStroke()
                     UIBezierPath(rect: CGRect(x: x, y: y, width: boxWidth, height: 42)).stroke()
-                    draw(box.0, at: CGPoint(x: x + 8, y: y + 7), size: 6.5, weight: .semibold, color: grey, width: boxWidth - 16)
+                    draw(box.0, at: CGPoint(x: x + 8, y: y + 7), size: 6.5, weight: .semibold, color: gray, width: boxWidth - 16)
                     draw(box.1, at: CGPoint(x: x + 8, y: y + 20), size: 10, weight: .semibold, width: boxWidth - 16)
                 }
                 y += 58
@@ -226,19 +226,19 @@ enum ResalePDF {
                     let maxKm = readings.compactMap(\.odometerKm).max() ?? 1
                     for s in readings {
                         need(16)
-                        draw(s.date.formatted(date: .abbreviated, time: .omitted), at: CGPoint(x: margin, y: y), size: 8, color: grey, width: 80)
+                        draw(s.date.formatted(date: .abbreviated, time: .omitted), at: CGPoint(x: margin, y: y), size: 8, color: gray, width: 80)
                         let barWidth: CGFloat = 220 * CGFloat((s.odometerKm ?? 0) / maxKm)
                         navy.setFill()
                         UIBezierPath(roundedRect: CGRect(x: margin + 84, y: y + 4, width: barWidth, height: 3), cornerRadius: 1.5).fill()
                         draw(Format.distance(km: s.odometerKm ?? 0), at: CGPoint(x: margin + 310, y: y), size: 8, weight: .semibold, width: 70, align: .right)
                                 if options.shop {
-                            draw(s.diy ? "Owner" : (s.shop.isEmpty ? "—" : s.shop.uppercased()), at: CGPoint(x: margin + 395, y: y), size: 7.5, color: grey, width: 137)
+                            draw(s.diy ? "Owner" : (s.shop.isEmpty ? "—" : s.shop.uppercased()), at: CGPoint(x: margin + 395, y: y), size: 7.5, color: gray, width: 137)
                         }
                         y += 15
                     }
                     if let a = readings.first, let b = readings.last, let ka = a.odometerKm, let kb = b.odometerKm, b.date > a.date {
                         let perYear = (kb - ka) / (b.date.timeIntervalSince(a.date) / (365 * 86400))
-                        draw("Average use over this time: \(Format.distance(km: perYear)) a year.", at: CGPoint(x: margin, y: y + 2), size: 8, color: grey, width: 400)
+                        draw("Average use over this time: \(Format.distance(km: perYear)) a year.", at: CGPoint(x: margin, y: y + 2), size: 8, color: gray, width: 400)
                         y += 18
                     }
                     y += 8
@@ -256,9 +256,9 @@ enum ResalePDF {
                     draw(String(format: "%02d", i + 1), at: CGPoint(x: margin + 10, y: y + 9), size: 8, weight: .bold, color: navy, width: 20)
                     draw("\(s.date.formatted(date: .abbreviated, time: .omitted))  ·  \(s.kind)", at: CGPoint(x: margin + 32, y: y + 5), size: 9.5, weight: .semibold, width: 330)
                     if options.shop {
-                        draw(s.diy ? "Done by owner" : (s.shop.isEmpty ? "" : s.shop.uppercased()), at: CGPoint(x: margin + 32, y: y + 17), size: 7, color: grey, width: 330)
+                        draw(s.diy ? "Done by owner" : (s.shop.isEmpty ? "" : s.shop.uppercased()), at: CGPoint(x: margin + 32, y: y + 17), size: 7, color: gray, width: 330)
                     }
-                    draw(s.odometerKm.map { Format.distance(km: $0) } ?? "", at: CGPoint(x: page.width - margin - 140, y: y + 5), size: 7.5, color: grey, width: 130, align: .right)
+                    draw(s.odometerKm.map { Format.distance(km: $0) } ?? "", at: CGPoint(x: page.width - margin - 140, y: y + 5), size: 7.5, color: gray, width: 130, align: .right)
                     var price = options.prices ? (s.total.map(Units.money) ?? "") : ""
                     if let r = receiptNumber[s.id], receipts { price = "R\(r)  " + price }
                     draw(price, at: CGPoint(x: page.width - margin - 140, y: y + 16), size: 9, weight: .semibold, width: 130, align: .right)
@@ -266,16 +266,16 @@ enum ResalePDF {
                     for item in items where options.details {
                         draw("\(item.name)\(item.quantity != 1 ? " ×\(Units.number(item.quantity, digits: 1))" : "")", at: CGPoint(x: margin + 32, y: y), size: 8, width: 380)
                         if options.prices {
-                            draw(Units.money(item.total), at: CGPoint(x: page.width - margin - 140, y: y), size: 8, color: grey, width: 130, align: .right)
+                            draw(Units.money(item.total), at: CGPoint(x: page.width - margin - 140, y: y), size: 8, color: gray, width: 130, align: .right)
                         }
                         y += 12
                         if options.partNumbers, let number = item.partNumber, !number.isEmpty {
-                            draw("Part # \(number)", at: CGPoint(x: margin + 40, y: y - 1), size: 7, color: grey, width: 300)
+                            draw("Part # \(number)", at: CGPoint(x: margin + 40, y: y - 1), size: 7, color: gray, width: 300)
                             y += 10
                         }
                     }
                     if options.details, !s.notes.isEmpty {
-                        draw(s.notes, at: CGPoint(x: margin + 32, y: y), size: 7.5, color: grey, width: 460, italic: true)
+                        draw(s.notes, at: CGPoint(x: margin + 32, y: y), size: 7.5, color: gray, width: 460, italic: true)
                         y += 12
                     }
                     y += 6

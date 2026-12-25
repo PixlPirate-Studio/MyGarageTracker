@@ -289,7 +289,7 @@ struct GarageMatch: Identifiable {
     }
 }
 
-/// A vehicle's photo, or its colour and icon.
+/// A vehicle's photo, or its color and icon.
 struct CarPhoto: View {
     let car: Car
     var height: CGFloat = 170

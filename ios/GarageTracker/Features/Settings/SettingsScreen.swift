@@ -186,7 +186,7 @@ struct SettingsScreen: View {
             } label: {
                 Label("Notifications", systemImage: "bell.badge")
             }
-            LabeledContent("Units", value: Units.miles ? (Units.gallons ? "Miles, gallons" : "Miles, litres") : "Kilometres, litres")
+            LabeledContent("Units", value: Units.miles ? (Units.gallons ? "Miles, gallons" : "Miles, liters") : "Kilometers, liters")
         } header: {
             Text("This phone")
         } footer: {

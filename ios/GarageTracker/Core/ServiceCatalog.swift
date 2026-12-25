@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 import SwiftUI
 
-/// Every kind of job you can log, with its icon, colour and how often it's
+/// Every kind of job you can log, with its icon, color and how often it's
 /// usually due. Codes match the family server's maintenance types, so a job
 /// logged on the phone means the same thing on the website.
 enum ServiceCatalog {
@@ -227,15 +227,15 @@ extension Car {
         let full = (fuelings ?? []).filter { $0.odometerKm != nil }.sorted { $0.date < $1.date }
         var out: [EconomyPoint] = []
         var lastFullKm: Double?
-        var litresSince = 0.0
+        var litersSince = 0.0
         for entry in full {
-            litresSince += entry.liters
+            litersSince += entry.liters
             guard entry.fullTank, let km = entry.odometerKm else { continue }
             if let start = lastFullKm, km > start {
-                out.append(EconomyPoint(date: entry.date, lPer100km: litresSince / (km - start) * 100))
+                out.append(EconomyPoint(date: entry.date, lPer100km: litersSince / (km - start) * 100))
             }
             lastFullKm = km
-            litresSince = 0
+            litersSince = 0
         }
         return out
     }

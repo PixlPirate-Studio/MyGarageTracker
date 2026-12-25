@@ -141,7 +141,7 @@ struct AddPetFlow: View {
             Text("A few details").font(.hubTitle)
             Text("All optional.").font(.rounded(16)).foregroundStyle(.secondary)
             field("Breed", text: $pet.breed, prompt: pet.kind == "cat" ? "Like Tabby" : "Like Golden Retriever")
-            field("Colour and markings", text: $pet.color, prompt: "Like brown with a white chest")
+            field("Color and markings", text: $pet.color, prompt: "Like brown with a white chest")
             field("Collar or tag", text: $pet.description, prompt: "Like red collar, bone-shaped tag")
             field(Format.usesMiles ? "Weight (lb)" : "Weight (kg)", text: $weight, prompt: "", keyboard: .decimalPad)
             VStack(alignment: .leading, spacing: 6) {
@@ -319,7 +319,7 @@ struct PetDetailView: View {
                             Label("Missing since \(since.formatted(date: .abbreviated, time: .shortened))", systemImage: "exclamationmark.triangle.fill")
                                 .font(.rounded(17, .bold))
                                 .foregroundStyle(.red)
-                            Text("Your family was told. Check the spots \(pet.name) likes, and ask neighbours.")
+                            Text("Your family was told. Check the spots \(pet.name) likes, and ask neighbors.")
                                 .font(.rounded(15)).foregroundStyle(.secondary)
                             Button("\(pet.name) is home safe") { setLost(false) }
                                 .buttonStyle(.pill(.brand))

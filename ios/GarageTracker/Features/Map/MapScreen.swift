@@ -295,14 +295,6 @@ struct MapScreen: View {
                     }
                 }
             }
-            if season == .christmas && Santa.isFlying() {
-                Annotation("Santa", coordinate: Santa.position()) {
-                    Button { present(.santa) } label: {
-                        Text("🛷").font(.system(size: 34)).shadow(radius: 3)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
             ForEach(shownPeople) { person in
                 Annotation(person.driver.name, coordinate: person.coordinate, anchor: .leading) {
                     Button {
@@ -405,10 +397,6 @@ struct MapScreen: View {
                 .presentationDetents([.medium, .large])
         case .sosIntro:
             SOSIntroView()
-        case .santa:
-            ScrollView { SantaCard().padding(20) }
-                .background(Color.hubBackground)
-                .presentationDetents([.medium, .large])
         }
     }
 

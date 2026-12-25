@@ -1,6 +1,6 @@
 import Foundation
 
-/// Converting between what people type (miles, gallons) and what's stored (km, litres).
+/// Converting between what people type (miles, gallons) and what's stored (km, liters).
 enum Units {
     static var miles: Bool { Locale.current.measurementSystem != .metric }
     static var gallons: Bool { Locale.current.measurementSystem == .us }
@@ -26,7 +26,7 @@ enum Units {
         value.formatted(.currency(code: currencyCode))
     }
 
-    /// Price per gallon or per litre, from a price per litre.
+    /// Price per gallon or per liter, from a price per liter.
     static func unitPrice(perLiter: Double) -> String {
         let value = gallons ? perLiter * litersPerGallon : perLiter
         return value.formatted(.currency(code: currencyCode).precision(.fractionLength(3))) + "/" + volumeUnit
@@ -100,9 +100,9 @@ enum VINDecoder {
         info.trim = text("Trim")
         info.bodyClass = text("BodyClass")
         info.fuelType = text("FuelTypePrimary")
-        let litres = text("DisplacementL")
+        let liters = text("DisplacementL")
         let cylinders = text("EngineCylinders")
-        if let l = Double(litres) {
+        if let l = Double(liters) {
             info.engine = String(format: "%.1fL", l) + (cylinders.isEmpty ? "" : " \(cylinders)-cyl")
         }
         if info.make.isEmpty && info.model.isEmpty {

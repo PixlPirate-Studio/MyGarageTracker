@@ -994,7 +994,7 @@ final class AppModel {
     }
 }
 
-/// Great-circle distance in metres, without making CLLocation objects.
+/// Great-circle distance in meters, without making CLLocation objects.
 enum CLLocationShim {
     static func distance(_ lat1: Double, _ lon1: Double, _ lat2: Double, _ lon2: Double) -> Double {
         let r = Double.pi / 180

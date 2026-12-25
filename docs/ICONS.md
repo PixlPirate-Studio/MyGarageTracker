@@ -5,7 +5,7 @@ Every icon the app can swap for your own picture. Name each image exactly as lis
 ## How to make them
 
 - Square PNG with a see-through background, 256 × 256 px (or an SVG/PDF so it stays sharp).
-- Full colour shows as you drew it, except the bottom tab bar, which shows a one-colour silhouette.
+- Full color shows as you drew it, except the bottom tab bar, which shows a one-color silhouette.
 - Leave a little room around the edges; icons sit inside circles and rounded squares.
 - Widgets still use the built-in symbols.
 
@@ -143,4 +143,4 @@ The add-a-vehicle setup shows these big pictures. They look best as wide PNGs (a
 | type-rv | RV or bus card |
 | type-other | Something else card |
 
-Car brands use their real logos (added when the app is built). Motorcycle and RV brands without a logo get the app's own badge (initials on the brand colour). To use your own picture for one, name it `brand-` plus the brand in lowercase with dashes for spaces, like `brand-harley-davidson` or `brand-polaris`. Square, 256 × 256 px.
+Car brands use their real logos (added when the app is built). Motorcycle and RV brands without a logo get the app's own badge (initials on the brand color). To use your own picture for one, name it `brand-` plus the brand in lowercase with dashes for spaces, like `brand-harley-davidson` or `brand-polaris`. Square, 256 × 256 px.

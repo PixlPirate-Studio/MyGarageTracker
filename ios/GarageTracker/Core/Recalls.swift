@@ -131,30 +131,32 @@ struct RecallsSection: View {
                 if checking { ProgressView() } else { Label("Check for recalls", systemImage: "arrow.clockwise") }
             }
             .disabled(checking || car.year == nil || car.make.isEmpty)
+            // On one row, not the whole section: a section hands its modifiers
+            // to every row, which opened the recall and closed it again.
+            .onAppear { recalls = Recalls.saved(for: car) }
+            .sheet(item: $open) { recall in
+                NavigationStack {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 14) {
+                            Text(recall.component).font(.title3.bold())
+                            Text("Campaign \(recall.campaign)").font(.footnote).foregroundStyle(.secondary)
+                            Text(recall.summary)
+                            if !recall.remedy.isEmpty {
+                                Text("The fix").font(.headline)
+                                Text(recall.remedy)
+                            }
+                        }
+                        .padding()
+                    }
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { open = nil } }
+                    }
+                }
+            }
         } header: {
             Text("Recalls")
         } footer: {
             Text("From the US government recall list, by make, model and year. Your dealer fixes recalls for free; they can confirm whether yours is affected by its VIN.")
-        }
-        .onAppear { recalls = Recalls.saved(for: car) }
-        .sheet(item: $open) { recall in
-            NavigationStack {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text(recall.component).font(.title3.bold())
-                        Text("Campaign \(recall.campaign)").font(.footnote).foregroundStyle(.secondary)
-                        Text(recall.summary)
-                        if !recall.remedy.isEmpty {
-                            Text("The fix").font(.headline)
-                            Text(recall.remedy)
-                        }
-                    }
-                    .padding()
-                }
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("Done") { open = nil } }
-                }
-            }
         }
     }
 }

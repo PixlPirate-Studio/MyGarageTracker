@@ -32,7 +32,7 @@ struct GTIcon: View {
     }
 }
 
-/// A job's icon on its colour, in a soft rounded square.
+/// A job's icon on its color, in a soft rounded square.
 struct KindIcon: View {
     let kind: ServiceCatalog.Kind
     var size: CGFloat = 44

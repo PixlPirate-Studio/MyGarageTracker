@@ -60,7 +60,7 @@ struct ShopsView: View {
                     Image(systemName: shop.favorite ? "star.fill" : "star").foregroundStyle(shop.favorite ? .yellow : .secondary).font(.title3)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(shop.favorite ? "Unfavourite" : "Favourite")
+                .accessibilityLabel(shop.favorite ? "Unfavorite" : "Favorite")
             }
             if !shop.phone.isEmpty || !visits.isEmpty {
                 Divider()
@@ -109,7 +109,7 @@ struct ShopEditView: View {
                         CardField(label: "Phone", prompt: "Optional", text: $phone, keyboard: .phonePad)
                         CardField(label: "Address or area", prompt: "Optional", text: $address)
                         CardField(label: "Notes", prompt: "Like ask for Sam", text: $notes)
-                        Toggle("Favourite", isOn: $favorite).font(.rounded(16, .semibold))
+                        Toggle("Favorite", isOn: $favorite).font(.rounded(16, .semibold))
                     }
                     .card()
                     Button("Save", action: save).buttonStyle(.pill(.strong)).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)

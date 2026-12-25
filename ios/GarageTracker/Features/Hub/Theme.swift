@@ -29,7 +29,7 @@ extension Color {
     static let strong = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .white : UIColor(white: 0.12, alpha: 1) })
     static let onStrong = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .black : .white })
 
-    // Driving event colours.
+    // Driving event colors.
     static let eventSpeeding = Color(red: 0.95, green: 0.45, blue: 0.40)
     static let eventPhone = Color(red: 0.36, green: 0.72, blue: 0.95)
     static let eventAccel = Color(red: 0.75, green: 0.47, blue: 0.95)
@@ -55,7 +55,7 @@ extension View {
     }
 }
 
-/// Big full-width pill button. Strong (dark), brand (blue) or soft (grey).
+/// Big full-width pill button. Strong (dark), brand (blue) or soft (gray).
 struct PillButtonStyle: ButtonStyle {
     enum Kind { case strong, brand, soft, danger }
     var kind: Kind = .strong
@@ -136,7 +136,7 @@ struct ChipButton<Label: View>: View {
     }
 }
 
-/// A sheet header: a round close button and a centred title.
+/// A sheet header: a round close button and a centered title.
 struct SheetHeader: View {
     let title: String
     var close: () -> Void

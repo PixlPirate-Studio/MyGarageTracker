@@ -382,7 +382,7 @@ struct FuelEditView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         CardField(label: "Total paid", prompt: "0.00", text: $total, keyboard: .decimalPad)
                         HStack(spacing: 10) {
-                            CardField(label: Units.gallons ? "Gallons" : "Litres", prompt: "0.000", text: $amount, keyboard: .decimalPad)
+                            CardField(label: Units.gallons ? "Gallons" : "Liters", prompt: "0.000", text: $amount, keyboard: .decimalPad)
                             CardField(label: "Price per \(Units.volumeUnit)", prompt: "0.000", text: $unitPrice, keyboard: .decimalPad)
                         }
                         Text("Fill any two and the third is worked out.").font(.rounded(13)).foregroundStyle(.secondary)

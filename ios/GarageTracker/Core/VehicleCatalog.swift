@@ -31,7 +31,7 @@ enum VehicleCatalog {
 
     struct Brand: Identifiable, Hashable {
         let name: String
-        /// The badge colour (our own badge, not the maker's logo).
+        /// The badge color (our own badge, not the maker's logo).
         let color: Color
         var id: String { name }
         /// The brand's logo, "brand-<name>" (like brand-land-rover). The build
@@ -133,7 +133,7 @@ extension Color {
 }
 
 /// A brand's logo on a light tile. Brands without a logo get our own badge:
-/// their initials on their colour.
+/// their initials on their color.
 struct BrandBadge: View {
     let brand: VehicleCatalog.Brand
     var size: CGFloat = 56

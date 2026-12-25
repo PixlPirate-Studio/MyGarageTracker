@@ -637,7 +637,7 @@ struct AddVehicleFlow: View {
 
 // MARK: - Pieces
 
-/// A big colourful vehicle-type card, picture on one side.
+/// A big colorful vehicle-type card, picture on one side.
 private struct TypeCard: View {
     let type: VehicleCatalog.VehicleType
     let artOnRight: Bool

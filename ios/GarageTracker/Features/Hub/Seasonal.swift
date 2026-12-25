@@ -1,8 +1,8 @@
 import CoreLocation
 import SwiftUI
 
-// Little seasonal touches (snow in winter, hearts on Valentine's Day, a Santa
-// to follow on Christmas Eve) and nudges: preset reactions people send each
+// Little seasonal touches (snow in winter, hearts on Valentine's Day) and
+// nudges: preset reactions people send each
 // other, shown with an animation. Nothing here is a message: no one can type.
 
 // MARK: - Seasons
@@ -92,118 +92,6 @@ struct SeasonalParticles: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-    }
-}
-
-// MARK: - Santa on Christmas Eve
-
-/// A playful Santa that travels around the world on Christmas Eve, staying
-/// where it's around midnight. Entirely made up, for fun.
-enum Santa {
-    static func isFlying(_ date: Date = Date()) -> Bool {
-        Season.current(date) == .christmas
-    }
-
-    /// Where the sleigh is now: the line of longitude where it's midnight.
-    static func position(_ date: Date = Date()) -> CLLocationCoordinate2D {
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = TimeZone(identifier: "UTC")!
-        let parts = utc.dateComponents([.hour, .minute], from: date)
-        let hours = Double(parts.hour ?? 0) + Double(parts.minute ?? 0) / 60
-        var longitude = -hours * 15
-        if longitude < -180 { longitude += 360 }
-        let latitude = 25 * sin(hours * 1.7) + 20
-        return .init(latitude: latitude, longitude: longitude)
-    }
-
-    struct Stat: Identifiable {
-        let emoji: String
-        let label: String
-        let value: Int
-        var id: String { label }
-    }
-
-    /// Made-up, ever-growing numbers for the night.
-    static func stats(_ date: Date = Date()) -> [Stat] {
-        let start = Calendar.current.date(from: DateComponents(year: Calendar.current.component(.year, from: date), month: 12, day: 24)) ?? date
-        let seconds = max(0, date.timeIntervalSince(start))
-        let base = Int(seconds)
-        return [
-            Stat(emoji: "🎁", label: "Presents dropped off", value: base * 11_211),
-            Stat(emoji: "🍪", label: "Cookies nibbled", value: base * 553),
-            Stat(emoji: "🥛", label: "Milk glasses emptied", value: base * 441),
-            Stat(emoji: "🦌", label: "Carrots for the reindeer", value: base * 312),
-            Stat(emoji: "🐾", label: "Pets who got a scratch", value: base * 66),
-        ]
-    }
-
-    static func countdown(_ date: Date = Date()) -> DateComponents {
-        let year = Calendar.current.component(.year, from: date)
-        let christmas = Calendar.current.date(from: DateComponents(year: year, month: 12, day: 25)) ?? date
-        return Calendar.current.dateComponents([.hour, .minute, .second], from: date, to: max(christmas, date))
-    }
-}
-
-struct SantaCard: View {
-    @AppStorage("feature.holidayFun") private var holidayFun = true
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 12) {
-                    Text("🎅").font(.system(size: 44))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Santa's out tonight").font(.hubHeadline)
-                        Text(distanceText(context.date)).font(.rounded(15)).foregroundStyle(.secondary)
-                    }
-                }
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                    ForEach(Santa.stats(context.date)) { stat in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(stat.emoji).font(.title2)
-                            Text(stat.label).font(.rounded(13, .semibold)).foregroundStyle(.secondary)
-                            Text(stat.value.formatted()).font(.rounded(20, .heavy)).monospacedDigit()
-                                .contentTransition(.numericText())
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12)
-                        .background(Color.chip, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    }
-                }
-                let left = Santa.countdown(context.date)
-                if (left.hour ?? 0) + (left.minute ?? 0) + (left.second ?? 0) > 0 {
-                    HStack(spacing: 8) {
-                        countdownBox(left.hour ?? 0, "hours")
-                        countdownBox(left.minute ?? 0, "mins")
-                        countdownBox(left.second ?? 0, "secs")
-                    }
-                }
-                Button("Hide holiday fun") { holidayFun = false }
-                    .font(.rounded(14, .semibold))
-            }
-            .card()
-            .background(
-                LinearGradient(colors: [.red.opacity(0.12), .green.opacity(0.10)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            )
-        }
-    }
-
-    private func countdownBox(_ value: Int, _ label: String) -> some View {
-        VStack(spacing: 2) {
-            Text("\(value)").font(.rounded(24, .heavy)).foregroundStyle(Color.brand).monospacedDigit()
-            Text(label).font(.rounded(12, .semibold)).foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-        .background(Color.chip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-    }
-
-    private func distanceText(_ date: Date) -> String {
-        let spot = Santa.position(date)
-        guard let me = CLLocationManager().location else { return "Making deliveries around the world" }
-        let km = me.distance(from: CLLocation(latitude: spot.latitude, longitude: spot.longitude)) / 1000
-        return "Making deliveries, about \(Format.distance(km: km)) from you"
     }
 }
 

@@ -22,7 +22,7 @@ private func minutesText(_ seconds: Int) -> String {
     seconds == 0 ? "0" : seconds < 60 ? "<1 min" : "\(seconds / 60) min"
 }
 
-/// One coloured stat chip: count of speeding, phone use, fast starts, hard braking.
+/// One colored stat chip: count of speeding, phone use, fast starts, hard braking.
 struct DrivingStatChip: View {
     let symbol: String
     let color: Color

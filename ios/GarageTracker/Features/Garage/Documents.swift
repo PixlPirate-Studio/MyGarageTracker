@@ -5,7 +5,7 @@ import SwiftUI
 // Insurance, registration, inspection and warranty, as cards with the days
 // left, plus past years. A heads-up comes 30 and 7 days before one runs out.
 
-/// The colours a document card can be: lots of ready-made pairs, or any colour.
+/// The colors a document card can be: lots of ready-made pairs, or any color.
 enum CardPalette {
     struct Swatch: Identifiable {
         let id: String
@@ -72,7 +72,7 @@ enum CardPalette {
     }
 }
 
-/// Pick a card colour: a grid of swatches plus a "any colour" picker.
+/// Pick a card color: a grid of swatches plus a "any color" picker.
 struct CardColorPicker: View {
     @Binding var choice: String
     let kind: String
@@ -80,7 +80,7 @@ struct CardColorPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Card colour").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
+            Text("Card color").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 8), spacing: 10) {
                 ForEach(CardPalette.swatches) { swatch in
                     let picked = choice == swatch.id || (choice.isEmpty && swatch.id == CardPalette.standard(kind))
@@ -99,7 +99,7 @@ struct CardColorPicker: View {
                 custom = new
                 choice = new.hexString
             }), supportsOpacity: false) {
-                Label("Any colour", systemImage: "paintpalette.fill").font(.rounded(16, .semibold))
+                Label("Any color", systemImage: "paintpalette.fill").font(.rounded(16, .semibold))
             }
         }
         .onAppear { if choice.hasPrefix("#"), let c = Color(hex: choice) { custom = c } }
@@ -107,7 +107,7 @@ struct CardColorPicker: View {
 }
 
 extension Color {
-    /// "#RRGGBB", for saving a picked colour.
+    /// "#RRGGBB", for saving a picked color.
     var hexString: String {
         let ui = UIColor(self)
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0

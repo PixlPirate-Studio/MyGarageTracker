@@ -44,7 +44,7 @@ enum Format {
 }
 
 extension Color {
-    /// "#4C84E6" to a colour; nil for anything else.
+    /// "#4C84E6" to a color; nil for anything else.
     init?(hex: String?) {
         guard var text = hex?.trimmingCharacters(in: .whitespaces), text.hasPrefix("#") else { return nil }
         text.removeFirst()
@@ -79,7 +79,7 @@ struct ServerImage<Placeholder: View>: View {
     }
 }
 
-/// A person's round photo, or their initials on their colour.
+/// A person's round photo, or their initials on their color.
 struct PersonAvatar: View {
     let driver: Driver
     var size: CGFloat = 40
@@ -115,8 +115,8 @@ func vehicleAsset(_ type: String?) -> String {
     return "vehicle-car"
 }
 
-/// A vehicle icon that takes the colour around it (black in light mode, white
-/// in dark mode, or white on a coloured marker).
+/// A vehicle icon that takes the color around it (black in light mode, white
+/// in dark mode, or white on a colored marker).
 struct VehicleGlyph: View {
     let type: String?
 
@@ -149,7 +149,7 @@ struct StatPill: View {
 }
 
 /// How someone appears on the map: their own map icon, a chosen icon on their
-/// colour, or their photo / initials.
+/// color, or their photo / initials.
 struct DriverMapIcon: View {
     let driver: Driver
     var size: CGFloat = 40
@@ -268,7 +268,7 @@ enum FeatureFlag: String, CaseIterable, Identifiable {
         case .driveCost: return "Roughly what each drive cost in fuel, from your fill-ups."
         case .recalls: return "Checks your vehicles for safety recalls (US government list) about once a week."
         case .onMyWay: return "Tell your family you're heading somewhere, with when you'll get there."
-        case .holidayFun: return "Snow in winter, hearts on Valentine's Day, Santa on Christmas Eve and other little touches."
+        case .holidayFun: return "Snow in winter, hearts on Valentine's Day and other little touches."
         case .nudges: return "Send and get little reactions like a hug or \"drive safe\", with an animation. No typing, no chat."
         case .bluetoothTags: return "Use cheap Bluetooth key finders to ring your things and get a left-behind alert."
         }
