@@ -38,14 +38,14 @@ function SettingsContent() {
   return (
     <div className="min-h-screen bg-garage-bg">
       {/* Header */}
-      <div className="bg-garage-surface border-b border-garage-border">
-        <div className="container mx-auto px-4 py-6">
-          <div className="flex items-center gap-3">
-            <SettingsIcon className="w-8 h-8 text-(--accent-fg)" />
-            <div>
-              <h1 className="text-3xl font-bold text-garage-text">{t('title')}</h1>
-              <p className="text-sm text-garage-text-muted">{t('subtitle')}</p>
-            </div>
+      <div className="mx-auto max-w-[1280px] px-[clamp(16px,3vw,36px)] pt-7">
+        <div className="flex items-center gap-4">
+          <span className="flex h-12 w-12 items-center justify-center rounded-[16px] bg-(--accent-solid) text-(--accent-on-solid) shadow-accent">
+            <SettingsIcon className="h-6 w-6" />
+          </span>
+          <div>
+            <h1 className="font-display text-[clamp(30px,3.4vw,42px)] font-bold text-garage-text">{t('title')}</h1>
+            <p className="text-sm text-garage-text-muted">{t('subtitle')}</p>
           </div>
         </div>
       </div>
@@ -63,7 +63,7 @@ function SettingsContent() {
       />
 
       {/* Tab Content */}
-      <div className="container mx-auto px-4 py-8">
+      <div className="mx-auto max-w-[1280px] px-[clamp(16px,3vw,36px)] py-7">
         {activeTab === 'system' && <SettingsSystemTab />}
         {activeTab === 'files' && <SettingsFilesTab />}
         {activeTab === 'integrations' && <SettingsIntegrationsTab />}

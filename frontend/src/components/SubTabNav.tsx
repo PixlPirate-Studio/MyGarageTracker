@@ -29,10 +29,8 @@ interface SubTabNavProps {
  */
 export default function SubTabNav({ tabs, activeTab, onTabChange, label }: SubTabNavProps) {
   return (
-    <div className="border-b border-border bg-bg">
-      <div className="mx-auto max-w-[1320px] px-[clamp(16px,3vw,30px)]">
-        <Tabs items={tabs} activeId={activeTab} onChange={onTabChange} label={label} />
-      </div>
+    <div className="mx-auto max-w-[1280px] px-[clamp(16px,3vw,36px)] pt-5">
+      <Tabs items={tabs} activeId={activeTab} onChange={onTabChange} label={label} variant="segmented" />
     </div>
   )
 }

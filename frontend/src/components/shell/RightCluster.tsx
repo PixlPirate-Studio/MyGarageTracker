@@ -63,7 +63,7 @@ export default function RightCluster() {
 
   return (
     <div className="flex items-center gap-2">
-      <NavSearch placeholder={t('search')} className="max-nav:hidden w-[150px]" />
+      <NavSearch placeholder={t('search')} className="max-md:hidden w-[260px]" />
       <IconButton
         icon={theme === 'dark' ? Sun : Moon}
         label={t('themeToggle')}

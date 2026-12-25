@@ -114,6 +114,14 @@
   --radius-icon:    12px;
   --radius-chip:    12px;
   --radius-pill:   999px;
+  /* GarageTracker: the app's rounder corners everywhere the pages use
+     Tailwind's stock radii (600+ boxes), not only the design-system ones. */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 22px;
+  --radius-2xl: 26px;
+  --shadow-card: 0 6px 22px -12px rgba(0, 0, 0, .55);
 
   /* Shadows — the only elevation anything gets. */
   --shadow-accent:     0 6px 18px -6px var(--accent-line);
@@ -315,6 +323,7 @@
     --color-surface-3:   #f1f4f9;
     --color-border:      rgba(15, 23, 42, .12);
     --color-border-soft: rgba(15, 23, 42, .08);
+    --shadow-card: 0 6px 22px -14px rgba(15, 23, 42, .22);
     --color-hair:        rgba(15, 23, 42, .09);
     --color-text:        #0f172a;
     --color-text-dim:    #334155;
@@ -399,15 +408,16 @@
 
   /* Primary button with theme-aware text color */
   .btn-primary-auth {
-    background-color: var(--color-garage-surface-light);
-    color: var(--color-garage-text);
-    border: 1px solid var(--color-garage-border);
-    box-shadow: none;
+    background-color: var(--accent-solid);
+    color: var(--accent-on-solid);
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-weight: 700;
+    box-shadow: var(--shadow-accent);
   }
 
   .btn-primary-auth:hover {
-    background-color: color-mix(in srgb, var(--color-garage-surface-light) 85%, transparent);
-    border-color: color-mix(in srgb, var(--color-garage-border) 90%, transparent);
+    background-color: color-mix(in oklab, var(--accent-solid) 88%, white);
   }
 
   .btn-primary-auth:focus {

@@ -108,8 +108,9 @@ function App() {
                   <Route path="/quick-entry" element={<QuickEntry />} />
 
                   <Route path="/" element={<Layout />}>
+                    <Route index element={<FamilyMap />} />
                     <Route element={<MobileQuickEntryGate />}>
-                      <Route index element={<Dashboard />} />
+                      <Route path="garage" element={<Dashboard />} />
                     </Route>
                     <Route path="analytics" element={<GarageAnalytics />} />
                     <Route path="calendar" element={<Calendar />} />
@@ -130,7 +131,7 @@ function App() {
                     <Route path="places" element={<Places />} />
                     <Route path="timeline" element={<Timeline />} />
                     <Route path="circles" element={<Circles />} />
-                    <Route path="map" element={<FamilyMap />} />
+                    <Route path="map" element={<Navigate to="/" replace />} />
                     <Route path="driving/:userId" element={<DrivingReport />} />
                     <Route path="safety" element={<Safety />} />
                     <Route path="family" element={<FamilyRedirect />} />

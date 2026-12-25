@@ -10,7 +10,7 @@ vi.mock('../../services/externalVehicleService', () => ({
   listExternalVehicles: vi.fn().mockResolvedValue({ vehicles: [], total: 0 }),
 }))
 
-vi.mock('../../components/VehicleStatisticsCard', () => ({
+vi.mock('../garage/GarageCard', () => ({
   default: ({
     stats,
   }: {

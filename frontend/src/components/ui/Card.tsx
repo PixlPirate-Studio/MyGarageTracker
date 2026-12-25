@@ -20,7 +20,7 @@ interface CardProps {
 const PADDING = {
   none: '',
   sm: 'p-4',
-  md: 'p-6',
+  md: 'p-5 sm:p-6',
 } as const
 
 /**
@@ -41,7 +41,7 @@ export default function Card({
   className = '',
 }: CardProps) {
   const classes = [
-    'rounded-card border border-border bg-surface',
+    'rounded-card border border-border-soft bg-surface shadow-card',
     PADDING[padding],
     breakInside ? 'break-inside-avoid' : '',
     interactive ? 'ui-motion ui-hover-line ui-focus-ring hover:shadow-card-hover w-full text-left cursor-pointer' : '',

@@ -313,7 +313,7 @@ function AnalyticsContent({
     const rows = []
 
     // Header
-    rows.push(['MyGarage Analytics Export'])
+    rows.push(['GarageTracker Analytics Export'])
     rows.push(['Vehicle:', analytics.vehicle_name])
     if (vinForDisplay(analytics.vin)) rows.push(['VIN:', analytics.vin])
     rows.push(['Export Date:', new Date().toLocaleDateString(getActiveDateLocale())])

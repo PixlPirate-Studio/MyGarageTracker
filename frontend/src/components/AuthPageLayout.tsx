@@ -26,26 +26,28 @@ export default function AuthPageLayout({
   const version = useAppVersion()
 
   return (
-    <div className={`min-h-screen bg-garage-bg flex items-center justify-center px-4 ${className}`}>
-      <div className="w-full max-w-md">
+    <div className={`relative min-h-screen overflow-hidden bg-garage-bg flex items-center justify-center px-4 ${className}`}>
+      {/* A soft blue glow behind the card, like the app's welcome screen. */}
+      <div aria-hidden className="pointer-events-none absolute -top-48 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-[#3f7be0]/25 blur-[120px]" />
+      <div className="relative w-full max-w-md">
         {/* Logo and Header */}
         <div className="text-center mb-8">
           <div className="flex justify-center mb-4">
-            <div className="p-4 bg-primary/10 rounded-full">
-              <Car className="w-12 h-12 text-(--accent-fg)" />
+            <div className="flex h-20 w-20 items-center justify-center rounded-[26px] bg-(--accent-solid) text-(--accent-on-solid) shadow-accent">
+              <Car className="h-11 w-11" strokeWidth={1.8} />
             </div>
           </div>
-          <h1 className="text-3xl font-bold text-garage-text mb-2">
-            {/* Accent falls on "My", matching the header wordmark in shell/Logo.tsx. */}
+          <h1 className="font-display text-4xl font-bold text-garage-text mb-2">
+            {/* Accent falls on "Garage", matching the wordmark in shell/Logo.tsx. */}
             {/* i18n-exempt — product brand name, identical in every locale */}
-            <span className="text-(--accent)">My</span>Garage
+            <span className="text-(--accent)">Garage</span>Tracker
           </h1>
           <p className="text-garage-text-muted">{subtitle}</p>
           {headerExtra}
         </div>
 
         {/* Form Card */}
-        <div className="bg-garage-surface rounded-lg border border-garage-border p-4 sm:p-6 md:p-8">
+        <div className="rounded-[28px] border border-border-soft bg-garage-surface p-5 shadow-card sm:p-7 md:p-8">
           {children}
         </div>
 

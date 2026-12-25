@@ -32,8 +32,8 @@ describe('MobileTabBar', () => {
     at('/calendar')
     const links = within(bar()).getAllByRole('link')
     expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
-      ['Map', '/map'],
-      ['Garage', '/'],
+      ['Map', '/'],
+      ['Garage', '/garage'],
       ['Safety', '/safety'],
       ['Calendar', '/calendar'],
     ])

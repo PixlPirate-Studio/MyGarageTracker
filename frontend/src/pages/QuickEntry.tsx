@@ -124,7 +124,7 @@ export default function QuickEntry() {
           <span className="font-semibold text-garage-text">{t('common:appName')}</span>
         </div>
         <Link
-          to="/"
+          to="/garage"
           className="flex items-center gap-1 text-sm text-(--accent-fg) hover:underline"
         >
           <LayoutDashboard className="w-4 h-4" />
@@ -155,7 +155,7 @@ export default function QuickEntry() {
         {!isLoading && !isError && vehicles.length === 0 && (
           <div className="text-center py-12">
             <p className="text-garage-text-muted mb-4">{t('quickEntry.noVehicles')}</p>
-            <Link to="/" className="text-(--accent-fg) hover:underline">
+            <Link to="/garage" className="text-(--accent-fg) hover:underline">
               {t('quickEntry.goToDashboard')}
             </Link>
           </div>

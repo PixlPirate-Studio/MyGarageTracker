@@ -42,7 +42,7 @@ export default function VehiclePrimaryTabs({ tabs, activeTab, onTabClick }: Vehi
               aria-controls={isActive ? `panel-${tab.id}` : undefined}
               id={`tab-mobile-${tab.id}`}
               onClick={() => onTabClick(tab.id)}
-              className={`flex flex-col items-center justify-center gap-1 min-h-[60px] py-3 px-2 rounded-control border text-center leading-tight ui-motion ui-focus-ring ${
+              className={`flex flex-col items-center justify-center gap-1 min-h-[60px] py-3 px-2 rounded-[18px] border text-center leading-tight ui-motion ui-focus-ring ${
                 isActive
                   ? 'bg-(--accent-soft) border-(--accent-line) text-(--accent-fg)'
                   : 'bg-surface border-border text-text-mute hover:text-text hover:bg-surface-2'
@@ -59,7 +59,7 @@ export default function VehiclePrimaryTabs({ tabs, activeTab, onTabClick }: Vehi
       <div
         role="tablist"
         aria-label={t('detail.misc.vehicleSections')}
-        className="hidden md:flex items-center gap-1 mt-6 border-b border-hair -mb-px overflow-x-auto scrollbar-hide"
+        className="hidden md:flex items-center gap-1 mt-6 w-fit max-w-full rounded-full bg-surface p-1.5 shadow-card overflow-x-auto scrollbar-hide"
       >
         {tabs.map((tab) => {
           const Icon = tab.icon
@@ -72,10 +72,10 @@ export default function VehiclePrimaryTabs({ tabs, activeTab, onTabClick }: Vehi
               aria-controls={isActive ? `panel-${tab.id}` : undefined}
               id={`tab-desktop-${tab.id}`}
               onClick={() => onTabClick(tab.id)}
-              className={`flex items-center gap-2 px-4 py-3 border-b-2 whitespace-nowrap ui-motion ui-focus-ring text-sm font-semibold ${
+              className={`flex items-center gap-2 rounded-full px-4 py-2.5 whitespace-nowrap ui-motion ui-focus-ring text-sm font-bold ${
                 isActive
-                  ? 'border-(--accent) text-(--accent-fg)'
-                  : 'border-transparent text-text-mute hover:text-text hover:border-border'
+                  ? 'bg-(--accent-solid) text-(--accent-on-solid)'
+                  : 'text-text-mute hover:text-text hover:bg-surface-2'
               }`}
             >
               <Icon className="w-4 h-4" />

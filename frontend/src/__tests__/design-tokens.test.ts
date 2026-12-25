@@ -983,9 +983,9 @@ const BASE_ACCENT_TEXT_PATTERNS: readonly RegExp[] = [
 // Brand marks keep the base accent on purpose (logotypes are exempt from 1.4.3).
 // Exact counts, so a new base-accent span in these files still trips the guard.
 const BASE_ACCENT_TEXT_ALLOWLIST: Readonly<Record<string, number>> = {
-  'components/shell/Logo.tsx': 2, // logo glyph + "My" wordmark
-  'components/AuthPageLayout.tsx': 1, // "My" wordmark
-  'pages/About.tsx': 1, // "My" wordmark
+  'components/shell/Logo.tsx': 1, // "Garage" wordmark (the glyph sits on a solid accent tile)
+  'components/AuthPageLayout.tsx': 1, // "Garage" wordmark
+  'pages/About.tsx': 1, // "Garage" wordmark
 }
 
 /** Every base-accent text class in string literals under src, as file:line class. */

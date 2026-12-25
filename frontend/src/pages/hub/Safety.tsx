@@ -130,7 +130,7 @@ export default function Safety(): ReactElement {
             <h2 className="text-2xl font-bold">Open alerts</h2>
             {open.length === 0 ? <p className="rounded-card border border-border bg-surface p-5 text-text-mute">No one needs help right now.</p> : null}
             {open.map((e) => <AlertCard key={e.id} event={e} mine={e.user_id === user?.id} />)}
-            <Link to="/map" className="flex items-center gap-3 rounded-card border border-border bg-surface p-4 hover:bg-surface-2">
+            <Link to="/" className="flex items-center gap-3 rounded-card border border-border bg-surface p-4 hover:bg-surface-2">
               <Siren className="text-(--accent-fg)" aria-hidden />
               <span className="flex-1 font-semibold">See everyone on the family map</span>
             </Link>

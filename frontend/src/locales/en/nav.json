@@ -56,5 +56,8 @@
   "familyMap": "Family map",
   "map": "Map",
   "garage": "Garage",
-  "safety": "Safety"
+  "safety": "Safety",
+  "groupFamily": "Family",
+  "groupGarage": "Garage",
+  "mainNav": "Main"
 }

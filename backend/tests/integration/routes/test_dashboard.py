@@ -574,6 +574,7 @@ class TestDashboardRoutes:
             "year",
             "spent_this_year",
             "next_due",
+            "next_due_by_vehicle",
         }
         assert isinstance(fh["overdue_count"], int)
         assert isinstance(fh["upcoming_30d_count"], int)

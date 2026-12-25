@@ -18,7 +18,7 @@ vi.mock('../../services/api', () => ({
 vi.mock('../../services/externalVehicleService', () => ({
   listExternalVehicles: vi.fn().mockResolvedValue({ vehicles: [], total: 0 }),
 }))
-vi.mock('../../components/VehicleStatisticsCard', () => ({
+vi.mock('../garage/GarageCard', () => ({
   default: () => <div data-testid="vehicle-card" />,
 }))
 vi.mock('../../components/VehicleWizard', () => ({ default: () => null }))

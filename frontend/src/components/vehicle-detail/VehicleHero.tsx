@@ -9,6 +9,7 @@ import { getUsageTracking } from '../../utils/usageTracking'
 import { yearMakeModel } from '../../utils/vehicleLabel'
 import { Chip, Badge, Mono } from '../ui'
 import { hasVin, identifierLabel } from '../../utils/vehicleIdentifier'
+import BrandLogo from '../../pages/garage/BrandLogo'
 
 interface VehicleHeroProps {
   vehicle: Vehicle
@@ -86,7 +87,7 @@ export default function VehicleHero({ vehicle, photoUrl, fromCache, detailStats 
   const dueSoon = detailStats?.due_soon_count ?? 0
 
   return (
-    <div className="relative h-[300px] overflow-hidden rounded-[18px] border border-border">
+    <div className="relative h-[clamp(260px,30vw,340px)] overflow-hidden rounded-[28px] shadow-card">
       {/* Photo or diagonal-stripe placeholder */}
       {photoUrl ? (
         <img
@@ -95,13 +96,16 @@ export default function VehicleHero({ vehicle, photoUrl, fromCache, detailStats 
           className="pointer-events-none absolute inset-0 h-full w-full object-cover"
         />
       ) : (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center [background:repeating-linear-gradient(135deg,var(--color-photo-a)_0_16px,var(--color-photo-b)_16px_32px)]">
-          <Car aria-hidden="true" className="h-20 w-20 text-text-mute opacity-40" />
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-linear-to-br from-[#3f7be0] to-[#1f4fb3]">
+          <Car aria-hidden="true" className="h-32 w-32 text-white/85" strokeWidth={1.3} />
         </div>
       )}
 
       {/* Scrim — bg-derived, theme-aware, bottom-up */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-bg via-bg/55 to-transparent" />
+      <div className="pointer-events-none absolute inset-0 bg-linear-to-b from-transparent via-transparent to-black/70" />
+      <div className="pointer-events-none absolute top-4 left-4">
+        <BrandLogo make={vehicle.make} size={48} />
+      </div>
 
       {/* Overdue / due-soon badge (top-right, display-only); same rule as the
           dashboard card, and the key-facts strip carries the pending total. */}
@@ -128,13 +132,13 @@ export default function VehicleHero({ vehicle, photoUrl, fromCache, detailStats 
           taking selection away again. */}
       <div className="absolute inset-x-6 bottom-5">
         <div className="mb-2 flex flex-wrap items-center gap-2.5">
-          <Chip tone="accent">
+          <Chip className="!rounded-full !border-transparent !bg-white/20 !text-white backdrop-blur">
             {vehicle.vehicle_type
               ? t(`vehicleTypeLabels.${vehicle.vehicle_type}`, { defaultValue: vehicle.vehicle_type })
               : t('common:unknown')}
           </Chip>
           {primaryReading ? (
-            <span className="inline-flex items-center gap-1.5 rounded-chip bg-badge-bg px-2.5 py-1 text-text-dim">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-1 text-white backdrop-blur">
               <Gauge aria-hidden="true" className="h-3.5 w-3.5" />
               <span className="text-[11px] font-medium">{primaryLabel}</span>
               <span className="text-[11px]">·</span>
@@ -148,7 +152,7 @@ export default function VehicleHero({ vehicle, photoUrl, fromCache, detailStats 
             </span>
           ) : null}
           {secondaryReading ? (
-            <span className="inline-flex items-center gap-1.5 rounded-chip bg-badge-bg px-2.5 py-1 text-text-dim">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-1 text-white backdrop-blur">
               <Gauge aria-hidden="true" className="h-3.5 w-3.5" />
               <span className="text-[11px] font-medium">{secondaryLabel}</span>
               <span className="text-[11px]">·</span>
@@ -157,13 +161,13 @@ export default function VehicleHero({ vehicle, photoUrl, fromCache, detailStats 
           ) : null}
           {vehicle.sold_date ? <Badge tone="warning">{t('vehicleCard.sold')}</Badge> : null}
         </div>
-        <h1 className="text-[clamp(24px,3.5vw,32px)] font-extrabold tracking-[-.02em] text-text">
+        <h1 className="font-display text-[clamp(30px,3.8vw,44px)] leading-tight font-bold text-white">
           {vehicle.nickname}
         </h1>
-        <p className="mt-0.5 text-sm text-text-mute">
+        <p className="mt-0.5 text-[15px] font-semibold text-white/85">
           {yearMakeModel(vehicle)}
         </p>
-        <Mono size="sm" tone="muted" variant="vin" className="mt-1 block [overflow-wrap:anywhere]">
+        <Mono size="sm" variant="vin" className="mt-1 block text-white/70 [overflow-wrap:anywhere]">
           {hasVin(vehicle)
             ? vehicle.vin
             : vehicle.identifier

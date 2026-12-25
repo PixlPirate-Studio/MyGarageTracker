@@ -23,6 +23,7 @@ class VehicleStatistics(BaseModel):
     """Statistics for a single vehicle"""
 
     vin: str
+    license_plate: str | None = None
     year: int | None = None
     make: str | None = None
     model: str | None = None
@@ -129,6 +130,8 @@ class FleetHealth(BaseModel):
     year: int
     spent_this_year: Decimal
     next_due: FleetNextDue | None = None
+    #: The next reminder for each vehicle (the garage cards' "Next up").
+    next_due_by_vehicle: list[FleetNextDue] | None = None
 
 
 class DashboardResponse(BaseModel):

@@ -257,6 +257,223 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/app/codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Pair Code
+         * @description A one-time code for the website to show as a QR code (10 minutes).
+         */
+        post: operations["make_pair_code_api_app_codes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Devices
+         * @description Phones signed in to this account.
+         */
+        get: operations["my_devices_api_app_devices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/devices/{device_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Sign Out Device
+         * @description Sign a phone out. It has to sign in again to come back.
+         */
+        delete: operations["sign_out_device_api_app_devices__device_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * App Info
+         * @description What the app checks first: is this a GarageTracker server it can use?
+         */
+        get: operations["app_info_api_app_info_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite
+         * @description Invite a family member (admin). Makes their account if needed and a
+         *     one-time code their phone scans to join, so they never need a password.
+         */
+        post: operations["invite_api_app_invite_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * App Login
+         * @description Sign the app in with a username and password.
+         */
+        post: operations["app_login_api_app_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Family Members
+         * @description Everyone in the family: all active accounts for an admin, else the people you can see.
+         */
+        get: operations["family_members_api_app_members_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/pair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * App Pair
+         * @description Sign the app in with the one-time code from the website's QR code.
+         */
+        post: operations["app_pair_api_app_pair_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * App Session
+         * @description Trade the device key for a fresh session.
+         */
+        post: operations["app_session_api_app_session_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/arrival-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Rules */
+        get: operations["list_rules_api_arrival_rules_get"];
+        put?: never;
+        /** Make Rule */
+        post: operations["make_rule_api_arrival_rules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/arrival-rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Rule */
+        put: operations["change_rule_api_arrival_rules__rule_id__put"];
+        post?: never;
+        /** Delete Rule */
+        delete: operations["delete_rule_api_arrival_rules__rule_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/attachments/{attachment_id}": {
         parameters: {
             query?: never;
@@ -1226,6 +1443,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/circles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Circles */
+        get: operations["my_circles_api_circles_get"];
+        put?: never;
+        /** Create Circle */
+        post: operations["create_circle_api_circles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/circles/{circle_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rename Circle */
+        put: operations["rename_circle_api_circles__circle_id__put"];
+        post?: never;
+        /** Delete Circle */
+        delete: operations["delete_circle_api_circles__circle_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/circles/{circle_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Member */
+        post: operations["add_member_api_circles__circle_id__members_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/circles/{circle_id}/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Member
+         * @description Take someone out of a circle (or leave it yourself).
+         */
+        delete: operations["remove_member_api_circles__circle_id__members__user_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/country-profiles": {
         parameters: {
             query?: never;
@@ -1289,6 +1579,60 @@ export interface paths {
         get: operations["get_dashboard_api_dashboard_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/driving/family": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Family Week
+         * @description Everyone's driving for one week (Monday to Sunday), for the weekly report.
+         */
+        get: operations["family_week_api_driving_family_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/driving/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Driving Report */
+        get: operations["driving_report_api_driving_report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/driving/trips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save Drive */
+        post: operations["save_drive_api_driving_trips_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1852,6 +2196,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/home/family": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Home Family */
+        get: operations["home_family_api_home_family_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/home/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Home Settings */
+        get: operations["get_home_settings_api_home_settings_get"];
+        /** Set Home Settings */
+        put: operations["set_home_settings_api_home_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/home/sos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Home Sos */
+        get: operations["home_sos_api_home_sos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/import/vehicles/{vin}/def/csv": {
         parameters: {
             query?: never;
@@ -2360,6 +2756,82 @@ export interface paths {
          *     household, and this endpoint returns all of it verbatim.
          */
         post: operations["test_parse_insurance_pdf_api_insurance_test_parse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Items */
+        get: operations["list_items_api_items_get"];
+        put?: never;
+        /** Add Item */
+        post: operations["add_item_api_items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Item */
+        put: operations["change_item_api_items__item_id__put"];
+        post?: never;
+        /** Delete Item */
+        delete: operations["delete_item_api_items__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{item_id}/here": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Item Here
+         * @description Mark where an item was left (for items without a tracker).
+         */
+        post: operations["item_here_api_items__item_id__here_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{item_id}/tracker": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Item Tracker
+         * @description Make (or replace) the GPS tracker identifier for an item.
+         */
+        post: operations["item_tracker_api_items__item_id__tracker_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3396,6 +3868,286 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/nudges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Nudge */
+        post: operations["send_nudge_api_nudges_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/nudges/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Nudges
+         * @description Nudges sent to you that you haven't seen yet (newest last).
+         */
+        get: operations["my_nudges_api_nudges_inbox_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/nudges/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Nudges Seen */
+        post: operations["nudges_seen_api_nudges_seen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Pets */
+        get: operations["list_pets_api_pets_get"];
+        put?: never;
+        /** Add Pet */
+        post: operations["add_pet_api_pets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pets/{pet_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Pet */
+        put: operations["change_pet_api_pets__pet_id__put"];
+        post?: never;
+        /** Delete Pet */
+        delete: operations["delete_pet_api_pets__pet_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pets/{pet_id}/found": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pet Found */
+        post: operations["pet_found_api_pets__pet_id__found_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pets/{pet_id}/lost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pet Lost
+         * @description Tell the family a pet is lost, with where it was last seen.
+         */
+        post: operations["pet_lost_api_pets__pet_id__lost_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pets/{pet_id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Pet Photo */
+        get: operations["get_pet_photo_api_pets__pet_id__photo_get"];
+        put?: never;
+        /** Pet Photo */
+        post: operations["pet_photo_api_pets__pet_id__photo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pets/{pet_id}/routines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pet Routines */
+        get: operations["pet_routines_api_pets__pet_id__routines_get"];
+        put?: never;
+        /** Add Routine */
+        post: operations["add_routine_api_pets__pet_id__routines_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pets/{pet_id}/routines/{routine_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Routine */
+        put: operations["change_routine_api_pets__pet_id__routines__routine_id__put"];
+        post?: never;
+        /** Delete Routine */
+        delete: operations["delete_routine_api_pets__pet_id__routines__routine_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Places */
+        get: operations["list_places_api_places_get"];
+        put?: never;
+        /** Create Place */
+        post: operations["create_place_api_places_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Place Events
+         * @description Recent arrivals and departures of the vehicles you can see, newest first.
+         */
+        get: operations["list_place_events_api_places_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Spot Name
+         * @description A name for a spot: a saved place, else the business or street there.
+         *
+         *     Looked up by the server (OpenStreetMap), so browsers never send family
+         *     locations anywhere else. Remembered, and rate limited like the POI search.
+         */
+        get: operations["spot_name_api_places_name_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Place Suggestions
+         * @description Spots the family keeps going to that aren't saved places yet.
+         */
+        get: operations["place_suggestions_api_places_suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/{place_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Place */
+        put: operations["update_place_api_places__place_id__put"];
+        post?: never;
+        /** Delete Place */
+        delete: operations["delete_place_api_places__place_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/poi/geocode": {
         parameters: {
             query?: never;
@@ -3561,6 +4313,321 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/privacy/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Links */
+        get: operations["my_links_api_privacy_links_get"];
+        put?: never;
+        /**
+         * Make Link
+         * @description A link anyone can open to see where you are, until it expires.
+         */
+        post: operations["make_link_api_privacy_links_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/links/{link_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop Link */
+        delete: operations["stop_link_api_privacy_links__link_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Privacy */
+        get: operations["my_privacy_api_privacy_me_get"];
+        put?: never;
+        /**
+         * Change Privacy
+         * @description Pause sharing, or share only your area, for a while (or stop doing so).
+         */
+        post: operations["change_privacy_api_privacy_me_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/privacy/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who Looked
+         * @description Who looked at your location, newest first.
+         */
+        get: operations["who_looked_api_privacy_views_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profile/avatars/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Avatar */
+        get: operations["get_avatar_api_profile_avatars__user_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profile/marker-images/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Marker Image */
+        get: operations["get_marker_image_api_profile_marker_images__user_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profile/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get My Profile */
+        get: operations["get_my_profile_api_profile_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profile/me/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload My Avatar */
+        post: operations["upload_my_avatar_api_profile_me_avatar_post"];
+        /** Delete My Avatar */
+        delete: operations["delete_my_avatar_api_profile_me_avatar_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profile/me/marker": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update My Marker */
+        put: operations["update_my_marker_api_profile_me_marker_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profile/me/marker-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload My Marker Image
+         * @description Your own map icon: a picture just for the map, separate from your photo.
+         *
+         *     Transparent PNGs keep their transparency. Turns the "My own icon" marker on.
+         */
+        post: operations["upload_my_marker_image_api_profile_me_marker_image_post"];
+        /** Delete My Marker Image */
+        delete: operations["delete_my_marker_image_api_profile_me_marker_image_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profile/me/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update My Name
+         * @description Change the name others see. Your login (username) is not touched.
+         */
+        put: operations["update_my_name_api_profile_me_name_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profile/me/sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update My Sharing
+         * @description Turn sharing your location with everyone else on this server on or off.
+         */
+        put: operations["update_my_sharing_api_profile_me_sharing_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profile/me/trackers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Trackers
+         * @description Every phone tracker you carry, whether or not it's on a vehicle.
+         */
+        get: operations["list_my_trackers_api_profile_me_trackers_get"];
+        put?: never;
+        /**
+         * Create My Tracker
+         * @description A phone tracker for you, not tied to a vehicle.
+         */
+        post: operations["create_my_tracker_api_profile_me_trackers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profile/me/trackers/{device_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete My Tracker
+         * @description Remove one of your own phone trackers that isn't on a vehicle.
+         */
+        delete: operations["delete_my_tracker_api_profile_me_trackers__device_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profile/me/trackers/{device_id}/vehicle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set My Tracker Vehicle
+         * @description Let your phone also move a vehicle, only while you're driving it.
+         *
+         *     You always show on the map as yourself; the vehicle only follows while
+         *     the phone is moving at driving speed. Null stops it moving any vehicle.
+         */
+        put: operations["set_my_tracker_vehicle_api_profile_me_trackers__device_id__vehicle_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profile/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List People
+         * @description Everyone with an active account, for picking who carries a phone tracker.
+         */
+        get: operations["list_people_api_profile_people_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/quick-entry/vehicles": {
         parameters: {
             query?: never;
@@ -3667,6 +4734,119 @@ export interface paths {
          *     pointing at it.
          */
         patch: operations["rename_reminder_pack_api_reminder_packs__pack_id__patch"];
+        trace?: never;
+    };
+    "/api/safety/checkin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check In */
+        post: operations["check_in_api_safety_checkin_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/safety/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recent Events */
+        get: operations["recent_events_api_safety_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/safety/events/{event_id}/ok": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Im Ok
+         * @description End your own SOS or crash alert, and tell everyone you're OK.
+         */
+        post: operations["im_ok_api_safety_events__event_id__ok_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/safety/ring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ring Phone
+         * @description Ring someone's phone: their GarageTracker app plays a loud alert, and the
+         *     family's alert service sends it too.
+         */
+        post: operations["ring_phone_api_safety_ring_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/safety/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Safety Settings */
+        get: operations["get_safety_settings_api_safety_settings_get"];
+        /**
+         * Set Safety Settings
+         * @description Server-wide alert settings (admins, when sign-in is on).
+         */
+        put: operations["set_safety_settings_api_safety_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/safety/sos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Sos */
+        post: operations["send_sos_api_safety_sos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/search": {
@@ -4033,6 +5213,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/share/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shared Location
+         * @description What a guest link shows. No sign-in: the link itself is the key.
+         */
+        get: operations["shared_location_api_share__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/supplies": {
         parameters: {
             query?: never;
@@ -4219,6 +5419,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tracking/browser-ping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Browser Ping
+         * @description Record this browser's GPS fix for a vehicle. Meant for testing the map.
+         */
+        post: operations["browser_ping_api_tracking_browser_ping_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tracking/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get History
+         * @description One vehicle's (or one person's) route for a day, with stops, totals and place events.
+         */
+        get: operations["get_history_api_tracking_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tracking/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Live Positions
+         * @description Latest known position of every vehicle the caller can see.
+         */
+        get: operations["get_live_positions_api_tracking_live_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/livelink/ingest": {
         parameters: {
             query?: never;
@@ -4281,6 +5541,54 @@ export interface paths {
          * @description Accept POST (query string and/or form body) for robustness; Torque itself uses GET.
          */
         post: operations["torque_ingest_post_api_v1_torque__token__upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/traccar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Traccar Ingest Get
+         * @description OsmAnd protocol over GET: everything in the query string.
+         */
+        get: operations["traccar_ingest_get_api_v1_traccar_get"];
+        put?: never;
+        /**
+         * Traccar Ingest Post
+         * @description OsmAnd protocol over POST: query string, form body, or JSON body.
+         */
+        post: operations["traccar_ingest_post_api_v1_traccar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/traccar/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Traccar Ingest Get
+         * @description OsmAnd protocol over GET: everything in the query string.
+         */
+        get: operations["traccar_ingest_get_api_v1_traccar__get"];
+        put?: never;
+        /**
+         * Traccar Ingest Post
+         * @description OsmAnd protocol over POST: query string, form body, or JSON body.
+         */
+        post: operations["traccar_ingest_post_api_v1_traccar__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6091,6 +7399,45 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/vehicles/{vin}/phone-trackers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Phone Trackers */
+        get: operations["list_phone_trackers_api_vehicles__vin__phone_trackers_get"];
+        put?: never;
+        /** Create Phone Tracker */
+        post: operations["create_phone_tracker_api_vehicles__vin__phone_trackers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicles/{vin}/phone-trackers/{device_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Phone Tracker */
+        delete: operations["delete_phone_tracker_api_vehicles__vin__phone_trackers__device_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Phone Tracker Driver
+         * @description Change who carries a phone tracker.
+         */
+        patch: operations["update_phone_tracker_driver_api_vehicles__vin__phone_trackers__device_id__patch"];
         trace?: never;
     };
     "/api/vehicles/{vin}/photos": {
@@ -8576,6 +9923,78 @@ export interface components {
              */
             severity: "warning" | "critical";
         };
+        /** AppDeviceOut */
+        AppDeviceOut: {
+            /** Created At */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Name */
+            name: string;
+        };
+        /** AppInfo */
+        AppInfo: {
+            /** Api Version */
+            api_version: number;
+            /** App */
+            app: string;
+            /** Auth Mode */
+            auth_mode: string;
+            /** Server Version */
+            server_version: string;
+            /** Sign In Ready */
+            sign_in_ready: boolean;
+        };
+        /** AppLogin */
+        AppLogin: {
+            /**
+             * Device Name
+             * @default iPhone
+             */
+            device_name: string;
+            /** Password */
+            password: string;
+            /** Username */
+            username: string;
+        };
+        /** AppPair */
+        AppPair: {
+            /** Code */
+            code: string;
+            /**
+             * Device Name
+             * @default iPhone
+             */
+            device_name: string;
+        };
+        /** AppSession */
+        AppSession: {
+            /** Access Token */
+            access_token: string;
+            /** Csrf Token */
+            csrf_token: string;
+            /** Expires In */
+            expires_in: number;
+            /** User Id */
+            user_id: number;
+            /** Username */
+            username: string;
+        };
+        /** AppSessionRequest */
+        AppSessionRequest: {
+            /** Device Key */
+            device_key: string;
+        };
+        /** AppSignedIn */
+        AppSignedIn: {
+            /** Device Id */
+            device_id: number;
+            /** Device Key */
+            device_key: string;
+            session: components["schemas"]["AppSession"];
+        };
         /**
          * ApplyPackPreview
          * @description The plan for one pack on one vehicle.
@@ -8611,6 +10030,51 @@ export interface components {
             } | null;
             /** Pack Id */
             pack_id: string;
+        };
+        /** ArrivalRuleIn */
+        ArrivalRuleIn: {
+            /**
+             * Days
+             * @default 1111100
+             */
+            days: string;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Kind
+             * @default arrive_by
+             */
+            kind: string;
+            /** Minute */
+            minute: number;
+            /** Place Id */
+            place_id: number;
+            /** User Id */
+            user_id: number;
+        };
+        /** ArrivalRuleOut */
+        ArrivalRuleOut: {
+            /** Days */
+            days: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Minute */
+            minute: number;
+            /** Person Name */
+            person_name: string;
+            /** Place Id */
+            place_id: number;
+            /** Place Name */
+            place_name: string;
+            /** User Id */
+            user_id: number;
         };
         /** AssistantCitation */
         AssistantCitation: {
@@ -9064,6 +10528,11 @@ export interface components {
             /** File */
             file: string;
         };
+        /** Body_pet_photo_api_pets__pet_id__photo_post */
+        Body_pet_photo_api_pets__pet_id__photo_post: {
+            /** File */
+            file: string;
+        };
         /** Body_test_parse_insurance_pdf_api_insurance_test_parse_post */
         Body_test_parse_insurance_pdf_api_insurance_test_parse_post: {
             /** File */
@@ -9089,6 +10558,16 @@ export interface components {
             file: string;
             /** Title */
             title: string;
+        };
+        /** Body_upload_my_avatar_api_profile_me_avatar_post */
+        Body_upload_my_avatar_api_profile_me_avatar_post: {
+            /** File */
+            file: string;
+        };
+        /** Body_upload_my_marker_image_api_profile_me_marker_image_post */
+        Body_upload_my_marker_image_api_profile_me_marker_image_post: {
+            /** File */
+            file: string;
         };
         /** Body_upload_receipt_api_supplies__supply_id__purchases__purchase_id__receipt_post */
         Body_upload_receipt_api_supplies__supply_id__purchases__purchase_id__receipt_post: {
@@ -9474,6 +10953,21 @@ export interface components {
              */
             wheel_layout: "four" | "two" | "trike_2f1r" | "trike_1f2r" | "dually" | "none";
         };
+        /** BrowserPing */
+        BrowserPing: {
+            /** Altitude */
+            altitude?: number | null;
+            /** Heading */
+            heading?: number | null;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Speed Ms */
+            speed_ms?: number | null;
+            /** Vin */
+            vin: string;
+        };
         /**
          * CalendarEvent
          * @description Schema for a calendar event.
@@ -9668,6 +11162,57 @@ export interface components {
              * @default 0.00
              */
             period2_value: string;
+        };
+        /** CheckInIn */
+        CheckInIn: {
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+        };
+        /** CircleIn */
+        CircleIn: {
+            /** Ends At */
+            ends_at?: string | null;
+            /** Name */
+            name: string;
+            /** Sharing */
+            sharing?: string | null;
+        };
+        /** CircleMemberIn */
+        CircleMemberIn: {
+            /** User Id */
+            user_id: number;
+        };
+        /** CircleMemberOut */
+        CircleMemberOut: {
+            /** Avatar Url */
+            avatar_url?: string | null;
+            /** Name */
+            name: string;
+            /** User Id */
+            user_id: number;
+        };
+        /** CircleOut */
+        CircleOut: {
+            /** Ends At */
+            ends_at?: string | null;
+            /** Id */
+            id: number;
+            /** Members */
+            members: components["schemas"]["CircleMemberOut"][];
+            /** Name */
+            name: string;
+            /**
+             * Sharing
+             * @default full
+             */
+            sharing: string;
         };
         /** ComplianceResponse */
         ComplianceResponse: {
@@ -10481,6 +12026,84 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** DriveIn */
+        DriveIn: {
+            /** Client Id */
+            client_id: string;
+            /** Distance Km */
+            distance_km: number;
+            /**
+             * Ended At
+             * Format: date-time
+             */
+            ended_at: string;
+            /**
+             * Hard Brakes
+             * @default 0
+             */
+            hard_brakes: number;
+            /**
+             * Max Speed Kmh
+             * @default 0
+             */
+            max_speed_kmh: number;
+            /**
+             * Phone Seconds
+             * @default 0
+             */
+            phone_seconds: number;
+            /**
+             * Rapid Accels
+             * @default 0
+             */
+            rapid_accels: number;
+            /**
+             * Score
+             * @default 100
+             */
+            score: number;
+            /**
+             * Speeding Seconds
+             * @default 0
+             */
+            speeding_seconds: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Vin */
+            vin?: string | null;
+        };
+        /** DriveOut */
+        DriveOut: {
+            /** Distance Km */
+            distance_km: number;
+            /**
+             * Ended At
+             * Format: date-time
+             */
+            ended_at: string;
+            /** Hard Brakes */
+            hard_brakes: number;
+            /** Id */
+            id: number;
+            /** Max Speed Kmh */
+            max_speed_kmh: number;
+            /** Phone Seconds */
+            phone_seconds: number;
+            /** Rapid Accels */
+            rapid_accels: number;
+            /** Score */
+            score: number;
+            /** Speeding Seconds */
+            speeding_seconds: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+        };
         /**
          * DriveSessionDetailResponse
          * @description Schema for detailed session response with telemetry summary.
@@ -10756,6 +12379,95 @@ export interface components {
             vin: string;
         };
         /**
+         * Driver
+         * @description A person as the map and the vehicle tiles show them.
+         */
+        Driver: {
+            /** Avatar Url */
+            avatar_url?: string | null;
+            /** Marker Color */
+            marker_color?: string | null;
+            /**
+             * Marker Icon
+             * @default auto
+             */
+            marker_icon: string;
+            /** Marker Image Url */
+            marker_image_url?: string | null;
+            /**
+             * Marker Style
+             * @default icon
+             */
+            marker_style: string;
+            /** Name */
+            name: string;
+            /** Seen At */
+            seen_at?: string | null;
+            /** User Id */
+            user_id: number;
+        };
+        /** DriverProfile */
+        DriverProfile: {
+            /**
+             * Account Name
+             * @default
+             */
+            account_name: string;
+            /** Avatar Url */
+            avatar_url?: string | null;
+            /** Display Name */
+            display_name?: string | null;
+            /**
+             * Is Admin
+             * @default false
+             */
+            is_admin: boolean;
+            /** Marker Color */
+            marker_color?: string | null;
+            /** Marker Icon */
+            marker_icon: string;
+            /** Marker Image Url */
+            marker_image_url?: string | null;
+            /** Marker Style */
+            marker_style: string;
+            /** Name */
+            name: string;
+            /**
+             * Share Location
+             * @default true
+             */
+            share_location: boolean;
+            /** User Id */
+            user_id: number;
+        };
+        /** DrivingReport */
+        DrivingReport: {
+            /** Days */
+            days: number;
+            /** Distance Km */
+            distance_km: number;
+            /** Drives */
+            drives: number;
+            /** Hard Brakes */
+            hard_brakes: number;
+            /** Max Speed Kmh */
+            max_speed_kmh: number;
+            /** Name */
+            name: string;
+            /** Phone Seconds */
+            phone_seconds: number;
+            /** Rapid Accels */
+            rapid_accels: number;
+            /** Recent */
+            recent: components["schemas"]["DriveOut"][];
+            /** Score */
+            score: number | null;
+            /** Speeding Seconds */
+            speeding_seconds: number;
+            /** User Id */
+            user_id: number;
+        };
+        /**
          * DuplicateGroup
          * @description Pending reminders that share a maintenance type.
          */
@@ -10945,6 +12657,62 @@ export interface components {
             /** Total Vehicles */
             total_vehicles: number;
         };
+        /** FamilyDriver */
+        FamilyDriver: {
+            /** Avatar Url */
+            avatar_url?: string | null;
+            /** Distance Km */
+            distance_km: number;
+            /** Drives */
+            drives: number;
+            /** Hard Brakes */
+            hard_brakes: number;
+            /** Max Speed Kmh */
+            max_speed_kmh: number;
+            /** Name */
+            name: string;
+            /** Phone Seconds */
+            phone_seconds: number;
+            /** Rapid Accels */
+            rapid_accels: number;
+            /** Score */
+            score: number | null;
+            /** Speeding Seconds */
+            speeding_seconds: number;
+            /** User Id */
+            user_id: number;
+        };
+        /** FamilyMember */
+        FamilyMember: {
+            /** Avatar Url */
+            avatar_url?: string | null;
+            /**
+             * Is Admin
+             * @default false
+             */
+            is_admin: boolean;
+            /**
+             * Is You
+             * @default false
+             */
+            is_you: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Phones
+             * @default 0
+             */
+            phones: number;
+            /** Role */
+            role?: string | null;
+            /**
+             * Share Location
+             * @default true
+             */
+            share_location: boolean;
+            /** User Id */
+            user_id: number;
+        };
         /**
          * FamilyMemberData
          * @description Family member data for dashboard.
@@ -11034,6 +12802,32 @@ export interface components {
             vin: string;
             /** Year */
             year?: number | null;
+        };
+        /** FamilyWeek */
+        FamilyWeek: {
+            /** Distance Km */
+            distance_km: number;
+            /** Drives */
+            drives: number;
+            /** Hard Brakes */
+            hard_brakes: number;
+            /** People */
+            people: components["schemas"]["FamilyDriver"][];
+            /** Phone Seconds */
+            phone_seconds: number;
+            /** Rapid Accels */
+            rapid_accels: number;
+            /** Speeding Seconds */
+            speeding_seconds: number;
+            /** Top Speed Kmh */
+            top_speed_kmh: number;
+            /** Top Speed User Id */
+            top_speed_user_id: number | null;
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
         };
         /**
          * FinancingRecordCreate
@@ -11239,6 +13033,8 @@ export interface components {
          */
         FleetHealth: {
             next_due?: components["schemas"]["FleetNextDue"] | null;
+            /** Next Due By Vehicle */
+            next_due_by_vehicle?: components["schemas"]["FleetNextDue"][] | null;
             /** Overdue Count */
             overdue_count: number;
             /** Spent This Year */
@@ -12391,6 +14187,159 @@ export interface components {
             /** Period Id */
             period_id: number;
         };
+        /** HistoryPoint */
+        HistoryPoint: {
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Speed Kmh */
+            speed_kmh?: number | null;
+            /**
+             * Timestamp
+             * Format: date-time
+             */
+            timestamp: string;
+        };
+        /** HistoryResponse */
+        HistoryResponse: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Distance Km
+             * @default 0
+             */
+            distance_km: number;
+            /** Events */
+            events?: components["schemas"]["PlaceEventOut"][];
+            /**
+             * Moving Seconds
+             * @default 0
+             */
+            moving_seconds: number;
+            /** Points */
+            points?: components["schemas"]["HistoryPoint"][];
+            /** Stops */
+            stops?: components["schemas"]["HistoryStop"][];
+            /** Top Speed Kmh */
+            top_speed_kmh?: number | null;
+            /** User Id */
+            user_id?: number | null;
+            /** Vin */
+            vin?: string | null;
+        };
+        /** HistoryStop */
+        HistoryStop: {
+            /**
+             * Ended At
+             * Format: date-time
+             */
+            ended_at: string;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Place Name */
+            place_name?: string | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+        };
+        /** HomeAlert */
+        HomeAlert: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Latitude */
+            latitude: number | null;
+            /** Longitude */
+            longitude: number | null;
+            /** Message */
+            message: string;
+            /** Name */
+            name: string;
+            /** User Id */
+            user_id: number;
+        };
+        /** HomeFamily */
+        HomeFamily: {
+            /** Alerts */
+            alerts: components["schemas"]["HomeAlert"][];
+            /** People */
+            people: components["schemas"]["HomePerson"][];
+            /** Sos Active */
+            sos_active: boolean;
+            /** State */
+            state: number;
+        };
+        /** HomePerson */
+        HomePerson: {
+            /**
+             * Approximate
+             * @default false
+             */
+            approximate: boolean;
+            /** At Place */
+            at_place?: string | null;
+            /** Avatar Url */
+            avatar_url?: string | null;
+            /** Battery Pct */
+            battery_pct?: number | null;
+            /** First Name */
+            first_name: string;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Marker Color */
+            marker_color?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Sos
+             * @default false
+             */
+            sos: boolean;
+            /** Speed Kmh */
+            speed_kmh?: number | null;
+            /**
+             * Updated
+             * Format: date-time
+             */
+            updated: string;
+            /** User Id */
+            user_id: number;
+        };
+        /** HomeSOS */
+        HomeSOS: {
+            /** Active */
+            active: boolean;
+            /** Message */
+            message: string;
+            /** Names */
+            names: string[];
+            /** State */
+            state: number;
+        };
+        /** HomeSettings */
+        HomeSettings: {
+            /**
+             * Webhook Url
+             * @default
+             */
+            webhook_url: string;
+        };
         /**
          * HoursAccumulatedDataPoint
          * @description Single (date, engine_hours) reading from ``hours_records`` history.
@@ -13018,6 +14967,75 @@ export interface components {
             /** Interval Months */
             interval_months?: number | null;
         };
+        /** Invite */
+        Invite: {
+            /** Code */
+            code: string;
+            /** Expires In */
+            expires_in: number;
+            /** Name */
+            name: string;
+            /** User Id */
+            user_id: number;
+        };
+        /** InviteIn */
+        InviteIn: {
+            /** Name */
+            name?: string | null;
+            /** Role */
+            role?: string | null;
+            /** User Id */
+            user_id?: number | null;
+        };
+        /** ItemIn */
+        ItemIn: {
+            /**
+             * Icon
+             * @default other
+             */
+            icon: string;
+            /** Name */
+            name: string;
+        };
+        /** ItemOut */
+        ItemOut: {
+            /** Battery Pct */
+            battery_pct?: number | null;
+            /**
+             * Has Tracker
+             * @default false
+             */
+            has_tracker: boolean;
+            /** Icon */
+            icon: string;
+            /** Id */
+            id: number;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /** Name */
+            name: string;
+            /** Seen At */
+            seen_at?: string | null;
+        };
+        /** ItemSpot */
+        ItemSpot: {
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+        };
+        /**
+         * ItemTracker
+         * @description How to set up a GPS tracker for an item. Shown once.
+         */
+        ItemTracker: {
+            /** Identifier */
+            identifier: string;
+            /** Server Url */
+            server_url: string;
+        };
         /**
          * LastLocationResponse
          * @description Schema for GET .../livelink/location/last.
@@ -13597,6 +15615,105 @@ export interface components {
             telemetry_retention_days?: number | null;
         };
         /**
+         * LivePerson
+         * @description A person's own latest position (their phone), Life360-style.
+         */
+        LivePerson: {
+            /**
+             * Approximate
+             * @default false
+             */
+            approximate: boolean;
+            /** At Place */
+            at_place?: string | null;
+            /** Battery Pct */
+            battery_pct?: number | null;
+            driver: components["schemas"]["Driver"];
+            /** In Vin */
+            in_vin?: string | null;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /**
+             * Paused
+             * @default false
+             */
+            paused: boolean;
+            /** Paused Until */
+            paused_until?: string | null;
+            /** Speed Kmh */
+            speed_kmh?: number | null;
+            /**
+             * Timestamp
+             * Format: date-time
+             */
+            timestamp: string;
+        };
+        /** LivePosition */
+        LivePosition: {
+            /** At Place */
+            at_place?: string | null;
+            driver?: components["schemas"]["Driver"] | null;
+            /** Heading */
+            heading?: number | null;
+            /**
+             * Is Shared
+             * @default false
+             */
+            is_shared: boolean;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Make */
+            make?: string | null;
+            /** Model */
+            model?: string | null;
+            /** Nickname */
+            nickname: string;
+            /** Phone Battery Pct */
+            phone_battery_pct?: number | null;
+            /** Source */
+            source: string;
+            /** Speed Kmh */
+            speed_kmh?: number | null;
+            /**
+             * Timestamp
+             * Format: date-time
+             */
+            timestamp: string;
+            /** Vehicle Photo Url */
+            vehicle_photo_url?: string | null;
+            /** Vehicle Type */
+            vehicle_type?: ("Car" | "Truck" | "SUV" | "Motorcycle" | "ATV" | "RV" | "Trailer" | "FifthWheel" | "TravelTrailer" | "Electric" | "Hybrid" | "Boat" | "UTV" | "Snowmobile" | "Bicycle" | "EBike" | "Tractor" | "Mower" | "Generator" | "SmallEngine" | "Attachment" | "Equipment") | null;
+            /** Vin */
+            vin: string;
+            /** Year */
+            year?: number | null;
+        };
+        /** LivePositionsResponse */
+        LivePositionsResponse: {
+            /** Drivers */
+            drivers?: {
+                [key: string]: components["schemas"]["Driver"];
+            };
+            /** People */
+            people?: components["schemas"]["LivePerson"][];
+            /** Positions */
+            positions?: components["schemas"]["LivePosition"][];
+            /**
+             * Server Time
+             * Format: date-time
+             */
+            server_time: string;
+            /**
+             * Vehicles Without Location
+             * @default 0
+             */
+            vehicles_without_location: number;
+        };
+        /**
          * LiveSensor
          * @description One preset sensor on this vehicle (a propane tank), drawn as its own card.
          *
@@ -13754,6 +15871,22 @@ export interface components {
              */
             enabled: boolean;
         };
+        /** LocationViewOut */
+        LocationViewOut: {
+            /** Avatar Url */
+            avatar_url?: string | null;
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
+            /** Name */
+            name: string;
+            /** Times */
+            times: number;
+            /** User Id */
+            user_id: number;
+        };
         /**
          * LoginRequest
          * @description Login request schema.
@@ -13763,6 +15896,18 @@ export interface components {
             password: string;
             /** Username */
             username: string;
+        };
+        /** LostIn */
+        LostIn: {
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
         };
         /**
          * MQTTSettingsResponse
@@ -14059,6 +16204,25 @@ export interface components {
             /** Label */
             label: string;
         };
+        /** MarkerUpdate */
+        MarkerUpdate: {
+            /**
+             * Marker Color
+             * @description #rrggbb, or null for automatic
+             */
+            marker_color?: string | null;
+            /**
+             * Marker Icon
+             * @default auto
+             * @enum {string}
+             */
+            marker_icon: "auto" | "car" | "truck" | "suv" | "motorcycle" | "van" | "bus" | "bicycle" | "walk";
+            /**
+             * Marker Style
+             * @enum {string}
+             */
+            marker_style: "photo" | "avatar" | "vehicle_photo" | "icon" | "custom";
+        };
         /**
          * MonthlyCostSummary
          * @description Monthly cost summary.
@@ -14215,6 +16379,46 @@ export interface components {
             /** Notes */
             notes?: string | null;
         };
+        /** MyTracker */
+        MyTracker: {
+            /** Device Id */
+            device_id: string;
+            /** Label */
+            label?: string | null;
+            /** Last Seen */
+            last_seen?: string | null;
+            /** Vehicle Name */
+            vehicle_name?: string | null;
+            /** Vin */
+            vin?: string | null;
+        };
+        /** MyTrackerCreate */
+        MyTrackerCreate: {
+            /** Label */
+            label?: string | null;
+        };
+        /** MyTrackerCreated */
+        MyTrackerCreated: {
+            /** Device Id */
+            device_id: string;
+            /** Identifier */
+            identifier: string;
+            /** Server Url */
+            server_url: string;
+        };
+        /** MyTrackerVehicle */
+        MyTrackerVehicle: {
+            /** Vin */
+            vin?: string | null;
+        };
+        /** NameUpdate */
+        NameUpdate: {
+            /**
+             * Display Name
+             * @description Blank or null to use the account name
+             */
+            display_name?: string | null;
+        };
         /**
          * NamedField
          * @description A user-named field: a suggested label or anything the user typed.
@@ -14351,6 +16555,33 @@ export interface components {
             date?: string | null;
             /** Title */
             title?: string | null;
+        };
+        /** NudgeIn */
+        NudgeIn: {
+            /** Kind */
+            kind: string;
+            /** To User Id */
+            to_user_id: number;
+        };
+        /** NudgeOut */
+        NudgeOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** From Avatar Url */
+            from_avatar_url?: string | null;
+            /** From Name */
+            from_name: string;
+            /** From User Id */
+            from_user_id: number;
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** To User Id */
+            to_user_id: number;
         };
         /**
          * OCRStatusResponse
@@ -15028,6 +17259,13 @@ export interface components {
             /** Untyped Candidates */
             untyped_candidates?: components["schemas"]["AnchorCandidate"][];
         };
+        /** PairCode */
+        PairCode: {
+            /** Code */
+            code: string;
+            /** Expires In */
+            expires_in: number;
+        };
         /**
          * ParserInfo
          * @description Schema for parser information.
@@ -15039,6 +17277,11 @@ export interface components {
             parser_class: string;
             /** Supported Makes */
             supported_makes: string[];
+        };
+        /** PeopleResponse */
+        PeopleResponse: {
+            /** People */
+            people?: components["schemas"]["Person"][];
         };
         /**
          * PeriodComparison
@@ -15116,6 +17359,150 @@ export interface components {
              */
             service_count_change: number;
         };
+        /** Person */
+        Person: {
+            /** Avatar Url */
+            avatar_url?: string | null;
+            /** Name */
+            name: string;
+            /** User Id */
+            user_id: number;
+        };
+        /** PetIn */
+        PetIn: {
+            /** Birthday */
+            birthday?: string | null;
+            /**
+             * Breed
+             * @default
+             */
+            breed: string;
+            /**
+             * Color
+             * @default
+             */
+            color: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Kind
+             * @default dog
+             */
+            kind: string;
+            /** Name */
+            name: string;
+            /**
+             * Sex
+             * @default
+             */
+            sex: string;
+            /** Weight Kg */
+            weight_kg?: number | null;
+        };
+        /** PetOut */
+        PetOut: {
+            /** Birthday */
+            birthday?: string | null;
+            /**
+             * Breed
+             * @default
+             */
+            breed: string;
+            /**
+             * Color
+             * @default
+             */
+            color: string;
+            /** Description */
+            description: string;
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Lost Latitude */
+            lost_latitude?: number | null;
+            /** Lost Longitude */
+            lost_longitude?: number | null;
+            /** Lost Since */
+            lost_since?: string | null;
+            /** Name */
+            name: string;
+            /** Photo Url */
+            photo_url?: string | null;
+            /**
+             * Sex
+             * @default
+             */
+            sex: string;
+            /** Weight Kg */
+            weight_kg?: number | null;
+        };
+        /** PhoneTracker */
+        PhoneTracker: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Device Id */
+            device_id: string;
+            /** Driver Name */
+            driver_name?: string | null;
+            /** Driver User Id */
+            driver_user_id?: number | null;
+            /** Label */
+            label?: string | null;
+            /** Last Seen */
+            last_seen?: string | null;
+            /**
+             * Vehicle Mode
+             * @default always
+             */
+            vehicle_mode: string;
+        };
+        /** PhoneTrackerCreate */
+        PhoneTrackerCreate: {
+            /** Driver User Id */
+            driver_user_id?: number | null;
+            /** Label */
+            label?: string | null;
+        };
+        /** PhoneTrackerCreateResponse */
+        PhoneTrackerCreateResponse: {
+            /** Device Id */
+            device_id: string;
+            /**
+             * Identifier
+             * @description Paste into Traccar Client's Device identifier (shown once)
+             */
+            identifier: string;
+            /** Label */
+            label?: string | null;
+            /**
+             * Server Url
+             * @description Paste into Traccar Client's Server URL
+             */
+            server_url: string;
+        };
+        /** PhoneTrackerDriverUpdate */
+        PhoneTrackerDriverUpdate: {
+            /** Driver User Id */
+            driver_user_id?: number | null;
+            /** Vehicle Mode */
+            vehicle_mode?: ("always" | "driving") | null;
+        };
+        /** PhoneTrackerListResponse */
+        PhoneTrackerListResponse: {
+            /** Livelink Enabled */
+            livelink_enabled: boolean;
+            /** Server Url */
+            server_url: string;
+            /** Trackers */
+            trackers?: components["schemas"]["PhoneTracker"][];
+        };
         /**
          * PhotoUpdate
          * @description Schema for updating photo
@@ -15125,6 +17512,89 @@ export interface components {
             caption?: string | null;
             /** Is Main */
             is_main?: boolean | null;
+        };
+        /** PlaceEventOut */
+        PlaceEventOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Driver Name */
+            driver_name?: string | null;
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Place Id */
+            place_id: number;
+            /** Place Name */
+            place_name: string;
+            /** User Id */
+            user_id?: number | null;
+            /** Vehicle Name */
+            vehicle_name?: string | null;
+            /** Vin */
+            vin?: string | null;
+        };
+        /** PlaceIn */
+        PlaceIn: {
+            /** Alert Days */
+            alert_days?: string | null;
+            /** Alert End Min */
+            alert_end_min?: number | null;
+            /** Alert Start Min */
+            alert_start_min?: number | null;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Name */
+            name: string;
+            /**
+             * Notify
+             * @default true
+             */
+            notify: boolean;
+            /**
+             * Radius M
+             * @default 150
+             */
+            radius_m: number;
+        };
+        /** PlaceOut */
+        PlaceOut: {
+            /** Alert Days */
+            alert_days?: string | null;
+            /** Alert End Min */
+            alert_end_min?: number | null;
+            /** Alert Start Min */
+            alert_start_min?: number | null;
+            /** Id */
+            id: number;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Name */
+            name: string;
+            /** Notify */
+            notify: boolean;
+            /** Radius M */
+            radius_m: number;
+            /** Vehicles Inside */
+            vehicles_inside?: string[];
+        };
+        /** PlaceSuggestion */
+        PlaceSuggestion: {
+            /** Days */
+            days: number;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Names */
+            names: string[];
         };
         /**
          * PolicyHistoryEntry
@@ -15374,6 +17844,50 @@ export interface components {
             suffix: string;
             /** Unit */
             unit: string | null;
+        };
+        /** PrivacyChange */
+        PrivacyChange: {
+            /** Minutes */
+            minutes: number;
+            /** What */
+            what: string;
+        };
+        /** PrivacyState */
+        PrivacyState: {
+            /** Approx Until */
+            approx_until?: string | null;
+            /**
+             * Approximate
+             * @default false
+             */
+            approximate: boolean;
+            /**
+             * Can Pause
+             * @default true
+             */
+            can_pause: boolean;
+            /**
+             * Can Share Area
+             * @default true
+             */
+            can_share_area: boolean;
+            /**
+             * Guest Links
+             * @default true
+             */
+            guest_links: boolean;
+            /**
+             * Paused
+             * @default false
+             */
+            paused: boolean;
+            /** Paused Until */
+            paused_until?: string | null;
+            /**
+             * View Log
+             * @default true
+             */
+            view_log: boolean;
         };
         /**
          * ProfileSource
@@ -16118,6 +18632,187 @@ export interface components {
         RenameReminderPackRequest: {
             /** Name */
             name: string;
+        };
+        /** RingIn */
+        RingIn: {
+            /** User Id */
+            user_id: number;
+        };
+        /** RoutineIn */
+        RoutineIn: {
+            /**
+             * Days
+             * @default 1111111
+             */
+            days: string;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Minute */
+            minute: number;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Title */
+            title: string;
+        };
+        /** RoutineOut */
+        RoutineOut: {
+            /** Days */
+            days: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Id */
+            id: number;
+            /** Minute */
+            minute: number;
+            /** Notes */
+            notes: string;
+            /** Pet Id */
+            pet_id: number;
+            /** Title */
+            title: string;
+        };
+        /** SafetyEventOut */
+        SafetyEventOut: {
+            /** Avatar Url */
+            avatar_url?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /** Message */
+            message: string;
+            /** Name */
+            name: string;
+            /** Resolved At */
+            resolved_at?: string | null;
+            /** User Id */
+            user_id: number;
+        };
+        /** SafetySettings */
+        SafetySettings: {
+            /**
+             * Notify Arrival Alerts
+             * @default true
+             */
+            notify_arrival_alerts: boolean;
+            /**
+             * Notify Drive Completed
+             * @default false
+             */
+            notify_drive_completed: boolean;
+            /**
+             * Notify Flights
+             * @default true
+             */
+            notify_flights: boolean;
+            /**
+             * Notify Inactivity
+             * @default true
+             */
+            notify_inactivity: boolean;
+            /**
+             * Notify Low Battery
+             * @default true
+             */
+            notify_low_battery: boolean;
+            /**
+             * Notify Pet Routines
+             * @default true
+             */
+            notify_pet_routines: boolean;
+            /**
+             * Notify Place Alerts
+             * @default true
+             */
+            notify_place_alerts: boolean;
+            /**
+             * Notify Safety Alerts
+             * @default true
+             */
+            notify_safety_alerts: boolean;
+            /**
+             * Notify Weather Alerts
+             * @default true
+             */
+            notify_weather_alerts: boolean;
+            /**
+             * Nudges Enabled
+             * @default true
+             */
+            nudges_enabled: boolean;
+            /**
+             * Privacy Allow Area
+             * @default true
+             */
+            privacy_allow_area: boolean;
+            /**
+             * Privacy Allow Pause
+             * @default true
+             */
+            privacy_allow_pause: boolean;
+            /**
+             * Privacy Guest Links
+             * @default true
+             */
+            privacy_guest_links: boolean;
+            /**
+             * Privacy View Log
+             * @default true
+             */
+            privacy_view_log: boolean;
+            /**
+             * Speed Alert Kmh
+             * @default 0
+             */
+            speed_alert_kmh: number;
+        };
+        /** SafetySettingsIn */
+        SafetySettingsIn: {
+            /** Notify Arrival Alerts */
+            notify_arrival_alerts?: boolean | null;
+            /** Notify Drive Completed */
+            notify_drive_completed?: boolean | null;
+            /** Notify Flights */
+            notify_flights?: boolean | null;
+            /** Notify Inactivity */
+            notify_inactivity?: boolean | null;
+            /** Notify Low Battery */
+            notify_low_battery: boolean;
+            /** Notify Pet Routines */
+            notify_pet_routines?: boolean | null;
+            /** Notify Place Alerts */
+            notify_place_alerts?: boolean | null;
+            /** Notify Safety Alerts */
+            notify_safety_alerts: boolean;
+            /** Notify Weather Alerts */
+            notify_weather_alerts?: boolean | null;
+            /** Nudges Enabled */
+            nudges_enabled?: boolean | null;
+            /** Privacy Allow Area */
+            privacy_allow_area?: boolean | null;
+            /** Privacy Allow Pause */
+            privacy_allow_pause?: boolean | null;
+            /** Privacy Guest Links */
+            privacy_guest_links?: boolean | null;
+            /** Privacy View Log */
+            privacy_view_log?: boolean | null;
+            /** Speed Alert Kmh */
+            speed_alert_kmh: number;
         };
         /**
          * SaveReminderPackRequest
@@ -17078,6 +19773,96 @@ export interface components {
             settings: components["schemas"]["SettingResponse"][];
             /** Total */
             total: number;
+        };
+        /** ShareLinkIn */
+        ShareLinkIn: {
+            /** Hours */
+            hours: number;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+        };
+        /** ShareLinkOut */
+        ShareLinkOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Id */
+            id: number;
+            /** Label */
+            label: string;
+            /** Path */
+            path?: string | null;
+        };
+        /** SharedLocation */
+        SharedLocation: {
+            /**
+             * Approximate
+             * @default false
+             */
+            approximate: boolean;
+            /** Avatar Url */
+            avatar_url?: string | null;
+            /** Battery Pct */
+            battery_pct?: number | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Paused
+             * @default false
+             */
+            paused: boolean;
+            /** Speed Kmh */
+            speed_kmh?: number | null;
+            /** Timestamp */
+            timestamp?: string | null;
+        };
+        /** SharingUpdate */
+        SharingUpdate: {
+            /** Share Location */
+            share_location: boolean;
+        };
+        /** SosIn */
+        SosIn: {
+            /**
+             * Kind
+             * @default sos
+             */
+            kind: string;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+        };
+        /** SpotName */
+        SpotName: {
+            /** Address */
+            address?: string | null;
+            /** Name */
+            name: string;
         };
         /**
          * SpotRentalBillingCreate
@@ -21147,6 +23932,8 @@ export interface components {
             latest_odometer_km?: string | null;
             /** Latest Service Date */
             latest_service_date?: string | null;
+            /** License Plate */
+            license_plate?: string | null;
             /** Main Photo Url */
             main_photo_url?: string | null;
             /** Make */
@@ -23042,6 +25829,364 @@ export interface operations {
             };
         };
     };
+    make_pair_code_api_app_codes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PairCode"];
+                };
+            };
+        };
+    };
+    my_devices_api_app_devices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppDeviceOut"][];
+                };
+            };
+        };
+    };
+    sign_out_device_api_app_devices__device_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    app_info_api_app_info_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppInfo"];
+                };
+            };
+        };
+    };
+    invite_api_app_invite_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invite"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    app_login_api_app_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppLogin"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppSignedIn"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    family_members_api_app_members_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FamilyMember"][];
+                };
+            };
+        };
+    };
+    app_pair_api_app_pair_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppPair"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppSignedIn"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    app_session_api_app_session_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppSession"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_rules_api_arrival_rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArrivalRuleOut"][];
+                };
+            };
+        };
+    };
+    make_rule_api_arrival_rules_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArrivalRuleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArrivalRuleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_rule_api_arrival_rules__rule_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArrivalRuleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArrivalRuleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_rule_api_arrival_rules__rule_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     delete_attachment_api_attachments__attachment_id__delete: {
         parameters: {
             query?: never;
@@ -24274,6 +27419,190 @@ export interface operations {
             };
         };
     };
+    my_circles_api_circles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CircleOut"][];
+                };
+            };
+        };
+    };
+    create_circle_api_circles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CircleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CircleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_circle_api_circles__circle_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                circle_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CircleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CircleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_circle_api_circles__circle_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                circle_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_member_api_circles__circle_id__members_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                circle_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CircleMemberIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CircleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_member_api_circles__circle_id__members__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                circle_id: number;
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CircleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_country_profiles_api_country_profiles_get: {
         parameters: {
             query?: never;
@@ -24341,6 +27670,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardResponse"];
+                };
+            };
+        };
+    };
+    family_week_api_driving_family_get: {
+        parameters: {
+            query?: {
+                weeks_ago?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FamilyWeek"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    driving_report_api_driving_report_get: {
+        parameters: {
+            query?: {
+                user_id?: number | null;
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrivingReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_drive_api_driving_trips_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -25171,6 +28596,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    home_family_api_home_family_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-API-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeFamily"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_home_settings_api_home_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeSettings"];
+                };
+            };
+        };
+    };
+    set_home_settings_api_home_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HomeSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    home_sos_api_home_sos_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-API-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeSOS"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -26118,6 +29658,189 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_items_api_items_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemOut"][];
+                };
+            };
+        };
+    };
+    add_item_api_items_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_item_api_items__item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_item_api_items__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    item_here_api_items__item_id__here_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemSpot"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    item_tracker_api_items__item_id__tracker_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemTracker"];
                 };
             };
             /** @description Validation Error */
@@ -27514,6 +31237,658 @@ export interface operations {
             };
         };
     };
+    send_nudge_api_nudges_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NudgeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NudgeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_nudges_api_nudges_inbox_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NudgeOut"][];
+                };
+            };
+        };
+    };
+    nudges_seen_api_nudges_seen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_pets_api_pets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PetOut"][];
+                };
+            };
+        };
+    };
+    add_pet_api_pets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_pet_api_pets__pet_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_pet_api_pets__pet_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pet_found_api_pets__pet_id__found_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pet_lost_api_pets__pet_id__lost_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LostIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_pet_photo_api_pets__pet_id__photo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pet_photo_api_pets__pet_id__photo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_pet_photo_api_pets__pet_id__photo_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pet_routines_api_pets__pet_id__routines_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_routine_api_pets__pet_id__routines_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoutineIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_routine_api_pets__pet_id__routines__routine_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pet_id: number;
+                routine_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoutineIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_routine_api_pets__pet_id__routines__routine_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pet_id: number;
+                routine_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_places_api_places_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceOut"][];
+                };
+            };
+        };
+    };
+    create_place_api_places_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_place_events_api_places_events_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceEventOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    spot_name_api_places_name_get: {
+        parameters: {
+            query: {
+                lat: number;
+                lon: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpotName"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    place_suggestions_api_places_suggestions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceSuggestion"][];
+                };
+            };
+        };
+    };
+    update_place_api_places__place_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                place_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_place_api_places__place_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                place_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     geocode_address_api_poi_geocode_get: {
         parameters: {
             query: {
@@ -27670,6 +32045,596 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_links_api_privacy_links_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareLinkOut"][];
+                };
+            };
+        };
+    };
+    make_link_api_privacy_links_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareLinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_link_api_privacy_links__link_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                link_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_privacy_api_privacy_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyState"];
+                };
+            };
+        };
+    };
+    change_privacy_api_privacy_me_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrivacyChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    who_looked_api_privacy_views_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationViewOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_avatar_api_profile_avatars__user_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_marker_image_api_profile_marker_images__user_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_my_profile_api_profile_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverProfile"];
+                };
+            };
+        };
+    };
+    upload_my_avatar_api_profile_me_avatar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_my_avatar_api_profile_me_avatar_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_my_avatar_api_profile_me_avatar_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverProfile"];
+                };
+            };
+        };
+    };
+    update_my_marker_api_profile_me_marker_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkerUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_my_marker_image_api_profile_me_marker_image_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_my_marker_image_api_profile_me_marker_image_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_my_marker_image_api_profile_me_marker_image_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverProfile"];
+                };
+            };
+        };
+    };
+    update_my_name_api_profile_me_name_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NameUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_my_sharing_api_profile_me_sharing_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharingUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverProfile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_my_trackers_api_profile_me_trackers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyTracker"][];
+                };
+            };
+        };
+    };
+    create_my_tracker_api_profile_me_trackers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyTrackerCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyTrackerCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_my_tracker_api_profile_me_trackers__device_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_my_tracker_vehicle_api_profile_me_trackers__device_id__vehicle_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyTrackerVehicle"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyTracker"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_people_api_profile_people_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeopleResponse"];
                 };
             };
         };
@@ -27883,6 +32848,220 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReminderPackDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_in_api_safety_checkin_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckInIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetyEventOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recent_events_api_safety_events_get: {
+        parameters: {
+            query?: {
+                hours?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetyEventOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    im_ok_api_safety_events__event_id__ok_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetyEventOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ring_phone_api_safety_ring_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetyEventOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_safety_settings_api_safety_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetySettings"];
+                };
+            };
+        };
+    };
+    set_safety_settings_api_safety_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafetySettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetySettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_sos_api_safety_sos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SosIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetyEventOut"];
                 };
             };
             /** @description Validation Error */
@@ -28432,6 +33611,37 @@ export interface operations {
             };
         };
     };
+    shared_location_api_share__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedLocation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_supplies_api_supplies_get: {
         parameters: {
             query?: {
@@ -28851,6 +34061,94 @@ export interface operations {
             };
         };
     };
+    browser_ping_api_tracking_browser_ping_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrowserPing"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_history_api_tracking_history_get: {
+        parameters: {
+            query: {
+                vin?: string | null;
+                /** @description A person instead of a vehicle */
+                user_id?: number | null;
+                /** @description The local day, YYYY-MM-DD */
+                date: string;
+                /** @description Minutes the viewer's clock is behind UTC (JS getTimezoneOffset) */
+                tz_offset_minutes?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_live_positions_api_tracking_live_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LivePositionsResponse"];
+                };
+            };
+        };
+    };
     ingest_wican_payload_api_v1_livelink_ingest_post: {
         parameters: {
             query?: never;
@@ -28944,6 +34242,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    traccar_ingest_get_api_v1_traccar_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    traccar_ingest_post_api_v1_traccar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    traccar_ingest_get_api_v1_traccar__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    traccar_ingest_post_api_v1_traccar__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };
@@ -31939,6 +37317,136 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_phone_trackers_api_vehicles__vin__phone_trackers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vin: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneTrackerListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_phone_tracker_api_vehicles__vin__phone_trackers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vin: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneTrackerCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneTrackerCreateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_phone_tracker_api_vehicles__vin__phone_trackers__device_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vin: string;
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_phone_tracker_driver_api_vehicles__vin__phone_trackers__device_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vin: string;
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneTrackerDriverUpdate"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {

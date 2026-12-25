@@ -11,12 +11,13 @@ import { QueryClientContext } from '@tanstack/react-query'
 import { publicSettingsQuery } from '../../hooks/queries/usePublicSettings'
 import type { PublicSetting } from '../../utils/publicUnitDefaults'
 import { isSettingOn } from '../../utils/settingSwitch'
-import { DESKTOP_NAV_ITEMS, MOBILE_MORE_ITEMS, MOBILE_NAV_ITEMS, type NavItem } from './navItems'
+import { DESKTOP_NAV_ITEMS, MOBILE_MORE_ITEMS, MOBILE_NAV_ITEMS, SIDE_NAV_GROUPS, type NavGroup, type NavItem } from './navItems'
 
 export interface NavItemLists {
   desktop: NavItem[]
   mobile: NavItem[]
   more: NavItem[]
+  groups: NavGroup[]
 }
 
 function useSuppliesEnabled(): boolean {
@@ -42,6 +43,7 @@ export function useNavItems(): NavItemLists {
       desktop: DESKTOP_NAV_ITEMS.filter(keep),
       mobile: MOBILE_NAV_ITEMS.filter(keep),
       more: MOBILE_MORE_ITEMS.filter(keep),
+      groups: SIDE_NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter(keep) })),
     }
   }, [showSupplies])
 }

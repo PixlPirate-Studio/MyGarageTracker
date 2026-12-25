@@ -184,6 +184,7 @@ async def calculate_vehicle_stats(
         identifier=vehicle.identifier,
         vehicle_type=vehicle.vehicle_type,  # pyright: ignore[reportArgumentType]  # lenient vocab reads the stored str
         main_photo_url=main_photo_url,
+        license_plate=vehicle.license_plate,
         usage_unit=vehicle.usage_unit,  # pyright: ignore[reportArgumentType]  # lenient vocab reads the stored str
         distance_unit=vehicle.distance_unit,  # pyright: ignore[reportArgumentType]  # lenient vocab reads the stored str
         current_hours=vehicle.current_hours,
@@ -395,6 +396,11 @@ async def calculate_fleet_health(
     spent_this_year = service_spent + fuel_spent + def_spent
 
     next_due = await _fleet_next_due(db, vins, vehicle_stats)
+    by_vehicle = []
+    for stats in vehicle_stats:
+        one = await _fleet_next_due(db, [stats.vin], [stats])
+        if one is not None:
+            by_vehicle.append(one)
 
     return FleetHealth(
         overdue_count=overdue_count,
@@ -402,6 +408,7 @@ async def calculate_fleet_health(
         year=year,
         spent_this_year=spent_this_year,
         next_due=next_due,
+        next_due_by_vehicle=by_vehicle,
     )
 
 

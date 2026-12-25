@@ -16,9 +16,9 @@ interface PageHeaderProps {
  */
 export default function PageHeader({ title, subtitle, actions }: PageHeaderProps) {
   return (
-    <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h1 className="text-[clamp(22px,3vw,32px)] font-extrabold tracking-[-.02em] text-text">
+        <h1 className="font-display text-[clamp(28px,3.4vw,40px)] font-bold tracking-[-.01em] text-text">
           {title}
         </h1>
         {subtitle ? <p className="mt-1 text-text-mute">{subtitle}</p> : null}

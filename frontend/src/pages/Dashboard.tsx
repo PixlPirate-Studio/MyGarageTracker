@@ -1,20 +1,18 @@
-import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
-import { Plus, Car as CarIcon, RefreshCw, ChevronDown, AlertCircle, Users, Archive, CheckSquare } from 'lucide-react'
-import VehicleStatisticsCard from '../components/VehicleStatisticsCard'
+import { Plus, Car as CarIcon, RefreshCw, ChevronDown, ChevronRight, AlertCircle, AlertTriangle, Users, Archive, CheckSquare, Bell, BarChart3, CheckCircle2, CalendarClock, Package, Wrench, Shield, BookUser } from 'lucide-react'
+import GarageCard from './garage/GarageCard'
+import { useCurrencyPreference } from '../hooks/useCurrencyPreference'
+import { formatDateForDisplay } from '../utils/dateUtils'
 import { VehicleUnitScope } from '../contexts/VehicleUnitScope'
 import ExternalVehicleCard from '../components/ExternalVehicleCard'
 import ExternalVehicleModal from '../components/modals/ExternalVehicleModal'
 import BulkArchiveModal from '../components/modals/BulkArchiveModal'
 import VehicleWizard from '../components/VehicleWizard'
-import FleetHealthStrip from '../components/FleetHealthStrip'
 
-// GarageTracker: live map banner. Lazy so Leaflet stays out of the main bundle.
-const LiveMapBanner = lazy(() => import('../components/maps/LiveMapBanner'))
-const SafetyBanner = lazy(() => import('../components/safety/SafetyBanner'))
-import { PageHeader, Dropdown, Button, EmptyState, Card } from '../components/ui'
+import { Dropdown, Button, EmptyState, Card } from '../components/ui'
 import type { DropdownItem } from '../components/ui'
 import type { DashboardResponse, VehicleStatistics } from '../types/dashboard'
 import type { ExternalVehicle } from '../types/externalVehicle'
@@ -28,7 +26,7 @@ import { DASHBOARD_SORT_OPTIONS, type DashboardSort } from '../constants/dashboa
 
 // One class for all three card grids. min() lets a card shrink below 340 on a
 // phone narrower than 372, or the page scrolls sideways.
-const CARD_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(340px,100%),1fr))] gap-[22px]'
+const CARD_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(360px,100%),1fr))] gap-6'
 
 function sortVehicles(vehicles: VehicleStatistics[], sortBy: DashboardSort): VehicleStatistics[] {
   return [...vehicles].sort((a, b) => {
@@ -72,6 +70,7 @@ export default function Dashboard() {
   const [showBulkArchive, setShowBulkArchive] = useState(false)
 
   const queryClient = useQueryClient()
+  const { formatCurrency } = useCurrencyPreference()
 
   const tRef = useRef(t)
   useEffect(() => {
@@ -185,48 +184,61 @@ export default function Dashboard() {
     })
   }
 
+  const fleet = dashboard?.fleet_health
+  const nextByVin = new Map((fleet?.next_due_by_vehicle ?? []).map((n) => [n.vin, n]))
+  const spent = fleet ? parseFloat(fleet.spent_this_year) : 0
+  const monthsSoFar = Math.max(1, (Date.now() - new Date(new Date().getFullYear(), 0, 1).getTime()) / (30.44 * 86_400_000))
+
   return (
     <>
-      <div className="container mx-auto px-4 py-8">
-        <PageHeader
-          title={t('dashboard.title')}
-          actions={
-            <>
-              {showSort && (
-                <Dropdown
-                  label={t('dashboard.sortVehicles')}
-                  // GarageTracker: open rightwards. On a phone the button sits at
-                  // the left edge, and a right-aligned menu ran off the screen.
-                  align="left"
-                  items={sortItems}
-                  trigger={
-                    <>
-                      {t('dashboard.sortTrigger', { label: sortLabel })}
-                      <ChevronDown aria-hidden="true" className="h-4 w-4" />
-                    </>
-                  }
-                />
-              )}
-              {ownedCount > 1 && (
-                <Button
-                  variant="secondary"
-                  icon={selectMode ? CheckSquare : Archive}
-                  onClick={toggleSelectMode}
-                >
-                  {selectMode ? t('dashboard.cancelSelect') : t('dashboard.selectVehicles')}
-                </Button>
-              )}
-              {selectMode && selectedVins.size > 0 && (
-                <Button variant="primary" icon={Archive} onClick={() => setShowBulkArchive(true)}>
-                  {t('dashboard.bulkArchive')} ({selectedVins.size})
-                </Button>
-              )}
-              <Button variant="primary" icon={Plus} onClick={() => setShowWizard(true)}>
-                {t('dashboard.addVehicle')}
-              </Button>
-            </>
-          }
-        />
+      <div className="mx-auto max-w-[1400px] px-[clamp(16px,3vw,36px)] py-7">
+        <div className="mb-6 flex flex-wrap items-center gap-3">
+          <h1 className="mr-auto font-display text-[clamp(32px,3.6vw,44px)] font-bold">{t('dashboard.title')}</h1>
+          {showSort && (
+            <Dropdown
+              label={t('dashboard.sortVehicles')}
+              align="left"
+              items={sortItems}
+              trigger={
+                <>
+                  {t('dashboard.sortTrigger', { label: sortLabel })}
+                  <ChevronDown aria-hidden="true" className="h-4 w-4" />
+                </>
+              }
+            />
+          )}
+          {ownedCount > 1 && (
+            <Button variant="secondary" icon={selectMode ? CheckSquare : Archive} onClick={toggleSelectMode}>
+              {selectMode ? t('dashboard.cancelSelect') : t('dashboard.selectVehicles')}
+            </Button>
+          )}
+          {selectMode && selectedVins.size > 0 && (
+            <Button variant="primary" icon={Archive} onClick={() => setShowBulkArchive(true)}>
+              {t('dashboard.bulkArchive')} ({selectedVins.size})
+            </Button>
+          )}
+          <Link
+            to="/calendar"
+            aria-label={fleet && fleet.overdue_count > 0 ? `Reminders, ${fleet.overdue_count} overdue` : 'Reminders'}
+            className="ui-focus-ring relative flex h-11 w-11 items-center justify-center rounded-full bg-surface shadow-card hover:bg-surface-2"
+          >
+            <Bell size={18} aria-hidden />
+            {fleet && fleet.overdue_count > 0 ? (
+              <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-extrabold text-white">
+                {fleet.overdue_count}
+              </span>
+            ) : null}
+          </Link>
+          <button
+            type="button"
+            onClick={() => setShowWizard(true)}
+            aria-label={t('dashboard.addVehicle')}
+            title={t('dashboard.addVehicle')}
+            className="ui-focus-ring flex h-11 items-center gap-2 rounded-full bg-(--accent-solid) px-4 font-bold text-(--accent-on-solid) shadow-accent hover:brightness-110"
+          >
+            <Plus size={18} aria-hidden /> <span className="max-sm:hidden">{t('dashboard.addVehicle')}</span>
+          </button>
+        </div>
 
         {loading ? (
           <div className="flex items-center justify-center py-16" role="status" aria-label={t('dashboard.loading')}>
@@ -246,30 +258,72 @@ export default function Dashboard() {
             />
           </Card>
         ) : dashboard && hasAnyContent ? (
-          <div className="space-y-10">
-            <Suspense fallback={null}>
-              <SafetyBanner />
-            </Suspense>
-            <Suspense fallback={<div className="h-[380px] rounded-xl border border-garage-border bg-garage-surface" />}>
-              <LiveMapBanner />
-            </Suspense>
-
-            {dashboard.fleet_health &&
-            ownedVehicles.length + sharedVehicles.length > 0 ? (
-              <FleetHealthStrip fleet={dashboard.fleet_health} />
+          <div className="space-y-9">
+            {fleet && ownedVehicles.length + sharedVehicles.length > 0 ? (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <Link to="/analytics" className="ui-focus-ring flex items-center gap-4 rounded-card bg-surface p-5 shadow-card hover:bg-surface-2 sm:col-span-2 xl:col-span-1">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-extrabold tracking-[0.08em] text-text-mute uppercase">Spent in {fleet.year}</div>
+                    <div className="mt-1 text-3xl font-extrabold tabular-nums">{formatCurrency(fleet.spent_this_year, { zeroIsValid: true })}</div>
+                    <div className="text-sm text-text-mute">
+                      {spent > 0 ? `About ${formatCurrency(String(spent / monthsSoFar), { zeroIsValid: true })} a month` : 'Fill-ups and services add up here'}
+                    </div>
+                  </div>
+                  <BarChart3 className="text-(--accent-fg)" aria-hidden />
+                  <ChevronRight className="text-text-faint" aria-hidden />
+                </Link>
+                <Link to="/calendar" className="ui-focus-ring flex items-center gap-4 rounded-card bg-surface p-5 shadow-card hover:bg-surface-2 max-sm:hidden">
+                  <span className={`flex h-12 w-12 flex-none items-center justify-center rounded-icon ${fleet.overdue_count > 0 ? 'bg-danger/15 text-danger' : 'bg-(--accent-soft) text-(--accent-fg)'}`}>
+                    {fleet.overdue_count > 0 ? <AlertTriangle aria-hidden /> : <CheckCircle2 aria-hidden />}
+                  </span>
+                  <div>
+                    <div className={`text-2xl font-extrabold ${fleet.overdue_count > 0 ? 'text-danger' : ''}`}>
+                      {fleet.overdue_count > 0 ? `${fleet.overdue_count} overdue` : 'All caught up'}
+                    </div>
+                    <div className="text-sm text-text-mute">{fleet.upcoming_30d_count} due in the next 30 days</div>
+                  </div>
+                </Link>
+                <div className="flex items-center gap-4 rounded-card bg-surface p-5 shadow-card max-sm:hidden">
+                  <span className="flex h-12 w-12 flex-none items-center justify-center rounded-icon bg-(--accent-soft) text-(--accent-fg)"><CalendarClock aria-hidden /></span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-extrabold tracking-[0.08em] text-text-mute uppercase">Next up</div>
+                    <div className="truncate text-lg font-bold">{fleet.next_due ? fleet.next_due.label : 'Nothing scheduled'}</div>
+                    {fleet.next_due ? (
+                      <div className="truncate text-sm text-text-mute">
+                        {[...ownedVehicles, ...sharedVehicles].find((v) => v.vin === fleet.next_due?.vin)?.nickname ??
+                          [...ownedVehicles, ...sharedVehicles].find((v) => v.vin === fleet.next_due?.vin)?.model ?? ''}
+                        {fleet.next_due.due_date ? ` · ${formatDateForDisplay(fleet.next_due.due_date, { month: 'short', day: 'numeric' })}` : ''}
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3 max-sm:hidden">
+                  {[
+                    { to: '/supplies', label: 'Supplies', icon: Package },
+                    { to: '/poi-finder', label: 'Shops', icon: Wrench },
+                    { to: '/insurance', label: 'Insurance', icon: Shield },
+                    { to: '/address-book', label: 'Contacts', icon: BookUser },
+                  ].map((s) => (
+                    <Link key={s.to} to={s.to} className="ui-focus-ring flex flex-col justify-center gap-1 rounded-tile bg-surface px-3.5 py-2.5 shadow-card hover:bg-surface-2">
+                      <s.icon size={18} className="text-(--accent-fg)" aria-hidden />
+                      <span className="text-sm font-bold">{s.label}</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
             ) : null}
 
             <section>
-              <h2 className="mb-4 text-lg font-semibold tracking-[-0.01em] text-text">
+              <h2 className="mb-4 font-display text-2xl font-bold">
                 {t('dashboard.myVehiclesSection', { count: ownedVehicles.length })}
               </h2>
               {ownedVehicles.length > 0 ? (
                 <div className={CARD_GRID}>
                   {ownedVehicles.map((vehicleStats) => (
-                    // Each card reads its own vehicle's odometer unit (#172).
                     <VehicleUnitScope key={vehicleStats.vin} distanceUnit={vehicleStats.distance_unit}>
-                      <VehicleStatisticsCard
+                      <GarageCard
                         stats={vehicleStats}
+                        next={nextByVin.get(vehicleStats.vin) ?? null}
                         selectMode={selectMode}
                         selected={selectedVins.has(vehicleStats.vin)}
                         onToggleSelect={toggleVin}
@@ -295,13 +349,13 @@ export default function Dashboard() {
 
             {showSharedSection ? (
               <section>
-                <h2 className="mb-4 text-lg font-semibold tracking-[-0.01em] text-text">
+                <h2 className="mb-4 font-display text-2xl font-bold">
                   {t('dashboard.sharedWithMeSection', { count: sharedVehicles.length })}
                 </h2>
                 <div className={CARD_GRID}>
                   {sharedVehicles.map((vehicleStats) => (
                     <VehicleUnitScope key={vehicleStats.vin} distanceUnit={vehicleStats.distance_unit}>
-                      <VehicleStatisticsCard stats={vehicleStats} />
+                      <GarageCard stats={vehicleStats} next={nextByVin.get(vehicleStats.vin) ?? null} />
                     </VehicleUnitScope>
                   ))}
                 </div>
@@ -312,7 +366,7 @@ export default function Dashboard() {
               <section>
                 <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h2 className="text-lg font-semibold tracking-[-0.01em] text-text">
+                    <h2 className="font-display text-2xl font-bold">
                       {t('dashboard.familyFriendsSection', {
                         count: referenceVehicles.length,
                       })}
@@ -352,18 +406,16 @@ export default function Dashboard() {
             ) : null}
           </div>
         ) : (
-          <Card padding="none">
-            <EmptyState
-              icon={CarIcon}
-              title={t('dashboard.noVehiclesYet')}
-              description={t('dashboard.getStarted')}
-              action={
-                <Button variant="primary" icon={Plus} onClick={() => setShowWizard(true)}>
-                  {t('dashboard.addFirstVehicle')}
-                </Button>
-              }
-            />
-          </Card>
+          <div className="mx-auto max-w-lg rounded-card bg-surface p-10 text-center shadow-card">
+            <CarIcon className="mx-auto h-14 w-14 text-(--accent-fg)" aria-hidden />
+            <h2 className="mt-3 font-display text-2xl font-bold">{t('dashboard.noVehiclesYet')}</h2>
+            <p className="mt-2 text-text-mute">{t('dashboard.getStarted')}</p>
+            <div className="mt-5">
+              <Button variant="primary" size="lg" icon={Plus} onClick={() => setShowWizard(true)}>
+                {t('dashboard.addFirstVehicle')}
+              </Button>
+            </div>
+          </div>
         )}
       </div>
 

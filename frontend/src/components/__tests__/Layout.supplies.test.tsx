@@ -46,13 +46,15 @@ describe('Layout supplies nav', () => {
   // so the mock renders the raw key as the name. The href is stable and both
   // links point at /supplies. The hamburger panel is closed by default, so the
   // count stays 2 (inline TopNav link + MobileTabBar tab), not 3 — §7.2.
-  it('renders both nav links to /supplies', () => {
+  // The sidebar holds the Supplies link; on a phone it's in the More drawer,
+  // which is closed until tapped.
+  it('renders the sidebar link to /supplies', () => {
     setup()
     const links = screen.getAllByRole('link').filter((l) => l.getAttribute('href') === '/supplies')
-    expect(links).toHaveLength(2)
+    expect(links).toHaveLength(1)
   })
 
-  it('marks the mobile /supplies tab active on that route', () => {
+  it('marks the /supplies link active on that route', () => {
     setup('/supplies')
     const links = screen.getAllByRole('link').filter((l) => l.getAttribute('href') === '/supplies')
     // Retokenized active class (MobileTabBar): the mobile tab carries

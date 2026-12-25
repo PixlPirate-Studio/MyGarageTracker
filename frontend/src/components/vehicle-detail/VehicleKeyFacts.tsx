@@ -36,39 +36,37 @@ export default function VehicleKeyFacts({ stats }: VehicleKeyFactsProps) {
   const cell = (icon: LucideIcon, ariaLabel: string, label: ReactNode, value: ReactNode) => {
     const Icon = icon
     return (
-      <div role="group" aria-label={ariaLabel} className="flex items-center gap-3 bg-surface px-4 py-4">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-surface-2 text-text-mute">
-          <Icon aria-hidden="true" className="h-[18px] w-[18px]" />
+      <div role="group" aria-label={ariaLabel} className="rounded-[22px] bg-surface px-4 py-3.5 shadow-card">
+        <div className="flex items-center justify-between gap-2">
+          <div className="truncate text-sm font-semibold text-text-mute">{label}</div>
+          <Icon aria-hidden="true" className="h-[18px] w-[18px] flex-none text-(--accent-fg)" />
         </div>
-        <div className="min-w-0">
-          <div className="truncate text-[15px] font-semibold text-text">{value}</div>
-          <div className="mt-0.5 text-[11px] text-text-mute">{label}</div>
-        </div>
+        <div className="mt-1.5 truncate text-[22px] font-extrabold text-text">{value}</div>
       </div>
     )
   }
 
   return (
-    <div className="mt-5 grid grid-cols-1 gap-px overflow-hidden rounded-panel border border-border bg-hair sm:grid-cols-2 lg:grid-cols-4">
+    <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
       {cell(
         Wrench,
         t('vehicleStats.lastService'),
         t('vehicleStats.lastService'),
-        <Mono size="lg" weight="semibold">{fmtDate(stats.last_service_date)}</Mono>,
+        <Mono size="lg" weight="bold">{fmtDate(stats.last_service_date)}</Mono>,
       )}
       {cell(
         Fuel,
         t('vehicleStats.lastFillUp'),
         t('vehicleStats.lastFillUp'),
-        <Mono size="lg" weight="semibold">{fmtDate(stats.last_fillup_date)}</Mono>,
+        <Mono size="lg" weight="bold">{fmtDate(stats.last_fillup_date)}</Mono>,
       )}
       {cell(
         DollarSign,
         t('detail.keyFacts.spent'),
         <>{t('detail.keyFacts.spent')} {stats.year}</>,
-        <Mono size="lg" weight="semibold">{formatCurrency(stats.spent_this_year, { currencyCode, locale, zeroIsValid: true })}</Mono>,
+        <Mono size="lg" weight="bold">{formatCurrency(stats.spent_this_year, { currencyCode, locale, zeroIsValid: true })}</Mono>,
       )}
-      {cell(Bell, t('detail.keyFacts.upcoming'), t('detail.keyFacts.upcoming'), <Mono size="lg" weight="semibold">{stats.upcoming_count}</Mono>)}
+      {cell(Bell, t('detail.keyFacts.upcoming'), t('detail.keyFacts.upcoming'), <Mono size="lg" weight="bold">{stats.upcoming_count}</Mono>)}
     </div>
   )
 }

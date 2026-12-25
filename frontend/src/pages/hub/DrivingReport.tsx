@@ -90,7 +90,7 @@ export default function DrivingReport(): ReactElement {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
-      <Link to="/map" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-(--accent-fg)"><ArrowLeft size={16} /> Family map</Link>
+      <Link to="/" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-(--accent-fg)"><ArrowLeft size={16} /> Family map</Link>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_420px]">
         <div className="space-y-6">
           <div className="flex items-center gap-5">

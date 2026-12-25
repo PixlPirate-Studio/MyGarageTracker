@@ -36,7 +36,7 @@ interface TabsProps {
 // third name would be scope it does not ask for.
 const CONTAINER: Record<TabsVariant, string> = {
   underline: 'flex gap-1 overflow-x-auto border-b border-border',
-  segmented: 'inline-flex gap-1 rounded-control border border-border bg-surface-2 p-1',
+  segmented: 'inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-surface p-1.5 shadow-card scrollbar-hide',
   pill: 'flex flex-wrap gap-2 rounded-control border border-border bg-surface/50 p-1',
 }
 
@@ -93,7 +93,9 @@ export default function Tabs({ items, activeId, onChange, label, variant = 'unde
         const skin =
           variant === 'underline'
             ? `border-b-2 px-4 py-2.5 ${active ? 'border-(--accent) text-(--accent-fg)' : 'border-transparent text-text-mute hover:text-text'}`
-            : `rounded-[7px] px-3 py-1.5 ${active ? 'bg-(--accent-soft) text-(--accent-fg)' : 'text-text-mute hover:text-text'}`
+            : variant === 'segmented'
+              ? `rounded-full px-4 py-2 font-bold ${active ? 'bg-(--accent-solid) text-(--accent-on-solid)' : 'text-text-mute hover:bg-surface-2 hover:text-text'}`
+              : `rounded-[7px] px-3 py-1.5 ${active ? 'bg-(--accent-soft) text-(--accent-fg)' : 'text-text-mute hover:text-text'}`
 
         return (
           <button

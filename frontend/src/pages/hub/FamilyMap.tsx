@@ -350,7 +350,7 @@ export default function FamilyMap(): ReactElement {
   const close = () => { setSelectedId(null); setDrive(null); setPlayhead(null); setSince(null); setFitKey((k) => k + 1) }
 
   return (
-    <div className="flex h-[calc(100vh-64px)] min-h-[560px] flex-col-reverse md:flex-row">
+    <div className="flex h-[calc(100vh-63px)] min-h-[560px] flex-col-reverse md:flex-row">
       <aside className="h-[55%] w-full overflow-y-auto border-border bg-bg p-5 md:h-full md:w-[440px] md:flex-none md:border-r">
         {selected ? (
           <PersonCard

@@ -61,7 +61,7 @@ export default function GarageAnalytics() {
     const rows: string[] = []
 
     // Header
-    rows.push('MyGarage Garage Analytics Export')
+    rows.push('GarageTracker Analytics Export')
     rows.push(`Generated: ${formatDateTime(new Date(), timeFormat, { seconds: true })}`)
     rows.push(`Total Vehicles: ${analytics.vehicle_count}`)
     rows.push('')

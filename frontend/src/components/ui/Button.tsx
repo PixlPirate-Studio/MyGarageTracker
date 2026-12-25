@@ -17,9 +17,9 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const HEIGHT: Record<Size, string> = {
-  sm: 'h-btn-sm px-3 text-xs',
-  md: 'h-btn-md px-4 text-sm',
-  lg: 'h-btn-lg px-5 text-sm',
+  sm: 'h-btn-sm px-3.5 text-xs',
+  md: 'h-btn-md px-5 text-sm',
+  lg: 'h-btn-lg px-6 text-[15px]',
 }
 
 /**
@@ -63,7 +63,7 @@ export default function Button({
       type={type}
       disabled={disabled || loading}
       className={[
-        'ui-focus-ring ui-motion ui-disabled cursor-pointer inline-flex items-center justify-center gap-2 rounded-control whitespace-nowrap',
+        'ui-focus-ring ui-motion ui-disabled cursor-pointer inline-flex items-center justify-center gap-2 rounded-full whitespace-nowrap font-semibold',
         HEIGHT[size],
         VARIANT[variant],
         className,

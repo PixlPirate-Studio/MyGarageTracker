@@ -319,7 +319,7 @@ function VehicleDetailPage() {
 
   const handleVehicleRemoved = () => {
     // Navigate home after vehicle is removed (archived or deleted)
-    navigate('/')
+    navigate('/garage')
   }
 
   const handleExportJSON = async () => {
@@ -647,7 +647,7 @@ function VehicleDetailPage() {
         <div className="rounded-panel border border-danger bg-danger/10 p-6 text-center">
           <p className="mb-4 text-danger">{error || t('detail.vehicleNotFound')}</p>
           <Link
-            to="/"
+            to="/garage"
             className="inline-flex items-center gap-2 rounded-control border border-border bg-surface px-4 py-2 hover:bg-surface-2 transition-colors"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -664,10 +664,10 @@ function VehicleDetailPage() {
 
   const page = (
     <div className="min-h-screen bg-bg pb-8">
-      <div className="mx-auto max-w-[1120px] px-[clamp(16px,3vw,30px)] pt-6">
+      <div className="mx-auto max-w-[1280px] px-[clamp(16px,3vw,36px)] pt-6">
         {/* Back link (prototype dc.html:243) */}
         <Link
-          to="/"
+          to="/garage"
           className="mb-4 inline-flex items-center gap-1.5 text-sm text-text-mute hover:text-text transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -725,7 +725,7 @@ function VehicleDetailPage() {
         role="tabpanel"
         id={`panel-${activePrimaryTab}`}
         aria-labelledby={`tab-mobile-${activePrimaryTab} tab-desktop-${activePrimaryTab}`}
-        className="container mx-auto px-4 py-8"
+        className="mx-auto max-w-[1280px] px-[clamp(16px,3vw,36px)] py-7"
       >
         {activePrimaryTab === 'overview' && (
           <VehicleOverviewTab

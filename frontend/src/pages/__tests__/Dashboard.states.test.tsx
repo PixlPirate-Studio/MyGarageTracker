@@ -8,7 +8,7 @@ vi.mock('../../services/api', () => ({
 vi.mock('../../services/externalVehicleService', () => ({
   listExternalVehicles: vi.fn().mockResolvedValue({ vehicles: [], total: 0 }),
 }))
-vi.mock('../../components/VehicleStatisticsCard', () => ({
+vi.mock('../garage/GarageCard', () => ({
   default: ({ stats }: { stats: { vin: string } }) => (
     <div data-testid="vehicle-card">{stats.vin}</div>
   ),
