@@ -118,7 +118,7 @@ struct SOSIntroView: View {
 
     private let pages: [(String, String, String)] = [
         ("exclamationmark.shield.fill", "For when you feel unsafe", "SOS is for emergencies, or any time you need your family to know right away that something's wrong."),
-        ("hand.tap.fill", "Hold the button", "Press and hold the red SOS button for 3 seconds. Holding (not tapping) stops it going off by accident in a pocket."),
+        ("hand.tap.fill", "Tap, then 10 seconds", "Tap the red SOS button. Your phone buzzes through a 10-second countdown; slide to cancel if it was a mistake."),
         ("bell.and.waves.left.and.right.fill", "Your family is told", "Everyone in your family gets an alert with where you are. You can text your emergency contacts or call 911 from the same screen."),
     ]
 
@@ -181,7 +181,7 @@ struct SOSIntroView: View {
                 .font(.hubTitle)
             Text(practiceDone
                 ? "In a real emergency your family would get an alert with your location now. Nothing was sent: this was only practice."
-                : "Hold the button for 3 seconds. This is only practice: nothing is sent.")
+                : "Tap the button. This is only practice: nothing is sent.")
                 .font(.rounded(17))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

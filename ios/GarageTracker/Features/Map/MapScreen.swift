@@ -18,6 +18,7 @@ struct MapScreen: View {
     @State private var streetView: MKLookAroundScene?
     /// When they arrived where they are now, for the "here for" bubble.
     @State private var hereSince: Date?
+    @State private var sosOpen = false
     @State private var suggestions: [PlaceSuggestion] = []
     /// A spot picked by pressing and holding on the map.
     @State private var dropped: DroppedPin?
@@ -204,6 +205,7 @@ struct MapScreen: View {
             let scene = try? await MKLookAroundSceneRequest(coordinate: person.coordinate).scene
             withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { streetView = scene }
         }
+        .fullScreenCover(isPresented: $sosOpen) { SOSFlowView() }
         .sheet(item: $sheet, onDismiss: reload) { which in
             sheetView(which)
         }
@@ -377,7 +379,7 @@ struct MapScreen: View {
     /// Like a road sign: a warning triangle and "SOS", in a white pill.
     private var sosPill: some View {
         Button {
-            if sosIntroSeen { app.selectedTab = .safety } else { present(.sosIntro) }
+            if sosIntroSeen { sosOpen = true } else { present(.sosIntro) }
         } label: {
             HStack(spacing: 8) {
                 GTIcon(name: "sos", symbol: "exclamationmark.triangle", size: 20)

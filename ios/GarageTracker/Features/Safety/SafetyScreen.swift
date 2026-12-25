@@ -17,6 +17,7 @@ struct SafetyScreen: View {
     @AppStorage(FeatureFlag.onMyWay.key) private var onMyWayOn = true
     @AppStorage("onMyWay.auto") private var onMyWayAuto = false
     @State private var sendingWay = false
+    @State private var sosOpen = false
 
     private var safety: SafetyCenter { app.safety }
 
@@ -24,9 +25,7 @@ struct SafetyScreen: View {
         NavigationStack {
             List {
                 Section {
-                    SOSButton(sending: sending) {
-                        Task { await sendSOS() }
-                    }
+                    SOSButton(sending: sending) { sosOpen = true }
                     .listRowBackground(Color.clear)
                     .frame(maxWidth: .infinity)
                     if let note {
@@ -34,8 +33,8 @@ struct SafetyScreen: View {
                     }
                 } footer: {
                     Text(app.isConnected
-                        ? "Hold for 3 seconds. Your family gets an alert with your location, and you can text your emergency contacts or call 911."
-                        : "Hold for 3 seconds to text your emergency contacts your location or call 911. With a family server, your family gets an alert too.")
+                        ? "Tap to start a 10-second countdown you can slide away. Then your family gets an alert with your location, and you can text your emergency contacts or call 911."
+                        : "Tap to start a 10-second countdown, then text your emergency contacts your location or call 911. With a family server, your family gets an alert too.")
                 }
 
                 if let mine = safety.lastSent, mine.resolvedAt == nil {
@@ -151,6 +150,7 @@ struct SafetyScreen: View {
             .navigationTitle(app.isDemo ? "Safety (demo)" : "Safety")
             .refreshable { await safety.refresh() }
             .sheet(isPresented: $sentSheet) { afterSOS }
+            .fullScreenCover(isPresented: $sosOpen) { SOSFlowView() }
             .sheet(isPresented: $pickingContact) {
                 ContactPicker { name, phone in safety.addContact(EmergencyContact(name: name, phone: phone)) }
                     .ignoresSafeArea()
@@ -222,7 +222,7 @@ struct SafetyScreen: View {
     }
 }
 
-/// Hold for three seconds to send.
+/// The big red button that opens SOS.
 struct SOSButton: View {
     let sending: Bool
     let action: () -> Void
@@ -245,21 +245,16 @@ struct SOSButton: View {
             } else {
                 VStack(spacing: 2) {
                     Text("SOS").font(.system(size: 40, weight: .heavy, design: .rounded))
-                    Text("Hold").font(.caption.weight(.semibold))
+                    Text("Tap").font(.caption.weight(.semibold))
                 }
                 .foregroundStyle(.white)
             }
         }
         .padding(.vertical, 12)
-        .onLongPressGesture(minimumDuration: 3, maximumDistance: 40) {
-            UINotificationFeedbackGenerator().notificationOccurred(.warning)
-            action()
-        } onPressingChanged: { pressing in
-            holding = pressing
-        }
+        .onTapGesture { action() }
         .accessibilityElement()
         .accessibilityLabel("SOS")
-        .accessibilityHint("Hold for three seconds to ask for help")
+        .accessibilityHint("Opens SOS, with a countdown you can cancel")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { action() }
     }
