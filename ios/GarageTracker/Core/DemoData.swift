@@ -178,4 +178,28 @@ extension DemoData {
         [39.7684, -86.1581, 0], [39.7712, -86.1580, 90], [39.7760, -86.1520, 220], [39.7850, -86.1340, 420],
         [39.7930, -86.1380, 600], [39.7960, -86.1490, 760], [39.7905, -86.1580, 950], [39.7840, -86.1620, 1260],
     ]
+
+    static func familyWeek(weeksAgo: Int) -> FamilyWeek {
+        let shrink = Double(max(1, 4 - weeksAgo)) / 4
+        let people = [
+            FamilyWeek.Person(userId: 1, name: "Alex Rivera", avatarUrl: nil, drives: Int(12 * shrink) + 2, distanceKm: 140 * shrink, maxSpeedKmh: 112, hardBrakes: 2, rapidAccels: 1, speedingSeconds: 60, phoneSeconds: 0, score: 92),
+            FamilyWeek.Person(userId: 2, name: "Sam Rivera", avatarUrl: nil, drives: Int(9 * shrink) + 1, distanceKm: 96 * shrink, maxSpeedKmh: 104, hardBrakes: 0, rapidAccels: 0, speedingSeconds: 0, phoneSeconds: 120, score: 88),
+            FamilyWeek.Person(userId: 3, name: "Jordan Rivera", avatarUrl: nil, drives: Int(5 * shrink), distanceKm: 41 * shrink, maxSpeedKmh: 118, hardBrakes: 3, rapidAccels: 2, speedingSeconds: 240, phoneSeconds: 30, score: 71),
+        ]
+        let monday = Calendar(identifier: .iso8601).dateInterval(of: .weekOfYear, for: Date().addingTimeInterval(Double(-weeksAgo) * 7 * 86_400))?.start ?? Date()
+        let day = DateFormatter()
+        day.dateFormat = "yyyy-MM-dd"
+        return FamilyWeek(
+            weekStart: day.string(from: monday),
+            drives: people.reduce(0) { $0 + $1.drives },
+            distanceKm: people.reduce(0) { $0 + $1.distanceKm },
+            hardBrakes: people.reduce(0) { $0 + $1.hardBrakes },
+            rapidAccels: people.reduce(0) { $0 + $1.rapidAccels },
+            speedingSeconds: people.reduce(0) { $0 + $1.speedingSeconds },
+            phoneSeconds: people.reduce(0) { $0 + $1.phoneSeconds },
+            topSpeedKmh: 118,
+            topSpeedUserId: 3,
+            people: people
+        )
+    }
 }

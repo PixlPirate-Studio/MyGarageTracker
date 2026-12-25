@@ -42,6 +42,7 @@ struct RootView: View {
             guard app.phase == .ready, scenePhase == .active, app.isConnected || app.isDemo else { return }
             while !Task.isCancelled {
                 await app.refresh()
+                if FeatureFlag.nudges.isOn { await app.checkNudges() }
                 try? await Task.sleep(for: .seconds(app.isDemo ? 3 : 15))
             }
         }
@@ -65,6 +66,32 @@ struct RootView: View {
         }
         .animation(.spring(duration: 0.4), value: app.connectedMessage)
         .sensoryFeedback(.success, trigger: app.connectedMessage) { _, new in new != nil }
+        // Nudges from family, with their little animation.
+        .overlay { IncomingNudges() }
+        .animation(.easeInOut, value: app.incomingNudges.first?.id)
+        // Someone is ringing this phone to find it.
+        .overlay(alignment: .top) {
+            if let who = app.safety.ringingFrom {
+                Button {
+                    PhoneRinger.shared.stop()
+                    app.safety.ringingFrom = nil
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "speaker.wave.3.fill").font(.title2).symbolEffect(.variableColor.iterative)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(who) is ringing your phone").font(.rounded(17, .bold))
+                            Text("Tap to stop").font(.rounded(14))
+                        }
+                        Spacer()
+                    }
+                    .foregroundStyle(.white)
+                    .padding(16)
+                    .background(Color.brand.gradient, in: RoundedRectangle(cornerRadius: 20))
+                    .padding(.horizontal)
+                }
+                .buttonStyle(.plain)
+            }
+        }
         // A possible crash: ask "Are you OK?" over everything.
         .fullScreenCover(isPresented: crashBinding) {
             CrashAlertView()
@@ -94,17 +121,40 @@ struct MainTabs: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        TabView {
+        @Bindable var app = app
+        TabView(selection: $app.selectedTab) {
             MapScreen()
                 .tabItem { Label("Map", systemImage: "map.fill") }
+                .tag(AppModel.Tab.map)
             GarageScreen()
                 .tabItem { Label("Garage", systemImage: "car.2.fill") }
+                .tag(AppModel.Tab.garage)
             DriveScreen()
                 .tabItem { Label("Drive", systemImage: "gauge.with.dots.needle.67percent") }
+                .tag(AppModel.Tab.drive)
             SafetyScreen()
                 .tabItem { Label("Safety", systemImage: "sos") }
+                .tag(AppModel.Tab.safety)
             SettingsScreen()
                 .tabItem { Label("Settings", systemImage: "gearshape.fill") }
+                .tag(AppModel.Tab.settings)
+        }
+        .fontDesign(.rounded)
+        .task {
+            // Bluetooth key finders: "left behind" alerts.
+            TagManager.shared.onLeftBehind = { itemId in
+                guard let item = app.items.first(where: { $0.id == itemId }) else { return }
+                Notifier.now(id: "left-\(itemId)-\(Int(Date().timeIntervalSince1970))", title: "Left something behind?", body: "\(item.name) is out of range. We saved where you were.")
+                Task {
+                    if let spot = await app.safety.currentLocation() {
+                        try? await app.markItem(item, at: spot.coordinate)
+                    }
+                }
+            }
+            // Only switch Bluetooth on at launch if a tag is linked.
+            guard !TagManager.shared.links.isEmpty else { return }
+            await app.loadPetsAndItems()
+            TagManager.shared.start()
         }
     }
 }

@@ -40,6 +40,22 @@ struct DriveScreen: View {
     var body: some View {
         NavigationStack {
             List {
+                if app.isConnected || app.isDemo {
+                    Section {
+                        NavigationLink {
+                            FamilyDrivingView()
+                        } label: {
+                            Label {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Family driving report").font(.rounded(17, .bold))
+                                    Text("Everyone's week: speeding, phone use, braking").font(.rounded(13)).foregroundStyle(.secondary)
+                                }
+                            } icon: {
+                                Image(systemName: "person.2.fill").foregroundStyle(Color.brand)
+                            }
+                        }
+                    }
+                }
                 dongleSection
                 if obd.state == .connected {
                     gaugesSection

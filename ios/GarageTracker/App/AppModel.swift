@@ -489,11 +489,12 @@ final class AppModel {
     }
 
     /// Invite someone new by name, or make a new join code for someone already in the family.
-    func invite(name: String? = nil, userId: Int? = nil) async throws -> Invite {
+    func invite(name: String? = nil, userId: Int? = nil, role: String? = nil) async throws -> Invite {
         if isDemo { return Invite(userId: userId ?? 9, name: name ?? "Jordan Rivera", code: "DEMO2345", expiresIn: 172_800) }
         var body: [String: Any?] = [:]
         if let name { body["name"] = name }
         if let userId { body["user_id"] = userId }
+        if let role { body["role"] = role }
         return try await requireClient().send("POST", "/api/app/invite", body: body)
     }
 
@@ -510,19 +511,254 @@ final class AppModel {
         return parts.url
     }
 
-    func saveCircle(id: Int?, name: String) async throws -> CircleInfo {
+    func saveCircle(id: Int?, name: String, sharing: String? = nil, endsAt: Date?? = nil) async throws -> CircleInfo {
         if isDemo {
             if let id, let i = demoCircles.firstIndex(where: { $0.id == id }) {
-                demoCircles[i] = CircleInfo(id: id, name: name, members: demoCircles[i].members)
-                return demoCircles[i]
+                var next = CircleInfo(id: id, name: name, members: demoCircles[i].members)
+                next.sharing = sharing ?? demoCircles[i].sharing
+                next.endsAt = endsAt ?? demoCircles[i].endsAt
+                demoCircles[i] = next
+                return next
             }
-            let made = CircleInfo(id: (demoCircles.map(\.id).max() ?? 0) + 1, name: name, members: [])
+            var made = CircleInfo(id: (demoCircles.map(\.id).max() ?? 0) + 1, name: name, members: [])
+            made.sharing = sharing
+            made.endsAt = endsAt ?? nil
             demoCircles.append(made)
             return made
         }
         let client = try requireClient()
-        if let id { return try await client.send("PUT", "/api/circles/\(id)", body: ["name": name]) }
-        return try await client.send("POST", "/api/circles", body: ["name": name])
+        var body: [String: Any?] = ["name": name]
+        if let sharing { body["sharing"] = sharing }
+        if let endsAt { body.updateValue(endsAt.map { ISO8601DateFormatter().string(from: $0) }, forKey: "ends_at") }
+        if let id { return try await client.send("PUT", "/api/circles/\(id)", body: body) }
+        return try await client.send("POST", "/api/circles", body: body)
+    }
+
+    func leaveCircle(_ circle: CircleInfo) async throws {
+        guard let me = profile?.userId else { return }
+        if isDemo { demoCircles.removeAll { $0.id == circle.id }; return }
+        let _: CircleInfo = try await requireClient().send("DELETE", "/api/circles/\(circle.id)/members/\(me)", body: [:])
+    }
+
+    // MARK: - Tabs
+
+    enum Tab: Hashable { case map, garage, drive, safety, settings }
+    var selectedTab: Tab = .map
+
+    // MARK: - Pets
+
+    @ObservationIgnored private var demoPets: [Pet] = [Pet(id: 1, name: "Biscuit", kind: "dog", description: "Red collar with a bone tag")]
+    @ObservationIgnored private var demoRoutines: [PetRoutine] = [
+        PetRoutine(id: 1, petId: 1, title: "Morning walk", minute: 7 * 60, days: "1111111", notes: "", enabled: true),
+        PetRoutine(id: 2, petId: 1, title: "Dinner", minute: 18 * 60, days: "1111111", notes: "1 cup of dry food", enabled: true),
+    ]
+    @ObservationIgnored private var demoItems: [TrackedItem] = [
+        TrackedItem(id: 1, name: "Truck keys", icon: "keys", latitude: DemoData.home.latitude, longitude: DemoData.home.longitude, seenAt: Date().addingTimeInterval(-3600)),
+    ]
+    // Without a family server, pets, routines and items live on this phone.
+    private var isLocalOnly: Bool { isDemo || client == nil }
+    @ObservationIgnored private var localLoaded = false
+
+    private func loadLocal() {
+        localLoaded = true
+        let d = UserDefaults.standard
+        let decoder = JSONDecoder()
+        demoPets = d.data(forKey: "local.pets").flatMap { try? decoder.decode([Pet].self, from: $0) } ?? []
+        demoRoutines = d.data(forKey: "local.routines").flatMap { try? decoder.decode([PetRoutine].self, from: $0) } ?? []
+        demoItems = d.data(forKey: "local.items").flatMap { try? decoder.decode([TrackedItem].self, from: $0) } ?? []
+    }
+
+    private func saveLocal() {
+        guard !isDemo else { return }
+        let d = UserDefaults.standard
+        let encoder = JSONEncoder()
+        d.set(try? encoder.encode(demoPets), forKey: "local.pets")
+        d.set(try? encoder.encode(demoRoutines), forKey: "local.routines")
+        d.set(try? encoder.encode(demoItems), forKey: "local.items")
+    }
+
+    private(set) var pets: [Pet] = []
+    private(set) var items: [TrackedItem] = []
+
+    func loadPetsAndItems() async {
+        if isLocalOnly {
+            if !isDemo && !localLoaded { loadLocal() }
+            pets = demoPets
+            items = demoItems
+            return
+        }
+        guard let client else { return }
+        if let found: [Pet] = try? await client.get("/api/pets") { pets = found }
+        if let found: [TrackedItem] = try? await client.get("/api/items") { items = found }
+    }
+
+    private func petBody(_ pet: Pet) -> [String: Any?] {
+        [
+            "name": pet.name, "kind": pet.kind, "description": pet.description, "breed": pet.breed,
+            "color": pet.color, "weight_kg": pet.weightKg, "sex": pet.sex, "birthday": pet.birthday,
+        ]
+    }
+
+    @discardableResult
+    func savePet(_ pet: Pet, isNew: Bool, photo: Data? = nil) async throws -> Pet {
+        if isLocalOnly {
+            var copy = pet
+            if isNew { copy.id = (demoPets.map(\.id).max() ?? 0) + 1; demoPets.append(copy) }
+            else if let i = demoPets.firstIndex(where: { $0.id == pet.id }) { demoPets[i] = copy }
+            pets = demoPets
+            saveLocal()
+            return copy
+        }
+        let client = try requireClient()
+        var saved: Pet = isNew
+            ? try await client.send("POST", "/api/pets", body: petBody(pet))
+            : try await client.send("PUT", "/api/pets/\(pet.id)", body: petBody(pet))
+        if let photo, let jpeg = UIImage(data: photo)?.jpegData(compressionQuality: 0.85) {
+            saved = try await client.upload("/api/pets/\(saved.id)/photo", file: jpeg, filename: "pet.jpg", mime: "image/jpeg")
+        }
+        await loadPetsAndItems()
+        return saved
+    }
+
+    func deletePet(_ pet: Pet) async throws {
+        if isLocalOnly { demoPets.removeAll { $0.id == pet.id }; pets = demoPets; saveLocal(); return }
+        try await requireClient().sendNoContent("DELETE", "/api/pets/\(pet.id)")
+        await loadPetsAndItems()
+    }
+
+    func setPetLost(_ pet: Pet, lost: Bool) async throws {
+        if isLocalOnly {
+            if let i = demoPets.firstIndex(where: { $0.id == pet.id }) { demoPets[i].lostSince = lost ? Date() : nil }
+            pets = demoPets
+            saveLocal()
+            return
+        }
+        let client = try requireClient()
+        if lost {
+            let spot = await safety.currentLocation()
+            let _: Pet = try await client.send("POST", "/api/pets/\(pet.id)/lost", body: [
+                "latitude": spot?.coordinate.latitude, "longitude": spot?.coordinate.longitude,
+            ])
+        } else {
+            let _: Pet = try await client.send("POST", "/api/pets/\(pet.id)/found", body: [:])
+        }
+        await loadPetsAndItems()
+    }
+
+    func routines(for pet: Pet) async -> [PetRoutine] {
+        if isLocalOnly { return demoRoutines.filter { $0.petId == pet.id } }
+        return (try? await requireClient().get("/api/pets/\(pet.id)/routines")) ?? []
+    }
+
+    func saveRoutine(_ routine: PetRoutine, isNew: Bool) async throws {
+        if isLocalOnly {
+            var copy = routine
+            if isNew { copy.id = (demoRoutines.map(\.id).max() ?? 0) + 1; demoRoutines.append(copy) }
+            else if let i = demoRoutines.firstIndex(where: { $0.id == routine.id }) { demoRoutines[i] = copy }
+            saveLocal()
+            return
+        }
+        let body: [String: Any?] = [
+            "title": routine.title, "minute": routine.minute, "days": routine.days,
+            "notes": routine.notes, "enabled": routine.enabled,
+        ]
+        let client = try requireClient()
+        let _: PetRoutine = isNew
+            ? try await client.send("POST", "/api/pets/\(routine.petId)/routines", body: body)
+            : try await client.send("PUT", "/api/pets/\(routine.petId)/routines/\(routine.id)", body: body)
+    }
+
+    func deleteRoutine(_ routine: PetRoutine) async throws {
+        if isLocalOnly { demoRoutines.removeAll { $0.id == routine.id }; saveLocal(); return }
+        try await requireClient().sendNoContent("DELETE", "/api/pets/\(routine.petId)/routines/\(routine.id)")
+    }
+
+    // MARK: - Items
+
+    @discardableResult
+    func saveItem(_ item: TrackedItem, isNew: Bool) async throws -> TrackedItem {
+        if isLocalOnly {
+            var copy = item
+            if isNew { copy.id = (demoItems.map(\.id).max() ?? 0) + 1; demoItems.append(copy) }
+            else if let i = demoItems.firstIndex(where: { $0.id == item.id }) { demoItems[i] = copy }
+            items = demoItems
+            saveLocal()
+            return copy
+        }
+        let client = try requireClient()
+        let body: [String: Any?] = ["name": item.name, "icon": item.icon]
+        let saved: TrackedItem = isNew
+            ? try await client.send("POST", "/api/items", body: body)
+            : try await client.send("PUT", "/api/items/\(item.id)", body: body)
+        await loadPetsAndItems()
+        return saved
+    }
+
+    func deleteItem(_ item: TrackedItem) async throws {
+        if isLocalOnly { demoItems.removeAll { $0.id == item.id }; items = demoItems; saveLocal(); return }
+        try await requireClient().sendNoContent("DELETE", "/api/items/\(item.id)")
+        await loadPetsAndItems()
+    }
+
+    /// Mark where an item is (here and now), from this phone.
+    func markItem(_ item: TrackedItem, at spot: CLLocationCoordinate2D) async throws {
+        if isLocalOnly {
+            if let i = demoItems.firstIndex(where: { $0.id == item.id }) {
+                demoItems[i].latitude = spot.latitude
+                demoItems[i].longitude = spot.longitude
+                demoItems[i].seenAt = Date()
+            }
+            items = demoItems
+            saveLocal()
+            return
+        }
+        let _: TrackedItem = try await requireClient().send("POST", "/api/items/\(item.id)/here", body: [
+            "latitude": spot.latitude, "longitude": spot.longitude,
+        ])
+        await loadPetsAndItems()
+    }
+
+    func itemTracker(_ item: TrackedItem) async throws -> ItemTrackerSetup {
+        if isDemo { return ItemTrackerSetup(serverUrl: "https://garage.example.com/api/v1/traccar", identifier: "DEMO-TRACKER-1234") }
+        let setup: ItemTrackerSetup = try await requireClient().send("POST", "/api/items/\(item.id)/tracker", body: [:])
+        await loadPetsAndItems()
+        return setup
+    }
+
+    // MARK: - Nudges and ringing
+
+    /// Nudges waiting to be shown on this phone (with their animation).
+    var incomingNudges: [Nudge] = []
+
+    func sendNudge(_ kind: String, to userId: Int) async throws {
+        if isDemo { return }
+        let _: Nudge = try await requireClient().send("POST", "/api/nudges", body: ["to_user_id": userId, "kind": kind])
+    }
+
+    func checkNudges() async {
+        guard let client, !isDemo else { return }
+        guard let waiting: [Nudge] = try? await client.get("/api/nudges/inbox"), !waiting.isEmpty else { return }
+        incomingNudges.append(contentsOf: waiting.filter { new in !incomingNudges.contains { $0.id == new.id } })
+        try? await client.sendNoContent("POST", "/api/nudges/seen", body: [:])
+    }
+
+    func ring(_ userId: Int) async throws {
+        if isDemo { return }
+        let _: SafetyEvent = try await requireClient().send("POST", "/api/safety/ring", body: ["user_id": userId])
+    }
+
+    // MARK: - Driving reports and suggestions
+
+    func familyWeek(weeksAgo: Int) async -> FamilyWeek? {
+        if isDemo { return DemoData.familyWeek(weeksAgo: weeksAgo) }
+        guard let client else { return nil }
+        return try? await client.get("/api/driving/family?weeks_ago=\(weeksAgo)")
+    }
+
+    func placeSuggestions() async -> [PlaceSuggestion] {
+        if isDemo { return [PlaceSuggestion(latitude: 39.7860, longitude: -86.1450, days: 5, names: ["Sam Rivera"])] }
+        guard let client else { return [] }
+        return (try? await client.get("/api/places/suggestions")) ?? []
     }
 
     func setCircleMember(_ circle: CircleInfo, member: FamilyMember, inCircle: Bool) async throws -> CircleInfo {

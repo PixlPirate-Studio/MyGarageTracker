@@ -2,23 +2,38 @@ import MapKit
 import SwiftData
 import SwiftUI
 
-/// The live map: everyone sharing their location and every vehicle.
+/// The live map: everyone sharing their location, vehicles, pets, items and
+/// places, with the pull-up panel, the group switcher and the floating buttons.
 struct MapScreen: View {
     @Environment(AppModel.self) private var app
     @State private var camera: MapCameraPosition = .automatic
     @Query(sort: \Car.createdAt) private var cars: [Car]
-    @State private var selected: LivePerson?
     @State private var circles: [CircleInfo] = []
     @AppStorage("map.circle") private var circleId = 0
-    @State private var showFamily = false
+    @State private var switcherOpen = false
+    @State private var tab: HubTab = .people
+    @State private var sheet: HubSheet?
+    @State private var suggestions: [PlaceSuggestion] = []
     /// A spot picked by pressing and holding on the map.
     @State private var dropped: DroppedPin?
-    @State private var newPlace: Place?
 
-    /// People on the map, narrowed to the chosen circle.
+    @AppStorage("map.look") private var look = MapLook.standard.rawValue
+    @AppStorage("map.showPlaces") private var showPlaces = true
+    @AppStorage("map.showVehicles") private var showVehicles = true
+    @AppStorage("map.showItems") private var showItems = true
+    @AppStorage("map.businesses") private var businesses = false
+    @AppStorage("map.placeSuggestions") private var showSuggestions = true
+    @AppStorage(FeatureFlag.holidayFun.key) private var holidayFun = true
+    @AppStorage("sos.introSeen") private var sosIntroSeen = false
+
+    private var currentLook: MapLook { MapLook(rawValue: look) ?? .standard }
+    private var season: Season { holidayFun ? Season.current() : .none }
+    private var currentGroup: CircleInfo? { circles.first { $0.id == circleId } }
+
+    /// People on the map, narrowed to the chosen group.
     private var shownPeople: [LivePerson] {
-        guard circleId != 0, let circle = circles.first(where: { $0.id == circleId }) else { return app.peopleOnMap }
-        let members = Set(circle.members.map(\.userId))
+        guard let group = currentGroup else { return app.peopleOnMap }
+        let members = Set(group.members.map(\.userId))
         return app.peopleOnMap.filter { members.contains($0.driver.userId) }
     }
 
@@ -27,245 +42,343 @@ struct MapScreen: View {
         let onServer = Set(app.live.positions.map { $0.vin.uppercased() })
         return cars.filter { $0.parkedLatitude != nil && $0.parkedLongitude != nil && !onServer.contains($0.vin.uppercased()) }
     }
-    @AppStorage("map.look") private var look = MapLook.standard.rawValue
 
-    enum MapLook: String, CaseIterable, Identifiable {
-        case standard, hybrid, satellite
-        var id: String { rawValue }
-        var title: String {
-            switch self {
-            case .standard: return "Map"
-            case .hybrid: return "Hybrid"
-            case .satellite: return "Satellite"
+    var body: some View {
+        ZStack(alignment: .top) {
+            MapReader { proxy in
+                map
+                    // Press and hold anywhere to drop a pin there.
+                    .gesture(
+                        LongPressGesture(minimumDuration: 0.45)
+                            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .local))
+                            .onEnded { value in
+                                guard case let .second(true, drag?) = value,
+                                      let spot = proxy.convert(drag.location, from: .local) else { return }
+                                withAnimation { dropped = DroppedPin(coordinate: spot) }
+                            }
+                    )
+            }
+            .ignoresSafeArea(edges: .top)
+
+            if season != .none {
+                SeasonalParticles(season: season)
+                    .ignoresSafeArea()
+            }
+
+            // Bottom panel, with the floating buttons just above it.
+            HubPanel(tab: $tab, people: shownPeople, suggestions: showSuggestions ? suggestions : [], present: present, focus: focus(on:))
+
+            VStack(spacing: 10) {
+                HubTopBar(
+                    groupName: currentGroup?.name ?? (app.isDemo ? "Rivera family" : "Everyone"),
+                    groupAvatars: shownPeople.map(\.driver),
+                    switcherOpen: $switcherOpen,
+                    openSettings: { present(.groupSettings) },
+                    addPerson: { present(app.isConnected || app.isDemo ? .addPerson : .groupSettings) }
+                )
+                if switcherOpen {
+                    GroupSwitcher(
+                        groups: circles,
+                        selected: $circleId,
+                        newGroup: { present(.newGroup) },
+                        addPerson: { present(.addPerson) },
+                        close: { withAnimation(.spring(duration: 0.3)) { switcherOpen = false } }
+                    )
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
+                alerts
+                if !switcherOpen {
+                    HStack(alignment: .top) {
+                        sosPill
+                        Spacer()
+                        VStack(spacing: 10) {
+                            FloatingCircleButton(symbol: "square.3.layers.3d", label: "Map type and details") { present(.mapType) }
+                            FloatingCircleButton(symbol: "location.fill", label: "Show me") { showMe() }
+                            if !allSpots.isEmpty {
+                                FloatingCircleButton(symbol: "arrow.up.left.and.arrow.down.right", label: "Show everyone") { fitAll() }
+                            }
+                        }
+                    }
+                    .padding(.horizontal)
+                }
+                if let error = app.refreshError {
+                    Label(error, systemImage: "wifi.exclamationmark")
+                        .font(.rounded(13))
+                        .padding(10)
+                        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
+                        .padding(.horizontal)
+                }
+                Spacer()
+            }
+            .padding(.top, 4)
+        }
+        .fontDesign(.rounded)
+        .sheet(item: $dropped) { pin in
+            DroppedPinCard(pin: pin) {
+                dropped = nil
+                let place = Place(id: 0, name: pin.suggestedName ?? "", latitude: pin.coordinate.latitude, longitude: pin.coordinate.longitude, radiusM: 150, notify: true)
+                // Let this card finish closing before the next one opens.
+                Task {
+                    try? await Task.sleep(for: .milliseconds(450))
+                    sheet = .newPlace(place)
+                }
+            }
+            .presentationDetents([.height(260)])
+            .presentationBackgroundInteraction(.enabled(upThrough: .height(260)))
+        }
+        .sheet(item: $sheet, onDismiss: reload) { which in
+            sheetView(which)
+        }
+        .task(id: app.isConnected || app.isDemo) { await reloadAsync() }
+    }
+
+    // MARK: Map
+
+    private var map: some View {
+        Map(position: $camera) {
+            if let dropped {
+                Annotation("", coordinate: dropped.coordinate, anchor: .bottom) {
+                    Image(systemName: "mappin.circle.fill")
+                        .font(.system(size: 40))
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, Color.brand)
+                        .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
+                }
+            }
+            UserAnnotation { _ in
+                if let icon = app.myMapIcon {
+                    Image(uiImage: icon)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 46, height: 46)
+                        .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+                } else {
+                    ZStack {
+                        Circle().fill(.white).frame(width: 22, height: 22)
+                        Circle().fill(Color.brand).frame(width: 16, height: 16)
+                    }
+                    .shadow(color: .black.opacity(0.3), radius: 2)
+                }
+            }
+            if showPlaces {
+                ForEach(app.places) { place in
+                    MapCircle(center: place.coordinate, radius: CLLocationDistance(place.radiusM))
+                        .foregroundStyle(Color.brand.opacity(0.12))
+                        .stroke(Color.brand.opacity(0.6), lineWidth: 1.5)
+                    Annotation(place.name, coordinate: place.coordinate, anchor: .center) {
+                        Image(systemName: placeSymbol(place.name))
+                            .font(.caption.bold())
+                            .foregroundStyle(.white)
+                            .frame(width: 26, height: 26)
+                            .background(Circle().fill(Color.brand.opacity(0.9)))
+                    }
+                }
+                if showSuggestions {
+                    ForEach(suggestions) { suggestion in
+                        Annotation("", coordinate: suggestion.coordinate) {
+                            Button {
+                                present(.newPlace(Place(id: 0, name: "", latitude: suggestion.latitude, longitude: suggestion.longitude, radiusM: 150, notify: true)))
+                            } label: {
+                                Image(systemName: "star.fill")
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 28, height: 28)
+                                    .background(Circle().fill(Color.yellow))
+                                    .overlay(Circle().stroke(.white, lineWidth: 2))
+                                    .shadow(radius: 2)
+                            }
+                            .accessibilityLabel("Suggested place")
+                        }
+                    }
+                }
+            }
+            if showVehicles {
+                ForEach(app.live.positions) { position in
+                    Annotation(position.nickname, coordinate: position.coordinate, anchor: .leading) {
+                        Button {
+                            focus(on: position.coordinate)
+                        } label: {
+                            VehicleMarker(position: position, driver: app.driver(for: position.vin))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .annotationTitles(.hidden)
+                }
+                ForEach(parkedCars) { car in
+                    let spot = CLLocationCoordinate2D(latitude: car.parkedLatitude ?? 0, longitude: car.parkedLongitude ?? 0)
+                    Annotation(car.title, coordinate: spot, anchor: .leading) {
+                        Button {
+                            focus(on: spot)
+                        } label: {
+                            ParkedCarMarker(car: car)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .annotationTitles(.hidden)
+                }
+            }
+            if showItems {
+                ForEach(app.items.filter { $0.coordinate != nil }) { item in
+                    Annotation(item.name, coordinate: item.coordinate!) {
+                        Button {
+                            present(.item(item))
+                        } label: {
+                            Image(systemName: item.symbol)
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 32, height: 32)
+                                .background(Circle().fill(Color.orange))
+                                .overlay(Circle().stroke(.white, lineWidth: 2.5))
+                                .shadow(radius: 2)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                ForEach(app.pets.filter { $0.lostLatitude != nil && $0.isLost }) { pet in
+                    Annotation("\(pet.name) went missing here", coordinate: CLLocationCoordinate2D(latitude: pet.lostLatitude ?? 0, longitude: pet.lostLongitude ?? 0)) {
+                        Button { present(.pet(pet)) } label: { PetAvatar(pet: pet, size: 40) }
+                            .buttonStyle(.plain)
+                    }
+                }
+            }
+            if season == .christmas && Santa.isFlying() {
+                Annotation("Santa", coordinate: Santa.position()) {
+                    Button { present(.santa) } label: {
+                        Text("🛷").font(.system(size: 34)).shadow(radius: 3)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            ForEach(shownPeople) { person in
+                Annotation(person.driver.name, coordinate: person.coordinate, anchor: .leading) {
+                    Button {
+                        focus(on: person.coordinate)
+                        present(.person(person))
+                    } label: {
+                        PersonMarker(person: person)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .annotationTitles(.hidden)
             }
         }
-        var style: MapStyle {
-            switch self {
-            case .standard: return .standard(elevation: .realistic, pointsOfInterest: .excludingAll)
-            case .hybrid: return .hybrid(elevation: .realistic, pointsOfInterest: .excludingAll)
-            case .satellite: return .imagery(elevation: .realistic)
+        .mapStyle(currentLook.style(details: businesses))
+        .mapControls {
+            MapCompass()
+            MapScaleView()
+        }
+    }
+
+    // MARK: Pieces
+
+    @ViewBuilder
+    private var alerts: some View {
+        ForEach(app.safety.urgent) { event in
+            Button {
+                if let spot = event.coordinate { focus(on: spot) }
+            } label: {
+                Label(event.title + " · " + Format.ago(event.createdAt), systemImage: "exclamationmark.triangle.fill")
+                    .font(.rounded(15, .bold))
+                    .foregroundStyle(.white)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.red, in: RoundedRectangle(cornerRadius: 16))
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal)
+        }
+        ForEach(app.pets.filter(\.isLost)) { pet in
+            Button { present(.pet(pet)) } label: {
+                Label("\(pet.name) is missing", systemImage: "pawprint.fill")
+                    .font(.rounded(15, .bold))
+                    .foregroundStyle(.white)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.orange, in: RoundedRectangle(cornerRadius: 16))
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal)
+        }
+    }
+
+    private var sosPill: some View {
+        Button {
+            if sosIntroSeen { app.selectedTab = .safety } else { present(.sosIntro) }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "sos").font(.system(size: 14, weight: .heavy))
+                Text("SOS").font(.rounded(15, .heavy))
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14)
+            .frame(height: 40)
+            .background(Color.red.gradient, in: Capsule())
+            .shadow(color: .red.opacity(0.35), radius: 6, y: 2)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens SOS")
+    }
+
+    @ViewBuilder
+    private func sheetView(_ which: HubSheet) -> some View {
+        switch which {
+        case .person(let person):
+            PersonDetailView(person: person)
+                .presentationDetents([.medium, .large])
+        case .groupSettings:
+            GroupSettingsView(group: currentGroup) { await reloadAsync() }
+        case .addPerson:
+            AddPersonFlow()
+        case .newGroup:
+            NewGroupFlow { group in circleId = group.id }
+        case .mapType:
+            MapTypeSheet(center: CLLocationManager().location?.coordinate)
+                .presentationDetents([.medium, .large])
+        case .newPlace(let place):
+            PlaceEditView(place: place, isNew: true)
+        case .editPlace(let place):
+            PlaceEditView(place: place, isNew: false)
+        case .addPet:
+            AddPetFlow()
+        case .pet(let pet):
+            PetDetailView(pet: pet)
+        case .addItem:
+            AddItemFlow()
+        case .item(let item):
+            ItemDetailView(item: item)
+                .presentationDetents([.medium, .large])
+        case .sosIntro:
+            SOSIntroView()
+        case .santa:
+            ScrollView { SantaCard().padding(20) }
+                .background(Color.hubBackground)
+                .presentationDetents([.medium, .large])
+        }
+    }
+
+    private func present(_ which: HubSheet) {
+        withAnimation { switcherOpen = false }
+        if sheet == nil {
+            sheet = which
+        } else {
+            sheet = nil
+            Task {
+                try? await Task.sleep(for: .milliseconds(450))
+                sheet = which
             }
         }
     }
 
-    private var currentLook: MapLook { MapLook(rawValue: look) ?? .standard }
+    private func reload() {
+        Task { await reloadAsync() }
+    }
 
-    var body: some View {
-        NavigationStack {
-            ZStack(alignment: .bottom) {
-                MapReader { proxy in
-                Map(position: $camera) {
-                    if let dropped {
-                        Annotation("", coordinate: dropped.coordinate, anchor: .bottom) {
-                            Image(systemName: "mappin.circle.fill")
-                                .font(.system(size: 40))
-                                .symbolRenderingMode(.palette)
-                                .foregroundStyle(.white, Color.brand)
-                                .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
-                        }
-                    }
-                    UserAnnotation { _ in
-                        if let icon = app.myMapIcon {
-                            Image(uiImage: icon)
-                                .resizable()
-                                .scaledToFit()
-                                .frame(width: 46, height: 46)
-                                .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
-                        } else {
-                            ZStack {
-                                Circle().fill(.white).frame(width: 22, height: 22)
-                                Circle().fill(Color.brand).frame(width: 16, height: 16)
-                            }
-                            .shadow(color: .black.opacity(0.3), radius: 2)
-                        }
-                    }
-                    ForEach(app.places) { place in
-                        MapCircle(center: place.coordinate, radius: CLLocationDistance(place.radiusM))
-                            .foregroundStyle(Color.brand.opacity(0.12))
-                            .stroke(Color.brand.opacity(0.6), lineWidth: 1.5)
-                        Annotation(place.name, coordinate: place.coordinate, anchor: .center) {
-                            Image(systemName: placeSymbol(place.name))
-                                .font(.caption.bold())
-                                .foregroundStyle(.white)
-                                .frame(width: 24, height: 24)
-                                .background(Circle().fill(Color.brand.opacity(0.85)))
-                        }
-                    }
-                    ForEach(app.live.positions) { position in
-                        Annotation(position.nickname, coordinate: position.coordinate, anchor: .leading) {
-                            Button {
-                                focus(on: position.coordinate)
-                            } label: {
-                                VehicleMarker(position: position, driver: app.driver(for: position.vin))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        .annotationTitles(.hidden)
-                    }
-                    ForEach(parkedCars) { car in
-                        let spot = CLLocationCoordinate2D(latitude: car.parkedLatitude ?? 0, longitude: car.parkedLongitude ?? 0)
-                        Annotation(car.title, coordinate: spot, anchor: .leading) {
-                            Button {
-                                focus(on: spot)
-                            } label: {
-                                ParkedCarMarker(car: car)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        .annotationTitles(.hidden)
-                    }
-                    ForEach(shownPeople) { person in
-                        Annotation(person.driver.name, coordinate: person.coordinate, anchor: .leading) {
-                            Button {
-                                focus(on: person.coordinate)
-                                selected = person
-                            } label: {
-                                PersonMarker(person: person)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        .annotationTitles(.hidden)
-                    }
-                }
-                .mapStyle(currentLook.style)
-                .mapControls {
-                    MapUserLocationButton()
-                    MapCompass()
-                    MapScaleView()
-                }
-                // Press and hold anywhere to drop a pin there.
-                .gesture(
-                    LongPressGesture(minimumDuration: 0.45)
-                        .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .local))
-                        .onEnded { value in
-                            guard case let .second(true, drag?) = value,
-                                  let spot = proxy.convert(drag.location, from: .local) else { return }
-                            withAnimation { dropped = DroppedPin(coordinate: spot) }
-                        }
-                )
-                }
-
-                VStack(spacing: 10) {
-                    if !allSpots.isEmpty {
-                        HStack {
-                            Button {
-                                fitAll()
-                            } label: {
-                                Label("Show all", systemImage: "arrow.up.left.and.arrow.down.right")
-                                    .font(.subheadline.weight(.semibold))
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 8)
-                                    .background(.regularMaterial, in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityHint("Zooms the map to show everyone and every vehicle")
-                            Spacer()
-                        }
-                        .padding(.top, 8)
-                    }
-                    ForEach(app.safety.urgent) { event in
-                        Button {
-                            if let spot = event.coordinate { focus(on: spot) }
-                        } label: {
-                            Label(event.title + " · " + Format.ago(event.createdAt), systemImage: "exclamationmark.triangle.fill")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .padding(12)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(.red, in: RoundedRectangle(cornerRadius: 14))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    Spacer()
-                    if let error = app.refreshError {
-                        Label(error, systemImage: "wifi.exclamationmark")
-                            .font(.footnote)
-                            .padding(10)
-                            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
-                    } else if app.live.positions.isEmpty && app.live.people.isEmpty && parkedCars.isEmpty {
-                        Text(app.isConnected
-                            ? "Nobody is on the map yet. Turn on location sharing in Settings, and ask your family to do the same."
-                            : "Your vehicles show up here where you parked them after a drive. Tap Family to share with your family.")
-                            .font(.footnote)
-                            .multilineTextAlignment(.center)
-                            .padding(12)
-                            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
-                    }
-                    PeopleStrip(focus: focus(on:), select: { selected = $0 }, people: shownPeople)
-                }
-                .padding(.horizontal)
-                .padding(.bottom, 8)
-            }
-            .navigationTitle(app.isDemo ? "Map (demo)" : "Map")
-            .sheet(item: $dropped) { pin in
-                DroppedPinCard(pin: pin) {
-                    dropped = nil
-                    let place = Place(id: 0, name: pin.suggestedName ?? "", latitude: pin.coordinate.latitude, longitude: pin.coordinate.longitude, radiusM: 150, notify: true)
-                    // Let this card finish closing before the next one opens.
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(450))
-                        newPlace = place
-                    }
-                }
-                .presentationDetents([.height(260)])
-                .presentationBackgroundInteraction(.enabled(upThrough: .height(260)))
-            }
-            .sheet(item: $newPlace, onDismiss: { Task { await app.loadPlaces() } }) { place in
-                PlaceEditView(place: place, isNew: true)
-            }
-            .sheet(isPresented: $showFamily, onDismiss: {
-                Task { circles = await app.circles(); await app.loadPlaces() }
-            }) {
-                FamilyScreen()
-            }
-            .sheet(item: $selected) { person in
-                PersonDetailView(person: person)
-                    .presentationDetents([.medium, .large])
-            }
-            .task(id: app.isConnected || app.isDemo) { circles = await app.circles() }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(.visible, for: .navigationBar)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        showFamily = true
-                    } label: {
-                        Label("Family", systemImage: "person.3.fill")
-                            .labelStyle(.titleAndIcon)
-                            .font(.subheadline.weight(.semibold))
-                    }
-                    .accessibilityHint("People, places, groups and family alerts")
-                }
-                if circles.count > 0 {
-                    ToolbarItem(placement: .principal) {
-                        Menu {
-                            Picker("Group", selection: $circleId) {
-                                Text("Everyone").tag(0)
-                                ForEach(circles) { circle in Text(circle.name).tag(circle.id) }
-                            }
-                        } label: {
-                            HStack(spacing: 4) {
-                                Text(circles.first { $0.id == circleId }?.name ?? "Everyone").font(.headline)
-                                Image(systemName: "chevron.down").font(.caption.bold())
-                            }
-                            .foregroundStyle(.primary)
-                        }
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Picker("Map look", selection: $look) {
-                            ForEach(MapLook.allCases) { option in
-                                Text(option.title).tag(option.rawValue)
-                            }
-                        }
-                    } label: {
-                        Image(systemName: "map")
-                    }
-                    .accessibilityLabel("Map look")
-                }
-            }
-        }
+    private func reloadAsync() async {
+        circles = await app.circles()
+        if circleId != 0 && !circles.contains(where: { $0.id == circleId }) { circleId = 0 }
+        await app.loadPlaces()
+        await app.loadPetsAndItems()
+        suggestions = await app.placeSuggestions()
     }
 
     /// Everyone and every vehicle on the map (not counting you).
@@ -278,6 +391,10 @@ struct MapScreen: View {
             }
     }
 
+    private func showMe() {
+        withAnimation(.easeInOut) { camera = .userLocation(fallback: .automatic) }
+    }
+
     /// Zoom out to fit everyone and every vehicle, plus you.
     private func fitAll() {
         var spots = allSpots
@@ -287,17 +404,19 @@ struct MapScreen: View {
         for spot in spots.dropFirst() {
             rect = rect.union(MKMapRect(origin: MKMapPoint(spot), size: MKMapSize(width: 0, height: 0)))
         }
-        // Leave room around the edges, and don't zoom in closer than a few streets.
+        // Leave room around the edges (and for the panel), not closer than a few streets.
         let minSide = 2_000.0 * MKMapPointsPerMeterAtLatitude(first.latitude)
         let width = max(rect.size.width * 1.4, minSide)
-        let height = max(rect.size.height * 1.6, minSide)
-        let padded = MKMapRect(x: rect.midX - width / 2, y: rect.midY - height / 2, width: width, height: height)
+        let height = max(rect.size.height * 2.2, minSide)
+        let padded = MKMapRect(x: rect.midX - width / 2, y: rect.midY - height * 0.7, width: width, height: height)
         withAnimation(.easeInOut) { camera = .rect(padded) }
     }
 
     private func focus(on coordinate: CLLocationCoordinate2D) {
+        // Aim a little below the spot so it sits above the panel.
+        let shifted = CLLocationCoordinate2D(latitude: coordinate.latitude - 0.0025, longitude: coordinate.longitude)
         withAnimation(.easeInOut) {
-            camera = .region(MKCoordinateRegion(center: coordinate, latitudinalMeters: 900, longitudinalMeters: 900))
+            camera = .region(MKCoordinateRegion(center: shifted, latitudinalMeters: 1200, longitudinalMeters: 1200))
         }
     }
 }
@@ -427,85 +546,6 @@ struct PersonMarker: View {
         .accessibilityElement(children: .combine)
     }
 }
-
-// MARK: - Everyone, along the bottom
-
-private struct PeopleStrip: View {
-    @Environment(AppModel.self) private var app
-    let focus: (CLLocationCoordinate2D) -> Void
-    let select: (LivePerson) -> Void
-    let people: [LivePerson]
-
-    var body: some View {
-        let vehicles = app.live.positions
-        if !people.isEmpty || !vehicles.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    ForEach(people) { person in
-                        Button {
-                            focus(person.coordinate)
-                            select(person)
-                        } label: {
-                            Card(title: person.driver.firstName, detail: detail(person)) {
-                                PersonAvatar(driver: person.driver, size: 34)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    ForEach(vehicles) { vehicle in
-                        Button {
-                            focus(vehicle.coordinate)
-                        } label: {
-                            Card(title: vehicle.nickname, detail: vehicle.atPlace.map { "At \($0)" } ?? Format.ago(vehicle.timestamp)) {
-                                ZStack {
-                                    Circle().fill(Color.brand.opacity(0.15))
-                                    VehicleGlyph(type: vehicle.vehicleType).frame(width: 22, height: 22).foregroundStyle(Color.brand)
-                                }
-                                .frame(width: 34, height: 34)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(4)
-            }
-        }
-    }
-
-    private func detail(_ person: LivePerson) -> String {
-        var parts: [String] = []
-        if let note = person.privacyNote {
-            parts.append(note)
-        } else if let place = person.atPlace {
-            parts.append("At \(place)")
-        } else {
-            parts.append(Format.ago(person.timestamp))
-        }
-        if let battery = person.batteryPct { parts.append("\(Int(battery))%") }
-        return parts.joined(separator: " · ")
-    }
-
-    private struct Card<Icon: View>: View {
-        let title: String
-        let detail: String
-        @ViewBuilder var icon: () -> Icon
-
-        var body: some View {
-            HStack(spacing: 10) {
-                icon()
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                    Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-            }
-            .padding(.vertical, 8)
-            .padding(.horizontal, 12)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
-        }
-    }
-}
-
 
 // MARK: - Dropped pin
 

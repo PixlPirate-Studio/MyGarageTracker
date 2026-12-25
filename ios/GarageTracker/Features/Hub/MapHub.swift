@@ -1,0 +1,549 @@
+import MapKit
+import SwiftUI
+
+// The pull-up panel over the map with People, Pets & items and Places, and
+// the bar across the top (settings, group switcher, add a person).
+
+enum HubTab: String, CaseIterable, Identifiable {
+    case people, petsItems, places
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .people: return "People"
+        case .petsItems: return "Pets & items"
+        case .places: return "Places"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .people: return "person.2.fill"
+        case .petsItems: return "pawprint.fill"
+        case .places: return "mappin.and.ellipse"
+        }
+    }
+}
+
+/// Everything the map can open over itself.
+enum HubSheet: Identifiable {
+    case person(LivePerson)
+    case groupSettings
+    case addPerson
+    case newGroup
+    case mapType
+    case newPlace(Place)
+    case editPlace(Place)
+    case addPet
+    case pet(Pet)
+    case addItem
+    case item(TrackedItem)
+    case sosIntro
+    case santa
+
+    var id: String {
+        switch self {
+        case .person(let p): return "person-\(p.id)"
+        case .groupSettings: return "groupSettings"
+        case .addPerson: return "addPerson"
+        case .newGroup: return "newGroup"
+        case .mapType: return "mapType"
+        case .newPlace: return "newPlace"
+        case .editPlace(let p): return "place-\(p.id)"
+        case .addPet: return "addPet"
+        case .pet(let p): return "pet-\(p.id)"
+        case .addItem: return "addItem"
+        case .item(let i): return "item-\(i.id)"
+        case .sosIntro: return "sosIntro"
+        case .santa: return "santa"
+        }
+    }
+}
+
+// MARK: - Top bar
+
+struct HubTopBar: View {
+    @Environment(AppModel.self) private var app
+    let groupName: String
+    let groupAvatars: [Driver]
+    @Binding var switcherOpen: Bool
+    var openSettings: () -> Void
+    var addPerson: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            FloatingCircleButton(symbol: "gearshape.fill", label: "Group settings", action: openSettings)
+            Spacer(minLength: 0)
+            Button {
+                withAnimation(.spring(duration: 0.35)) { switcherOpen.toggle() }
+            } label: {
+                HStack(spacing: 8) {
+                    Text(groupName)
+                        .font(.rounded(17, .bold))
+                        .lineLimit(1)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 13, weight: .heavy))
+                        .rotationEffect(.degrees(switcherOpen ? 180 : 0))
+                }
+                .padding(.horizontal, 18)
+                .frame(height: 50)
+                .background(.regularMaterial, in: Capsule())
+                .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Group: \(groupName)")
+            .accessibilityHint("Switch groups or make a new one")
+            Spacer(minLength: 0)
+            FloatingCircleButton(symbol: "person.crop.circle.badge.plus", label: "Add a person", action: addPerson)
+        }
+        .padding(.horizontal)
+    }
+}
+
+/// The drop-down list of groups under the top bar.
+struct GroupSwitcher: View {
+    @Environment(AppModel.self) private var app
+    let groups: [CircleInfo]
+    @Binding var selected: Int
+    var newGroup: () -> Void
+    var addPerson: () -> Void
+    var close: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            row(id: 0, name: "Everyone", subtitle: "All your family on this server", members: app.peopleOnMap.map(\.driver))
+            ForEach(groups) { group in
+                Divider().padding(.leading, 20)
+                row(id: group.id, name: group.name, subtitle: subtitle(group), members: drivers(group))
+            }
+            Divider()
+            HStack(spacing: 10) {
+                Button {
+                    close()
+                    newGroup()
+                } label: {
+                    Label("New group", systemImage: "plus")
+                }
+                .buttonStyle(.pill(.strong))
+                Button {
+                    close()
+                    addPerson()
+                } label: {
+                    Label("Invite", systemImage: "person.badge.plus")
+                }
+                .buttonStyle(.pill(.soft))
+            }
+            .padding(14)
+        }
+        .background(Color.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .shadow(color: .black.opacity(0.2), radius: 16, y: 6)
+        .padding(.horizontal)
+    }
+
+    private func subtitle(_ group: CircleInfo) -> String {
+        var parts = ["\(group.members.count) \(group.members.count == 1 ? "person" : "people")"]
+        if group.isLight { parts.append("Live location only") }
+        if let ends = group.endsAt { parts.append("Ends \(ends.formatted(date: .abbreviated, time: .shortened))") }
+        return parts.joined(separator: " · ")
+    }
+
+    private func drivers(_ group: CircleInfo) -> [Driver] {
+        group.members.map { member in
+            app.live.people.first { $0.driver.userId == member.userId }?.driver
+                ?? Driver(userId: member.userId, name: member.name, avatarUrl: nil, markerColor: nil, seenAt: nil)
+        }
+    }
+
+    private func row(id: Int, name: String, subtitle: String, members: [Driver]) -> some View {
+        Button {
+            selected = id
+            close()
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(name).font(.rounded(17, .bold))
+                    Text(subtitle).font(.rounded(13)).foregroundStyle(.secondary)
+                }
+                Spacer()
+                AvatarStack(drivers: members)
+                if selected == id {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.brand).font(.title3)
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Up to four overlapping faces, then "+3".
+struct AvatarStack: View {
+    let drivers: [Driver]
+    var size: CGFloat = 30
+
+    var body: some View {
+        HStack(spacing: -size * 0.3) {
+            ForEach(drivers.prefix(4), id: \.userId) { driver in
+                PersonAvatar(driver: driver, size: size)
+                    .overlay(Circle().stroke(Color.card, lineWidth: 2))
+            }
+            if drivers.count > 4 {
+                Text("+\(drivers.count - 4)")
+                    .font(.rounded(12, .bold))
+                    .frame(width: size, height: size)
+                    .background(Color.chip, in: Circle())
+                    .overlay(Circle().stroke(Color.card, lineWidth: 2))
+            }
+        }
+    }
+}
+
+// MARK: - Pull-up panel
+
+struct HubPanel: View {
+    @Environment(AppModel.self) private var app
+    @Binding var tab: HubTab
+    let people: [LivePerson]
+    let suggestions: [PlaceSuggestion]
+    var present: (HubSheet) -> Void
+    var focus: (CLLocationCoordinate2D) -> Void
+
+    enum Height { case low, middle, high }
+    @State private var height: Height = .middle
+    @GestureState private var drag: CGFloat = 0
+
+    var body: some View {
+        GeometryReader { geo in
+            let full = geo.size.height
+            let target = panelHeight(height, full: full)
+            let shown = min(full * 0.9, max(150, target - drag))
+            VStack(spacing: 0) {
+                VStack(spacing: 12) {
+                    Capsule()
+                        .fill(Color.secondary.opacity(0.4))
+                        .frame(width: 40, height: 5)
+                        .padding(.top, 8)
+                    HStack(spacing: 8) {
+                        ForEach(HubTab.allCases) { option in
+                            ChipButton(selected: tab == option) {
+                                withAnimation(.snappy) {
+                                    tab = option
+                                    if height == .low { height = .middle }
+                                }
+                            } label: {
+                                Label(option.title, systemImage: option.symbol)
+                                    .labelStyle(.titleOnly)
+                            }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 10)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture()
+                        .updating($drag) { value, state, _ in state = value.translation.height }
+                        .onEnded { value in
+                            let end = target - value.predictedEndTranslation.height
+                            let options: [Height] = [.low, .middle, .high]
+                            let best = options.min { abs(panelHeight($0, full: full) - end) < abs(panelHeight($1, full: full) - end) } ?? .middle
+                            withAnimation(.spring(duration: 0.35)) { height = best }
+                        }
+                )
+
+                ScrollView {
+                    VStack(spacing: 10) {
+                        switch tab {
+                        case .people: PeopleTab(people: people, present: present, focus: focus)
+                        case .petsItems: PetsItemsTab(present: present, focus: focus)
+                        case .places: PlacesTab(suggestions: suggestions, present: present, focus: focus)
+                        }
+                    }
+                    .padding(.horizontal)
+                    .padding(.bottom, 30)
+                }
+                .scrollDisabled(height == .low)
+            }
+            .frame(height: shown, alignment: .top)
+            .frame(maxWidth: .infinity)
+            .background(
+                Color.hubBackground
+                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous))
+                    .shadow(color: .black.opacity(0.18), radius: 14, y: -2)
+                    .ignoresSafeArea(edges: .bottom)
+            )
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .animation(.interactiveSpring, value: drag)
+        }
+    }
+
+    private func panelHeight(_ height: Height, full: CGFloat) -> CGFloat {
+        switch height {
+        case .low: return 150
+        case .middle: return max(300, full * 0.42)
+        case .high: return full * 0.88
+        }
+    }
+}
+
+/// A plain list row on the panel: icon, two lines, optional chevron.
+struct HubRow<Icon: View>: View {
+    let title: String
+    let subtitle: String?
+    var badge: String? = nil
+    var badgeColor: Color = .red
+    @ViewBuilder var icon: () -> Icon
+
+    var body: some View {
+        HStack(spacing: 14) {
+            icon()
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(title).font(.rounded(17, .bold)).lineLimit(1)
+                    if let badge {
+                        Text(badge)
+                            .font(.rounded(11, .heavy))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(badgeColor, in: Capsule())
+                    }
+                }
+                if let subtitle {
+                    Text(subtitle).font(.rounded(14)).foregroundStyle(.secondary).lineLimit(2)
+                }
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.tertiary)
+        }
+        .card(padding: 14, radius: 22)
+        .contentShape(Rectangle())
+    }
+}
+
+/// "Add a person" style rows: a round + and a label.
+struct HubAddRow: View {
+    let title: String
+    var symbol: String = "plus"
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: symbol)
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(Color.brand)
+                    .frame(width: 48, height: 48)
+                    .background(Color.brand.opacity(0.14), in: Circle())
+                Text(title).font(.rounded(17, .bold))
+                Spacer()
+            }
+            .card(padding: 14, radius: 22)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Tabs
+
+private struct PeopleTab: View {
+    @Environment(AppModel.self) private var app
+    let people: [LivePerson]
+    var present: (HubSheet) -> Void
+    var focus: (CLLocationCoordinate2D) -> Void
+    @AppStorage(FeatureFlag.holidayFun.key) private var holidayFun = true
+
+    var body: some View {
+        if holidayFun && Santa.isFlying() {
+            Button { present(.santa) } label: {
+                HubRow(title: "Santa's out tonight", subtitle: "Follow the sleigh around the world") {
+                    Text("🎅").font(.system(size: 34)).frame(width: 52, height: 52).background(Color.red.opacity(0.15), in: Circle())
+                }
+            }
+            .buttonStyle(.plain)
+        }
+        if !(app.isConnected || app.isDemo) {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("See your family here", systemImage: "person.2.fill").font(.rounded(17, .bold))
+                Text("Your vehicles, drives, pets, items and places work on this phone by itself. To see each other on the map, connect your family server in Settings.")
+                    .font(.rounded(15))
+                    .foregroundStyle(.secondary)
+                Button("Open Settings") { app.selectedTab = .settings }
+                    .buttonStyle(.pill(.brand))
+                    .padding(.top, 4)
+            }
+            .card()
+        }
+        ForEach(people) { person in
+            Button {
+                focus(person.coordinate)
+                present(.person(person))
+            } label: {
+                HubRow(title: person.driver.name, subtitle: statusLine(person)) {
+                    ZStack(alignment: .bottom) {
+                        PersonAvatar(driver: person.driver, size: 52)
+                        if let battery = person.batteryPct {
+                            BatteryChip(percent: battery).offset(y: 10).scaleEffect(0.85)
+                        }
+                    }
+                    .padding(.bottom, person.batteryPct == nil ? 0 : 6)
+                }
+            }
+            .buttonStyle(.plain)
+        }
+        if app.isConnected || app.isDemo {
+            HubAddRow(title: "Add a person", symbol: "person.badge.plus") { present(.addPerson) }
+        }
+    }
+
+    private func statusLine(_ person: LivePerson) -> String {
+        if let note = person.privacyNote { return note }
+        let live = Date().timeIntervalSince(person.timestamp) < MapLabel.liveWindow
+        if live, let speed = person.speedKmh, speed >= 5 { return "Driving · \(Format.speed(kmh: speed))" }
+        if let place = person.atPlace { return "At \(place) · updated \(Format.ago(person.timestamp))" }
+        return "Updated \(Format.ago(person.timestamp))"
+    }
+}
+
+private struct PetsItemsTab: View {
+    @Environment(AppModel.self) private var app
+    var present: (HubSheet) -> Void
+    var focus: (CLLocationCoordinate2D) -> Void
+
+    var body: some View {
+        ForEach(app.pets) { pet in
+            Button { present(.pet(pet)) } label: {
+                HubRow(title: pet.name, subtitle: petLine(pet), badge: pet.isLost ? "LOST" : nil) {
+                    PetAvatar(pet: pet, size: 52)
+                }
+            }
+            .buttonStyle(.plain)
+        }
+        ForEach(app.items) { item in
+            Button {
+                if let spot = item.coordinate { focus(spot) }
+                present(.item(item))
+            } label: {
+                HubRow(title: item.name, subtitle: itemLine(item)) {
+                    Image(systemName: item.symbol)
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 52, height: 52)
+                        .background(Color.orange.gradient, in: Circle())
+                }
+            }
+            .buttonStyle(.plain)
+        }
+        HubAddRow(title: "Add a pet", symbol: "pawprint.fill") { present(.addPet) }
+        HubAddRow(title: "Add an item", symbol: "tag.fill") { present(.addItem) }
+        Text("Keep track of keys, bags and bikes with a GPS tracker or a Bluetooth key finder, or just mark where you left them.")
+            .font(.rounded(13))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 6)
+    }
+
+    private func petLine(_ pet: Pet) -> String {
+        if let since = pet.lostSince { return "Missing since \(since.formatted(date: .omitted, time: .shortened))" }
+        let parts = [pet.breed, pet.color].filter { !$0.isEmpty }
+        return parts.isEmpty ? pet.kind.capitalized : parts.joined(separator: " · ")
+    }
+
+    private func itemLine(_ item: TrackedItem) -> String {
+        guard let seen = item.seenAt else { return "No location yet" }
+        var line = "Seen \(Format.ago(seen))"
+        if let battery = item.batteryPct { line += " · \(Int(battery))% battery" }
+        return line
+    }
+}
+
+private struct PlacesTab: View {
+    @Environment(AppModel.self) private var app
+    let suggestions: [PlaceSuggestion]
+    var present: (HubSheet) -> Void
+    var focus: (CLLocationCoordinate2D) -> Void
+    @AppStorage("map.placeSuggestions") private var showSuggestions = true
+
+    var body: some View {
+        if app.isConnected || app.isDemo {
+            ForEach(app.places) { place in
+                Button {
+                    focus(place.coordinate)
+                    present(.editPlace(place))
+                } label: {
+                    HubRow(title: place.name, subtitle: line(place)) {
+                        Image(systemName: placeSymbol(place.name))
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 52, height: 52)
+                            .background(Color.brand.gradient, in: Circle())
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+            HubAddRow(title: "Add a place", symbol: "mappin.and.ellipse") {
+                let here = CLLocationManager().location?.coordinate
+                present(.newPlace(Place(id: 0, name: "", latitude: here?.latitude ?? 0, longitude: here?.longitude ?? 0, radiusM: 150, notify: true)))
+            }
+            Text("Tip: press and hold anywhere on the map to drop a pin and save it.")
+                .font(.rounded(13))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 6)
+            if showSuggestions && !suggestions.isEmpty {
+                Text("Suggested places")
+                    .font(.rounded(20, .heavy))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 8)
+                ForEach(suggestions) { suggestion in
+                    Button {
+                        focus(suggestion.coordinate)
+                        present(.newPlace(Place(id: 0, name: "", latitude: suggestion.latitude, longitude: suggestion.longitude, radiusM: 150, notify: true)))
+                    } label: {
+                        HubRow(title: "A spot your family visits", subtitle: "\(suggestion.names.joined(separator: ", ")) · \(suggestion.days) days lately. Tap to save it.") {
+                            Image(systemName: "star.fill")
+                                .font(.system(size: 20, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 52, height: 52)
+                                .background(Color.yellow.gradient, in: Circle())
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Places need your family server", systemImage: "mappin.and.ellipse").font(.rounded(17, .bold))
+                Text("Places send alerts when someone arrives or leaves, so they live on your family server. Connect it in Settings.")
+                    .font(.rounded(15))
+                    .foregroundStyle(.secondary)
+            }
+            .card()
+        }
+    }
+
+    private func line(_ place: Place) -> String {
+        var parts = ["\(Format.distance(km: Double(place.radiusM) / 1000)) around"]
+        if !place.notify { parts.append("No alerts") } else if let schedule = place.scheduleText { parts.append(schedule) } else { parts.append("Arrive and leave alerts") }
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// A pet's photo, or its animal symbol on a soft circle.
+struct PetAvatar: View {
+    let pet: Pet
+    var size: CGFloat = 44
+
+    var body: some View {
+        ServerImage(path: pet.photoUrl) {
+            ZStack {
+                Circle().fill(Color.green.opacity(0.85).gradient)
+                Image(systemName: pet.symbol)
+                    .font(.system(size: size * 0.45, weight: .semibold))
+                    .foregroundStyle(.white)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .overlay(Circle().stroke(pet.isLost ? Color.red : .white, lineWidth: pet.isLost ? 3 : 2))
+    }
+}

@@ -387,9 +387,11 @@ struct DrivingReport: Decodable {
     let speedingSeconds: Int
     let phoneSeconds: Int
     let score: Int?
+    /// Their latest drives (newest first).
+    var recent: [DriveSummary]? = nil
 
     enum CodingKeys: String, CodingKey {
-        case name, days, drives, score
+        case name, days, drives, score, recent
         case userId = "user_id"
         case distanceKm = "distance_km"
         case maxSpeedKmh = "max_speed_kmh"
@@ -463,6 +465,17 @@ struct CircleInfo: Decodable, Hashable, Identifiable {
     let id: Int
     let name: String
     let members: [CircleMember]
+    /// "full" (live location, history, driving) or "light" (live location only).
+    var sharing: String? = nil
+    /// A temporary group ends then.
+    var endsAt: Date? = nil
+
+    var isLight: Bool { sharing == "light" }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, members, sharing
+        case endsAt = "ends_at"
+    }
 }
 
 
@@ -546,6 +559,8 @@ struct FamilyMember: Decodable, Hashable, Identifiable {
     let isYou: Bool
     let shareLocation: Bool
     let phones: Int
+    /// "Mom", "Partner", "Friend"...
+    var role: String? = nil
 
     var id: Int { userId }
 
@@ -561,6 +576,7 @@ struct FamilyMember: Decodable, Hashable, Identifiable {
         case isAdmin = "is_admin"
         case isYou = "is_you"
         case shareLocation = "share_location"
+        case role
     }
 }
 
@@ -588,6 +604,10 @@ struct FamilyAlertSettings: Codable, Hashable {
     var notifyPlaceAlerts = true
     var notifyArrivalAlerts = true
     var notifyWeatherAlerts = true
+    var notifyDriveCompleted = false
+    var notifyFlights = true
+    var notifyPetRoutines = true
+    var nudgesEnabled = true
     var allowPause = true
     var allowArea = true
     var viewLog = true
@@ -607,6 +627,10 @@ struct FamilyAlertSettings: Codable, Hashable {
         notifyPlaceAlerts = try c.decodeIfPresent(Bool.self, forKey: .notifyPlaceAlerts) ?? true
         notifyArrivalAlerts = try c.decodeIfPresent(Bool.self, forKey: .notifyArrivalAlerts) ?? true
         notifyWeatherAlerts = try c.decodeIfPresent(Bool.self, forKey: .notifyWeatherAlerts) ?? true
+        notifyDriveCompleted = try c.decodeIfPresent(Bool.self, forKey: .notifyDriveCompleted) ?? false
+        notifyFlights = try c.decodeIfPresent(Bool.self, forKey: .notifyFlights) ?? true
+        notifyPetRoutines = try c.decodeIfPresent(Bool.self, forKey: .notifyPetRoutines) ?? true
+        nudgesEnabled = try c.decodeIfPresent(Bool.self, forKey: .nudgesEnabled) ?? true
         allowPause = try c.decodeIfPresent(Bool.self, forKey: .allowPause) ?? true
         allowArea = try c.decodeIfPresent(Bool.self, forKey: .allowArea) ?? true
         viewLog = try c.decodeIfPresent(Bool.self, forKey: .viewLog) ?? true
@@ -621,6 +645,10 @@ struct FamilyAlertSettings: Codable, Hashable {
             "notify_place_alerts": notifyPlaceAlerts,
             "notify_arrival_alerts": notifyArrivalAlerts,
             "notify_weather_alerts": notifyWeatherAlerts,
+            "notify_drive_completed": notifyDriveCompleted,
+            "notify_flights": notifyFlights,
+            "notify_pet_routines": notifyPetRoutines,
+            "nudges_enabled": nudgesEnabled,
             "privacy_allow_pause": allowPause,
             "privacy_allow_area": allowArea,
             "privacy_view_log": viewLog,
@@ -635,6 +663,10 @@ struct FamilyAlertSettings: Codable, Hashable {
         case notifyPlaceAlerts = "notify_place_alerts"
         case notifyArrivalAlerts = "notify_arrival_alerts"
         case notifyWeatherAlerts = "notify_weather_alerts"
+        case notifyDriveCompleted = "notify_drive_completed"
+        case notifyFlights = "notify_flights"
+        case notifyPetRoutines = "notify_pet_routines"
+        case nudgesEnabled = "nudges_enabled"
         case allowPause = "privacy_allow_pause"
         case allowArea = "privacy_allow_area"
         case viewLog = "privacy_view_log"
@@ -727,3 +759,259 @@ struct ArrivalRule: Codable, Hashable, Identifiable {
     }
 }
 
+
+
+// MARK: - Driving reports
+
+/// One drive, as the family server keeps it.
+struct DriveSummary: Decodable, Hashable, Identifiable {
+    let id: Int
+    let startedAt: Date
+    let endedAt: Date
+    let distanceKm: Double
+    let maxSpeedKmh: Double
+    let hardBrakes: Int
+    let rapidAccels: Int
+    let speedingSeconds: Int
+    let phoneSeconds: Int
+    let score: Int
+
+    var events: Int { hardBrakes + rapidAccels + (speedingSeconds > 30 ? 1 : 0) + (phoneSeconds > 30 ? 1 : 0) }
+
+    enum CodingKeys: String, CodingKey {
+        case id, score
+        case startedAt = "started_at"
+        case endedAt = "ended_at"
+        case distanceKm = "distance_km"
+        case maxSpeedKmh = "max_speed_kmh"
+        case hardBrakes = "hard_brakes"
+        case rapidAccels = "rapid_accels"
+        case speedingSeconds = "speeding_seconds"
+        case phoneSeconds = "phone_seconds"
+    }
+}
+
+/// GET /api/driving/family: everyone's driving for one week.
+struct FamilyWeek: Decodable, Hashable {
+    struct Person: Decodable, Hashable, Identifiable {
+        let userId: Int
+        let name: String
+        let avatarUrl: String?
+        let drives: Int
+        let distanceKm: Double
+        let maxSpeedKmh: Double
+        let hardBrakes: Int
+        let rapidAccels: Int
+        let speedingSeconds: Int
+        let phoneSeconds: Int
+        let score: Int?
+
+        var id: Int { userId }
+        var driver: Driver { Driver(userId: userId, name: name, avatarUrl: avatarUrl, markerColor: nil, seenAt: nil) }
+        var riskyEvents: Int { hardBrakes + rapidAccels + speedingSeconds / 60 + phoneSeconds / 60 }
+
+        enum CodingKeys: String, CodingKey {
+            case name, drives, score
+            case userId = "user_id"
+            case avatarUrl = "avatar_url"
+            case distanceKm = "distance_km"
+            case maxSpeedKmh = "max_speed_kmh"
+            case hardBrakes = "hard_brakes"
+            case rapidAccels = "rapid_accels"
+            case speedingSeconds = "speeding_seconds"
+            case phoneSeconds = "phone_seconds"
+        }
+    }
+
+    let weekStart: String
+    let drives: Int
+    let distanceKm: Double
+    let hardBrakes: Int
+    let rapidAccels: Int
+    let speedingSeconds: Int
+    let phoneSeconds: Int
+    let topSpeedKmh: Double
+    let topSpeedUserId: Int?
+    let people: [Person]
+
+    enum CodingKeys: String, CodingKey {
+        case drives, people
+        case weekStart = "week_start"
+        case distanceKm = "distance_km"
+        case hardBrakes = "hard_brakes"
+        case rapidAccels = "rapid_accels"
+        case speedingSeconds = "speeding_seconds"
+        case phoneSeconds = "phone_seconds"
+        case topSpeedKmh = "top_speed_kmh"
+        case topSpeedUserId = "top_speed_user_id"
+    }
+}
+
+// MARK: - Pets and items
+
+struct Pet: Codable, Hashable, Identifiable {
+    var id: Int
+    var name: String
+    var kind: String
+    var description: String
+    var breed: String = ""
+    var color: String = ""
+    var weightKg: Double? = nil
+    var sex: String = ""
+    var birthday: String? = nil
+    var photoUrl: String? = nil
+    var lostSince: Date? = nil
+    var lostLatitude: Double? = nil
+    var lostLongitude: Double? = nil
+
+    var isLost: Bool { lostSince != nil }
+    var symbol: String {
+        switch kind {
+        case "dog": return "dog.fill"
+        case "cat": return "cat.fill"
+        case "bird": return "bird.fill"
+        default: return "pawprint.fill"
+        }
+    }
+    var driver: Driver { Driver(userId: -id, name: name, avatarUrl: photoUrl, markerColor: nil, seenAt: nil) }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, kind, description, breed, color, sex, birthday
+        case weightKg = "weight_kg"
+        case photoUrl = "photo_url"
+        case lostSince = "lost_since"
+        case lostLatitude = "lost_latitude"
+        case lostLongitude = "lost_longitude"
+    }
+
+    init(id: Int, name: String, kind: String, description: String = "") {
+        self.id = id
+        self.name = name
+        self.kind = kind
+        self.description = description
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        kind = try c.decodeIfPresent(String.self, forKey: .kind) ?? "dog"
+        description = try c.decodeIfPresent(String.self, forKey: .description) ?? ""
+        breed = try c.decodeIfPresent(String.self, forKey: .breed) ?? ""
+        color = try c.decodeIfPresent(String.self, forKey: .color) ?? ""
+        weightKg = try c.decodeIfPresent(Double.self, forKey: .weightKg)
+        sex = try c.decodeIfPresent(String.self, forKey: .sex) ?? ""
+        birthday = try c.decodeIfPresent(String.self, forKey: .birthday)
+        photoUrl = try c.decodeIfPresent(String.self, forKey: .photoUrl)
+        lostSince = try c.decodeIfPresent(Date.self, forKey: .lostSince)
+        lostLatitude = try c.decodeIfPresent(Double.self, forKey: .lostLatitude)
+        lostLongitude = try c.decodeIfPresent(Double.self, forKey: .lostLongitude)
+    }
+}
+
+struct PetRoutine: Codable, Hashable, Identifiable {
+    var id: Int
+    var petId: Int
+    var title: String
+    var minute: Int
+    var days: String
+    var notes: String
+    var enabled: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, minute, days, notes, enabled
+        case petId = "pet_id"
+    }
+}
+
+struct TrackedItem: Codable, Hashable, Identifiable {
+    var id: Int
+    var name: String
+    var icon: String
+    var latitude: Double? = nil
+    var longitude: Double? = nil
+    var seenAt: Date? = nil
+    var batteryPct: Double? = nil
+    var hasTracker: Bool = false
+
+    var coordinate: CLLocationCoordinate2D? {
+        guard let latitude, let longitude else { return nil }
+        return .init(latitude: latitude, longitude: longitude)
+    }
+
+    var symbol: String { TrackedItem.symbol(for: icon) }
+
+    static let icons = ["keys", "bag", "backpack", "wallet", "bike", "luggage", "other"]
+
+    static func symbol(for icon: String) -> String {
+        switch icon {
+        case "keys": return "key.fill"
+        case "bag": return "bag.fill"
+        case "backpack": return "backpack.fill"
+        case "wallet": return "wallet.pass.fill"
+        case "bike": return "bicycle"
+        case "luggage": return "suitcase.rolling.fill"
+        default: return "tag.fill"
+        }
+    }
+
+    static func label(for icon: String) -> String {
+        switch icon {
+        case "keys": return "Keys"
+        case "bag": return "Bag"
+        case "backpack": return "Backpack"
+        case "wallet": return "Wallet"
+        case "bike": return "Bike"
+        case "luggage": return "Luggage"
+        default: return "Other"
+        }
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, icon, latitude, longitude
+        case seenAt = "seen_at"
+        case batteryPct = "battery_pct"
+        case hasTracker = "has_tracker"
+    }
+}
+
+struct ItemTrackerSetup: Decodable, Hashable {
+    let serverUrl: String
+    let identifier: String
+
+    enum CodingKeys: String, CodingKey {
+        case identifier
+        case serverUrl = "server_url"
+    }
+}
+
+// MARK: - Nudges and suggestions
+
+struct Nudge: Decodable, Hashable, Identifiable {
+    let id: Int
+    let fromUserId: Int
+    let fromName: String
+    let fromAvatarUrl: String?
+    let toUserId: Int
+    let kind: String
+    let createdAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case id, kind
+        case fromUserId = "from_user_id"
+        case fromName = "from_name"
+        case fromAvatarUrl = "from_avatar_url"
+        case toUserId = "to_user_id"
+        case createdAt = "created_at"
+    }
+}
+
+struct PlaceSuggestion: Decodable, Hashable, Identifiable {
+    let latitude: Double
+    let longitude: Double
+    let days: Int
+    let names: [String]
+
+    var id: String { "\(latitude),\(longitude)" }
+    var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
+}

@@ -36,6 +36,7 @@ struct SafetyEvent: Decodable, Identifiable, Hashable {
         case "checkin": return "\(name) checked in"
         case "low_battery": return "\(name)'s phone battery is low"
         case "speeding": return "\(name) was speeding"
+        case "ring": return "\(name) rang a phone"
         default: return name
         }
     }
@@ -75,6 +76,8 @@ final class SafetyCenter {
 
     @ObservationIgnored weak var app: AppModel?
     @ObservationIgnored private var seen = Set<Int>()
+    /// Someone in the family is ringing this phone (their name), so it can be found.
+    var ringingFrom: String?
     @ObservationIgnored private var crashTask: Task<Void, Never>?
     @ObservationIgnored private var lastCrashSpot: CLLocation?
     private let locator = OneShotLocation()
@@ -293,6 +296,15 @@ final class SafetyCenter {
         // A local notification for new urgent alerts about someone else.
         for event in fresh where event.isUrgent && event.userId != myId && !seen.contains(event.id) && !seen.isEmpty {
             Notifier.now(id: "safety-\(event.id)", title: event.title, body: event.message.isEmpty ? "Open GarageTracker to see where." : event.message)
+        }
+        // "Ring phone": a family member is trying to find this phone.
+        if let myId {
+            let rings = fresh.filter { $0.kind == "ring" && $0.message.hasPrefix("@\(myId) ") && Date().timeIntervalSince($0.createdAt) < 600 }
+            if let ring = rings.first(where: { !seen.contains($0.id) }), !seen.isEmpty {
+                ringingFrom = ring.name
+                PhoneRinger.shared.start()
+                Notifier.now(id: "ring-\(ring.id)", title: "\(ring.name) is ringing your phone", body: "Tap to stop the sound.")
+            }
         }
         seen.formUnion(fresh.map(\.id))
         if seen.isEmpty { seen.insert(-1) }

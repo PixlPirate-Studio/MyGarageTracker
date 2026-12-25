@@ -1,0 +1,632 @@
+import SwiftUI
+
+// Adding people (pick who they are to you, then share a code), making groups
+// with a sharing level, and the group settings page behind the gear button.
+
+// MARK: - Add a person
+
+struct AddPersonFlow: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @State private var role: Role?
+    @State private var name = ""
+    @State private var invite: Invite?
+    @State private var working = false
+    @State private var error: String?
+    @FocusState private var nameFocused: Bool
+
+    struct Role: Identifiable, Hashable {
+        let id: String
+        let title: String
+        let emoji: String
+    }
+
+    static let roles: [Role] = [
+        Role(id: "mom", title: "Mom", emoji: "👩"),
+        Role(id: "dad", title: "Dad", emoji: "👨"),
+        Role(id: "child", title: "Son, daughter or child", emoji: "🧒"),
+        Role(id: "grandparent", title: "Grandparent", emoji: "👵"),
+        Role(id: "partner", title: "Partner or spouse", emoji: "💑"),
+        Role(id: "friend", title: "Friend", emoji: "🙌"),
+        Role(id: "other", title: "Someone else", emoji: "🙂"),
+    ]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SheetHeader(title: invite == nil ? "Add a person" : "Invite code") { dismiss() }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    if let invite {
+                        codeStep(invite)
+                    } else if let role {
+                        nameStep(role)
+                    } else {
+                        roleStep
+                    }
+                }
+                .padding(20)
+            }
+        }
+        .background(Color.hubBackground)
+        .animation(.snappy, value: role)
+        .animation(.snappy, value: invite)
+    }
+
+    private var roleStep: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Who are you adding?").font(.hubTitle)
+            Text("This only helps label them in your family. You can change it later.")
+                .font(.rounded(16))
+                .foregroundStyle(.secondary)
+            ForEach(Self.roles) { option in
+                Button {
+                    role = option
+                    nameFocused = true
+                } label: {
+                    HStack(spacing: 14) {
+                        Text(option.emoji).font(.system(size: 28))
+                            .frame(width: 48, height: 48)
+                            .background(Color.chip, in: Circle())
+                        Text(option.title).font(.rounded(18, .bold))
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                    }
+                    .card(padding: 12, radius: 22)
+                }
+                .buttonStyle(.plain)
+            }
+            Button("Skip") { role = Role(id: "", title: "", emoji: "") }
+                .font(.rounded(16, .semibold))
+                .frame(maxWidth: .infinity)
+                .padding(.top, 4)
+        }
+    }
+
+    private func nameStep(_ role: Role) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("What's their name?").font(.hubTitle)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Name").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
+                TextField("First and last name", text: $name)
+                    .font(.rounded(20, .semibold))
+                    .textContentType(.name)
+                    .focused($nameFocused)
+                    .submitLabel(.next)
+                    .onSubmit(makeCode)
+                    .padding(16)
+                    .background(Color.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            }
+            if let error {
+                Text(error).foregroundStyle(.red).font(.footnote)
+            }
+            Button(action: makeCode) {
+                if working { ProgressView().tint(Color.onStrong) } else { Text("Get an invite code") }
+            }
+            .buttonStyle(.pill(.strong))
+            .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || working)
+            Button("Back") { self.role = nil }
+                .font(.rounded(16, .semibold))
+                .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func codeStep(_ invite: Invite) -> some View {
+        VStack(spacing: 18) {
+            Text("Share this code with \(invite.name.split(separator: " ").first.map(String.init) ?? invite.name)")
+                .font(.hubTitle)
+                .multilineTextAlignment(.center)
+            Text(Self.pretty(invite.code))
+                .font(.system(size: 40, weight: .heavy, design: .rounded))
+                .tracking(4)
+                .monospaced()
+                .padding(.vertical, 22)
+                .frame(maxWidth: .infinity)
+                .background(Color.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .textSelection(.enabled)
+                .accessibilityLabel("Code \(invite.code.map(String.init).joined(separator: " "))")
+            Text("They install GarageTracker, tap \"I have a family server\" and enter it, or just tap the link you send. It works once, for \(invite.expiresIn / 3600) hours.")
+                .font(.rounded(15))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            if let link = app.inviteLink(invite) {
+                ShareLink(item: link, message: Text("Join our family on GarageTracker. Install the app, then tap this link. Code: \(Self.pretty(invite.code))")) {
+                    Label("Share invite", systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(.pill(.strong))
+                if let qr = QRCode.image(for: link.absoluteString) {
+                    Image(uiImage: qr)
+                        .interpolation(.none)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 180, height: 180)
+                        .padding(12)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 18))
+                        .accessibilityLabel("QR code to join, for scanning in person")
+                    Text("Or scan it in person").font(.rounded(13)).foregroundStyle(.secondary)
+                }
+            }
+            Button("Done") { dismiss() }
+                .buttonStyle(.pill(.soft))
+        }
+    }
+
+    static func pretty(_ code: String) -> String {
+        guard code.count == 8 else { return code }
+        return "\(code.prefix(4))-\(code.suffix(4))"
+    }
+
+    private func makeCode() {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty, !working else { return }
+        working = true
+        error = nil
+        Task {
+            defer { working = false }
+            do {
+                invite = try await app.invite(name: trimmed, role: (role?.id).flatMap { $0.isEmpty ? nil : $0 })
+            } catch {
+                self.error = errorText(error)
+            }
+        }
+    }
+}
+
+// MARK: - New group
+
+struct NewGroupFlow: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    var made: (CircleInfo) -> Void
+    @State private var name = ""
+    @State private var sharing = "full"
+    @State private var temporary = false
+    @State private var endsAt = Calendar.current.date(byAdding: .day, value: 3, to: Date()) ?? Date()
+    @State private var working = false
+    @State private var error: String?
+
+    private let suggestions = ["Family", "Friends", "Grandparents", "Siblings", "Road trip", "Sports team", "Roommates"]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SheetHeader(title: "New group") { dismiss() }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Name your group").font(.hubTitle)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Group name").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
+                        TextField("Like \"Family\"", text: $name)
+                            .font(.rounded(20, .semibold))
+                            .padding(16)
+                            .background(Color.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    }
+                    FlowChips(options: suggestions, selected: name) { name = $0 }
+
+                    Text("What do they see?").font(.rounded(20, .heavy)).padding(.top, 8)
+                    sharingOption("full", "Everything", "Live location, the day's history and driving reports.", "person.2.wave.2.fill")
+                    sharingOption("light", "Live location only", "Where you are now. No history, no driving.", "location.fill")
+
+                    Toggle(isOn: $temporary.animation()) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Temporary").font(.rounded(17, .bold))
+                            Text("The group ends by itself, good for a trip or a night out.")
+                                .font(.rounded(14)).foregroundStyle(.secondary)
+                        }
+                    }
+                    .card()
+                    if temporary {
+                        DatePicker("Ends", selection: $endsAt, in: Date()..., displayedComponents: [.date, .hourAndMinute])
+                            .font(.rounded(16, .semibold))
+                            .card()
+                    }
+                    if let error { Text(error).foregroundStyle(.red).font(.footnote) }
+                    Button(action: save) {
+                        if working { ProgressView().tint(Color.onStrong) } else { Text("Make the group") }
+                    }
+                    .buttonStyle(.pill(.strong))
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || working)
+                    Text("Next, pick who's in it from the group's settings.")
+                        .font(.rounded(13))
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                }
+                .padding(20)
+            }
+        }
+        .background(Color.hubBackground)
+    }
+
+    private func sharingOption(_ id: String, _ title: String, _ detail: String, _ symbol: String) -> some View {
+        Button {
+            sharing = id
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: symbol)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Color.brand)
+                    .frame(width: 44, height: 44)
+                    .background(Color.brand.opacity(0.14), in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.rounded(17, .bold))
+                    Text(detail).font(.rounded(14)).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: sharing == id ? "checkmark.circle.fill" : "circle")
+                    .font(.title2)
+                    .foregroundStyle(sharing == id ? Color.brand : .secondary)
+            }
+            .card(padding: 14, radius: 22)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func save() {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return }
+        working = true
+        Task {
+            defer { working = false }
+            do {
+                let group = try await app.saveCircle(id: nil, name: trimmed, sharing: sharing, endsAt: temporary ? .some(endsAt) : nil)
+                made(group)
+                dismiss()
+            } catch {
+                self.error = errorText(error)
+            }
+        }
+    }
+}
+
+/// Tappable suggestion chips that wrap onto more lines.
+struct FlowChips: View {
+    let options: [String]
+    let selected: String
+    var pick: (String) -> Void
+
+    var body: some View {
+        WrapLayout(spacing: 8) {
+            ForEach(options, id: \.self) { option in
+                Button(option) { pick(option) }
+                    .font(.rounded(15, .semibold))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                    .foregroundStyle(selected == option ? Color.onStrong : .primary)
+                    .background(selected == option ? Color.strong : Color.card, in: Capsule())
+                    .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
+/// Lays children out left to right, wrapping to new lines.
+struct WrapLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 360
+        var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x + size.width > width, x > 0 {
+                x = 0
+                y += line + spacing
+                line = 0
+            }
+            x += size.width + spacing
+            line = max(line, size.height)
+        }
+        return CGSize(width: width, height: y + line)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, line: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x + size.width > bounds.maxX, x > bounds.minX {
+                x = bounds.minX
+                y += line + spacing
+                line = 0
+            }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            line = max(line, size.height)
+        }
+    }
+}
+
+// MARK: - Group settings (the gear)
+
+struct GroupSettingsView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    let group: CircleInfo?
+    var changed: () async -> Void
+    @State private var alerts: FamilyAlertSettings?
+    @State private var members: [FamilyMember] = []
+    @State private var error: String?
+    @State private var showAddPerson = false
+    @State private var showSOSIntro = false
+    @AppStorage("map.placeSuggestions") private var placeSuggestions = true
+    @AppStorage(FeatureFlag.holidayFun.key) private var holidayFun = true
+    @AppStorage(FeatureFlag.nudges.key) private var nudgesOn = true
+
+    private var connected: Bool { app.isConnected || app.isDemo }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    HStack(spacing: 12) {
+                        AvatarStack(drivers: members.map(\.asDriver), size: 38)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(group?.name ?? "Everyone").font(.rounded(20, .heavy))
+                            Text(group.map { $0.isLight ? "Live location only" : "Everything shared" } ?? "Your whole family")
+                                .font(.rounded(14)).foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+
+                if connected {
+                    Section("This group") {
+                        NavigationLink {
+                            NotificationsSettingsView()
+                        } label: {
+                            Label("Notifications", systemImage: "bell.badge.fill")
+                        }
+                        NavigationLink {
+                            PrivacyScreen()
+                        } label: {
+                            Label("Location sharing", systemImage: "location.fill")
+                        }
+                        if let group {
+                            NavigationLink {
+                                GroupManageView(group: group, changed: changed)
+                            } label: {
+                                Label("Group management", systemImage: "person.3.fill")
+                            }
+                        }
+                        Button {
+                            showAddPerson = true
+                        } label: {
+                            Label("Add people", systemImage: "person.badge.plus")
+                        }
+                        NavigationLink {
+                            FamilyScreen()
+                        } label: {
+                            Label("People, places and arrival rules", systemImage: "list.bullet.rectangle")
+                        }
+                    }
+                }
+
+                Section {
+                    if connected, alerts != nil {
+                        Toggle(isOn: alertBinding(\.notifyFlights)) {
+                            Label("Flight landings", systemImage: "airplane.arrival")
+                        }
+                    }
+                    Toggle(isOn: $placeSuggestions) {
+                        Label("Place suggestions", systemImage: "star.fill")
+                    }
+                    Toggle(isOn: $holidayFun) {
+                        Label("Holiday fun", systemImage: "snowflake")
+                    }
+                    Toggle(isOn: $nudgesOn) {
+                        Label("Nudges", systemImage: "hand.wave.fill")
+                    }
+                    Button {
+                        showSOSIntro = true
+                    } label: {
+                        Label("How SOS works", systemImage: "sos")
+                    }
+                } header: {
+                    Text("For everyone")
+                } footer: {
+                    Text("Flight landings: when someone's phone lands after a flight, the family gets a \"landed safely\" alert. Place suggestions: stars on spots your family visits often, so you can save them.")
+                }
+
+                Section {
+                    ShareLink(item: URL(string: "https://github.com/PixlPirate-Studio/MyGarageTracker")!,
+                              message: Text("GarageTracker: family location, driving and car care without ads or selling your data.")) {
+                        Label("Tell a friend about GarageTracker", systemImage: "square.and.arrow.up")
+                    }
+                    Button {
+                        dismiss()
+                        app.selectedTab = .settings
+                    } label: {
+                        Label("Account and app settings", systemImage: "person.crop.circle")
+                    }
+                }
+
+                if let error {
+                    Section { Text(error).foregroundStyle(.red) }
+                }
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .fontDesign(.rounded)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .sheet(isPresented: $showAddPerson) { AddPersonFlow() }
+            .fullScreenCover(isPresented: $showSOSIntro) { SOSIntroView() }
+            .task {
+                guard connected else { return }
+                alerts = try? await app.alertSettings()
+                let all = (try? await app.members()) ?? []
+                if let group {
+                    let ids = Set(group.members.map(\.userId))
+                    members = all.filter { ids.contains($0.userId) }
+                } else {
+                    members = all
+                }
+            }
+        }
+    }
+
+    private func alertBinding(_ key: WritableKeyPath<FamilyAlertSettings, Bool>) -> Binding<Bool> {
+        Binding(
+            get: { alerts?[keyPath: key] ?? true },
+            set: { on in
+                guard var next = alerts else { return }
+                next[keyPath: key] = on
+                alerts = next
+                Task {
+                    do { try await app.saveAlertSettings(next) } catch { self.error = errorText(error) }
+                }
+            }
+        )
+    }
+}
+
+/// Which alerts the family gets, one switch each.
+struct NotificationsSettingsView: View {
+    @Environment(AppModel.self) private var app
+    @State private var alerts: FamilyAlertSettings?
+    @State private var error: String?
+
+    var body: some View {
+        List {
+            if alerts != nil {
+                Section {
+                    row(\.notifyPlaceAlerts, "Arriving and leaving places", "mappin.and.ellipse")
+                    row(\.notifyArrivalAlerts, "Running late (arrival rules)", "clock.badge.exclamationmark")
+                    row(\.notifySafetyAlerts, "SOS and crash alerts", "sos")
+                    row(\.notifyLowBattery, "Low phone battery", "battery.25percent")
+                    row(\.notifyDriveCompleted, "Finished drives", "car.fill")
+                    row(\.notifyFlights, "Flight landings", "airplane.arrival")
+                    row(\.notifyWeatherAlerts, "Severe weather near family", "cloud.bolt.rain.fill")
+                    row(\.notifyPetRoutines, "Pet reminders", "pawprint.fill")
+                    row(\.nudgesEnabled, "Nudges", "hand.wave.fill")
+                } footer: {
+                    Text("These are for the whole family server. Turn off a kind of alert here and nobody gets it.")
+                }
+            } else {
+                ProgressView()
+            }
+            if let error {
+                Section { Text(error).foregroundStyle(.red) }
+            }
+        }
+        .navigationTitle("Notifications")
+        .fontDesign(.rounded)
+        .task { alerts = try? await app.alertSettings() }
+    }
+
+    private func row(_ key: WritableKeyPath<FamilyAlertSettings, Bool>, _ title: String, _ symbol: String) -> some View {
+        Toggle(isOn: Binding(
+            get: { alerts?[keyPath: key] ?? true },
+            set: { on in
+                guard var next = alerts else { return }
+                next[keyPath: key] = on
+                alerts = next
+                Task {
+                    do { try await app.saveAlertSettings(next) } catch { self.error = errorText(error) }
+                }
+            }
+        )) {
+            Label(title, systemImage: symbol)
+        }
+    }
+}
+
+/// Rename, change what's shared, pick who's in it, or leave.
+struct GroupManageView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @State var group: CircleInfo
+    var changed: () async -> Void
+    @State private var name: String
+    @State private var members: [FamilyMember] = []
+    @State private var error: String?
+    @State private var confirmLeave = false
+
+    init(group: CircleInfo, changed: @escaping () async -> Void) {
+        _group = State(initialValue: group)
+        _name = State(initialValue: group.name)
+        self.changed = changed
+    }
+
+    var body: some View {
+        Form {
+            Section("Group name") {
+                TextField("Name", text: $name)
+                    .submitLabel(.done)
+                    .onSubmit { save(name: name) }
+            }
+            Section {
+                Picker("What they see", selection: Binding(
+                    get: { group.sharing ?? "full" },
+                    set: { save(sharing: $0) }
+                )) {
+                    Text("Everything").tag("full")
+                    Text("Live location only").tag("light")
+                }
+                if let ends = group.endsAt {
+                    LabeledContent("Ends", value: ends.formatted(date: .abbreviated, time: .shortened))
+                    Button("Keep this group (don't end it)") { save(endsAt: .some(nil)) }
+                }
+            } footer: {
+                Text("\"Everything\" includes the day's history and driving reports. If someone is in two groups, they see the most that either group allows.")
+            }
+            Section("Who's in it") {
+                ForEach(members) { member in
+                    Toggle(isOn: Binding(
+                        get: { group.members.contains { $0.userId == member.userId } },
+                        set: { inGroup in
+                            Task {
+                                do {
+                                    group = try await app.setCircleMember(group, member: member, inCircle: inGroup)
+                                    await changed()
+                                } catch { self.error = errorText(error) }
+                            }
+                        }
+                    )) {
+                        HStack(spacing: 10) {
+                            PersonAvatar(driver: member.asDriver, size: 34)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(member.isYou ? "\(member.name) (you)" : member.name)
+                                Text([member.role, member.isAdmin ? "Admin" : nil].compactMap { $0 }.joined(separator: " · "))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+            if let error {
+                Section { Text(error).foregroundStyle(.red) }
+            }
+            Section {
+                Button("Leave this group", role: .destructive) { confirmLeave = true }
+            }
+        }
+        .navigationTitle("Group management")
+        .fontDesign(.rounded)
+        .task { members = (try? await app.members()) ?? [] }
+        .onDisappear { save(name: name) }
+        .confirmationDialog("Leave \(group.name)?", isPresented: $confirmLeave, titleVisibility: .visible) {
+            Button("Leave", role: .destructive) {
+                Task {
+                    do {
+                        try await app.leaveCircle(group)
+                        await changed()
+                        dismiss()
+                    } catch { self.error = errorText(error) }
+                }
+            }
+        } message: {
+            Text("You stay in the family. You just won't be in this group anymore.")
+        }
+    }
+
+    private func save(name: String? = nil, sharing: String? = nil, endsAt: Date?? = nil) {
+        let newName = (name ?? group.name).trimmingCharacters(in: .whitespaces)
+        if name != nil && (newName.isEmpty || newName == group.name) { return }
+        Task {
+            do {
+                group = try await app.saveCircle(id: group.id, name: newName, sharing: sharing, endsAt: endsAt)
+                await changed()
+            } catch { self.error = errorText(error) }
+        }
+    }
+}
