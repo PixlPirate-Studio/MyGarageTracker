@@ -197,7 +197,7 @@ struct SafetyScreen: View {
                     Button {
                         Task {
                             let spot = await safety.currentLocation()
-                            texting = safety.emergencyText(kind: "sos", at: spot)
+                            texting = await safety.emergencyText(kind: "sos", at: spot)
                         }
                     } label: {
                         Label("Text my emergency contacts", systemImage: "message.fill")

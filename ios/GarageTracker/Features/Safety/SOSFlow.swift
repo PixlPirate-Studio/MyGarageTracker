@@ -108,10 +108,10 @@ struct SOSFlowView: View {
                 if let url = URL(string: "tel://911") { openURL(url) }
             } label: {
                 Label("Call 911 now", systemImage: "phone.fill")
-                    .font(.rounded(17, .bold))
+                    .font(.rounded(18, .bold))
                     .foregroundStyle(Color.important)
-                    .frame(maxWidth: .infinity, minHeight: 56)
-                    .background(Color.red.opacity(0.1), in: Capsule())
+                    .frame(maxWidth: .infinity, minHeight: 58)
+                    .background(Color.red.opacity(0.12), in: Capsule())
             }
             .padding(.horizontal, 22)
             .padding(.bottom, 16)
@@ -146,6 +146,16 @@ struct SOSFlowView: View {
             }
             .animation(.spring(response: 0.35, dampingFraction: 0.6), value: left)
             Spacer()
+            // In real trouble? Call now; your family is still alerted.
+            Button {
+                if let url = URL(string: "tel://911") { openURL(url) }
+            } label: {
+                Label("Call 911 now", systemImage: "phone.fill")
+                    .font(.rounded(19, .bold)).foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: 60)
+                    .background(Color.red, in: Capsule())
+            }
+            .padding(.horizontal, 22)
             SlideToCancel {
                 withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { stage = .ready }
             }
@@ -155,12 +165,14 @@ struct SOSFlowView: View {
     }
 
     private func send() async {
-        problem = await safety.sendSOS()
+        let spot = await safety.currentLocation()
+        // Family sees the address and battery, not just a map pin.
+        let note = await safety.sosNote(at: spot)
+        problem = await safety.sendSOS(location: spot, message: note)
         UINotificationFeedbackGenerator().notificationOccurred(.error)
         withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { stage = .sent }
         // Have the text ready: one tap sends it.
-        let spot = await safety.currentLocation()
-        textBody = safety.emergencyText(kind: "sos", at: spot)
+        textBody = await safety.emergencyText(kind: "sos", at: spot)
         if !safety.contacts.isEmpty && MFMessageComposeViewController.canSendText() { texting = true }
     }
 
@@ -183,8 +195,8 @@ struct SOSFlowView: View {
                     if let url = URL(string: "tel://911") { openURL(url) }
                 } label: {
                     Label("Call 911", systemImage: "phone.fill")
-                        .font(.rounded(19, .bold)).foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 60)
+                        .font(.rounded(22, .heavy)).foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 72)
                         .background(Color.red, in: Capsule())
                 }
                 if !safety.contacts.isEmpty {

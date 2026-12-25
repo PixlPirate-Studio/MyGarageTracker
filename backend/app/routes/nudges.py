@@ -41,6 +41,7 @@ NUDGE_KINDS = (
     "slow_down",
     "pick_me_up",
     "be_safe",
+    "on_my_way",
 )
 #: Per sender and receiver.
 MAX_PER_HOUR = 20

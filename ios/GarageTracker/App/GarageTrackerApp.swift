@@ -85,6 +85,29 @@ struct RootView: View {
         }
         .animation(.spring(duration: 0.4), value: app.connectedMessage)
         .sensoryFeedback(.success, trigger: app.connectedMessage) { _, new in new != nil }
+        // Someone in the family sent an SOS: full screen, over everything.
+        .fullScreenCover(item: Binding(get: { app.safety.incomingSOS }, set: { if $0 == nil { app.safety.closeIncoming() } })) { event in
+            SOSIncomingView(event: event)
+        }
+        // "Jared is safe": their SOS was cancelled.
+        .overlay(alignment: .top) {
+            if let who = app.safety.safeNow {
+                Label("\(who) is safe. Their SOS was cancelled.", systemImage: "checkmark.shield.fill")
+                    .font(.rounded(16, .bold))
+                    .foregroundStyle(.white)
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.brand.gradient, in: RoundedRectangle(cornerRadius: 20))
+                    .padding(.horizontal)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .task {
+                        try? await Task.sleep(for: .seconds(6))
+                        withAnimation { app.safety.safeNow = nil }
+                    }
+                    .onTapGesture { withAnimation { app.safety.safeNow = nil } }
+            }
+        }
+        .animation(.spring(duration: 0.4), value: app.safety.safeNow)
         // Nudges from family, with their little animation.
         .overlay { IncomingNudges() }
         .animation(.easeInOut, value: app.incomingNudges.first?.id)

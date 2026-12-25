@@ -330,7 +330,8 @@ struct MapScreen: View {
                         focus(on: person.coordinate)
                         present(.person(person))
                     } label: {
-                        PersonMarker(person: person, isSelected: person.id == lookingAt?.id, hereSince: person.id == lookingAt?.id ? hereSince : nil)
+                        PersonMarker(person: person, isSelected: person.id == lookingAt?.id, hereSince: person.id == lookingAt?.id ? hereSince : nil,
+                                     inTrouble: app.safety.urgent.contains { $0.userId == person.id })
                     }
                     .buttonStyle(.plain)
                 }
@@ -645,11 +646,22 @@ struct PersonMarker: View {
     let person: LivePerson
     var isSelected = false
     var hereSince: Date?
+    /// They sent an SOS (or may have crashed): a pulsing red ring.
+    var inTrouble = false
+    @State private var pulse = false
 
     var body: some View {
         HStack(spacing: 6) {
             ZStack(alignment: .bottomLeading) {
+                if inTrouble {
+                    Circle().fill(Color.red.opacity(0.3))
+                        .frame(width: (isSelected ? 58 : 40) + 22, height: (isSelected ? 58 : 40) + 22)
+                        .scaleEffect(pulse ? 1.15 : 0.85)
+                        .offset(x: -11, y: 11)
+                        .onAppear { withAnimation(.easeInOut(duration: 0.8).repeatForever()) { pulse = true } }
+                }
                 DriverMapIcon(driver: person.driver, size: isSelected ? 58 : 40)
+                    .overlay(Circle().stroke(Color.red, lineWidth: inTrouble ? 3 : 0))
                 if isSelected, let battery = person.batteryPct {
                     BatteryChip(percent: battery)
                         .scaleEffect(0.85)
@@ -671,6 +683,11 @@ struct PersonMarker: View {
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .shadow(color: .black.opacity(0.2), radius: 5, y: 2)
                 }
+            } else if inTrouble {
+                Label("SOS", systemImage: "exclamationmark.triangle.fill")
+                    .font(.rounded(13, .heavy)).foregroundStyle(.white)
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(Color.red, in: Capsule())
             } else {
                 MarkerLabel(text: MapLabel.person(person))
             }

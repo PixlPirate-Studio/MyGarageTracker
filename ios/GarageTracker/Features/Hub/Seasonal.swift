@@ -121,6 +121,8 @@ struct NudgeKind: Identifiable, Hashable {
         NudgeKind(id: "slow_down", emoji: "🚸", label: "Slow down", received: "says slow down", burst: ["🐢", "🛑", "🐢"]),
         NudgeKind(id: "pick_me_up", emoji: "✋", label: "Pick me up", received: "would like a ride", burst: ["✋", "🚗", "🙋"]),
         NudgeKind(id: "be_safe", emoji: "🙏", label: "Be safe", received: "says be safe", burst: ["🙏", "💙", "🛡️"]),
+        // Sent from someone's SOS screen.
+        NudgeKind(id: "on_my_way", emoji: "🚗", label: "On my way", received: "is on the way to you", burst: ["🚗", "💙", "🚨"]),
     ]
 
     static func find(_ id: String) -> NudgeKind { all.first { $0.id == id } ?? all[0] }

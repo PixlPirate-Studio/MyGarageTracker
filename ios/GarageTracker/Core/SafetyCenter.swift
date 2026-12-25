@@ -1,4 +1,5 @@
 import CoreLocation
+import UIKit
 import Foundation
 import MapKit
 import Observation
@@ -78,6 +79,21 @@ final class SafetyCenter {
     @ObservationIgnored private var seen = Set<Int>()
     /// Someone in the family is ringing this phone (their name), so it can be found.
     var ringingFrom: String?
+    /// Someone else's SOS or crash alert, shown full screen until you close it.
+    var incomingSOS: SafetyEvent?
+    /// "Jared is safe": their alert was cancelled.
+    var safeNow: String?
+    /// Alerts you've closed, so they don't open again.
+    @ObservationIgnored private var closedAlerts: Set<Int> = Set(UserDefaults.standard.array(forKey: "sos.closed") as? [Int] ?? [])
+
+    func closeIncoming() {
+        if let id = incomingSOS?.id {
+            closedAlerts.insert(id)
+            UserDefaults.standard.set(Array(closedAlerts.suffix(200)), forKey: "sos.closed")
+        }
+        PhoneRinger.shared.stop()
+        incomingSOS = nil
+    }
     @ObservationIgnored private var crashTask: Task<Void, Never>?
     @ObservationIgnored private var lastCrashSpot: CLLocation?
     private let locator = OneShotLocation()
@@ -119,15 +135,47 @@ final class SafetyCenter {
         UserDefaults.standard.set(try? JSONEncoder().encode(contacts), forKey: "safety.contacts")
     }
 
-    /// The text for emergency contacts, with a map link.
-    func emergencyText(kind: String, at location: CLLocation?) -> String {
-        let name = app?.profile?.name ?? "I"
-        let what = kind == "crash" ? "may have been in a car crash" : "need help"
-        var text = name == "I" ? "I \(what)." : "\(name) \(what) (sent from GarageTracker)."
-        if let c = location?.coordinate {
-            text += String(format: " Location: https://maps.apple.com/?ll=%.5f,%.5f", c.latitude, c.longitude)
+    /// The text for emergency contacts: who, what, roughly where (address),
+    /// a map link, when, the phone's battery, and what to do.
+    /// "🚨 SOS from Jared: I need help. I'm near 1415 Broad St, New Castle, IN
+    /// (map: …). Sent 1:52 AM · battery 41%. If you can't reach me, call 911."
+    func emergencyText(kind: String, at location: CLLocation?) async -> String {
+        let first = app?.profile?.name.split(separator: " ").first.map(String.init)
+        let what = kind == "crash" ? "I may have been in a car crash." : "I need help."
+        var text = "🚨 \(kind == "crash" ? "Possible crash" : "SOS")\(first.map { " from \($0)" } ?? ""): \(what)"
+        if let location {
+            let place = await Self.addressLine(for: location)
+            let c = location.coordinate
+            let map = String(format: "https://maps.apple.com/?ll=%.5f,%.5f", c.latitude, c.longitude)
+            text += place.map { " I'm near \($0) (map: \(map))." } ?? " My location: \(map)"
         }
+        text += " Sent \(Date().formatted(date: .omitted, time: .shortened))"
+        if let battery = Self.batteryPercent { text += " · battery \(battery)%" }
+        text += ". If you can't reach me, call 911."
         return text
+    }
+
+    /// Where you are and how much battery is left, for the family alert:
+    /// "Near 1415 Broad St, New Castle, IN · battery 41%".
+    func sosNote(at location: CLLocation?) async -> String {
+        var parts: [String] = []
+        if let location, let place = await Self.addressLine(for: location) { parts.append("Near \(place)") }
+        if let battery = Self.batteryPercent { parts.append("battery \(battery)%") }
+        return parts.joined(separator: " · ")
+    }
+
+    static var batteryPercent: Int? {
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        let level = UIDevice.current.batteryLevel
+        return level < 0 ? nil : Int((level * 100).rounded())
+    }
+
+    /// "1415 Broad St, New Castle, IN".
+    static func addressLine(for location: CLLocation) async -> String? {
+        guard let place = try? await CLGeocoder().reverseGeocodeLocation(location).first else { return nil }
+        let street = [place.subThoroughfare, place.thoroughfare].compactMap { $0 }.joined(separator: " ")
+        let parts = [street.isEmpty ? place.name : street, place.locality, place.administrativeArea].compactMap { $0 }.filter { !$0.isEmpty }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 
     // MARK: - Sending
@@ -296,6 +344,16 @@ final class SafetyCenter {
         // A local notification for new urgent alerts about someone else.
         for event in fresh where event.isUrgent && event.userId != myId && !seen.contains(event.id) && !seen.isEmpty {
             Notifier.now(id: "safety-\(event.id)", title: event.title, body: event.message.isEmpty ? "Open GarageTracker to see where." : event.message)
+        }
+        // Someone else's SOS: full screen, with an alarm, until it's closed.
+        if let open = incomingSOS, let now = fresh.first(where: { $0.id == open.id }), !now.isUrgent {
+            PhoneRinger.shared.stop()
+            incomingSOS = nil
+            safeNow = now.name.split(separator: " ").first.map(String.init) ?? now.name
+        } else if incomingSOS == nil,
+                  let alert = fresh.first(where: { $0.isUrgent && $0.userId != myId && !closedAlerts.contains($0.id) }) {
+            incomingSOS = alert
+            PhoneRinger.shared.start(seconds: 20)
         }
         // "Ring phone": a family member is trying to find this phone.
         if let myId {
