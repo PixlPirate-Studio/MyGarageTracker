@@ -210,7 +210,8 @@ struct AddVehicleFlow: View {
             VStack(spacing: 14) {
                 question(Text("What are you adding?"))
                     .padding(.top, 18).padding(.bottom, 6)
-                ForEach(Array(VehicleCatalog.types.enumerated()), id: \.element.id) { index, option in
+                ForEach(VehicleCatalog.types.indices, id: \.self) { index in
+                    let option = VehicleCatalog.types[index]
                     Button {
                         type = option
                         make = ""
@@ -350,7 +351,7 @@ struct AddVehicleFlow: View {
             question(Text("What year is your ") + bold(shortName) + Text("?"))
                 .padding(.top, 18)
             Picker("Year", selection: $year) {
-                ForEach((1950...(thisYear + 1)).reversed(), id: \.self) { Text(String($0)).font(.sentient(28, .medium)).tag($0) }
+                ForEach(Array((1950...(thisYear + 1)).reversed()), id: \.self) { Text(String($0)).font(.sentient(28, .medium)).tag($0) }
             }
             .pickerStyle(.wheel)
             .frame(height: 240)
@@ -405,7 +406,8 @@ struct AddVehicleFlow: View {
         VStack(spacing: 14) {
             Spacer()
             question(text, hint: hint).padding(.bottom, 16)
-            ForEach(options, id: \.1) { option in
+            ForEach(options.indices, id: \.self) { index in
+                let option = options[index]
                 Button {
                     selection.wrappedValue = option.0
                     Haptics.tap()
@@ -679,7 +681,8 @@ struct NumberPad: View {
     var body: some View {
         let keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"]
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-            ForEach(Array(keys.enumerated()), id: \.offset) { _, key in
+            ForEach(keys.indices, id: \.self) { index in
+                let key = keys[index]
                 if key.isEmpty {
                     Color.clear.frame(height: 56)
                 } else {

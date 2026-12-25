@@ -127,3 +127,20 @@ Every icon the app can swap for your own picture. Name each image exactly as lis
 | spend-mods | Mods spending | wand.and.stars |
 | spend-documents | Insurance and fees spending | doc.text.fill |
 
+## Vehicle types and brands
+
+The add-a-vehicle setup shows these big pictures. They look best as wide PNGs (about 800 × 400 px, see-through background), like a side-on photo or render of the vehicle.
+
+| Image name | What it's for |
+| --- | --- |
+| type-car | Car card |
+| type-suv | SUV card |
+| type-truck | Truck card |
+| type-van | Van card |
+| type-motorcycle | Motorcycle card |
+| type-atv | ATV card |
+| type-scooter | Scooter card |
+| type-rv | RV or bus card |
+| type-other | Something else card |
+
+Brand badges are drawn by the app (the brand's initials on its colour). To use your own picture for one, name it `brand-` plus the brand in lowercase with spaces as underscores, like `brand-toyota`, `brand-land_rover` or `brand-mercedes-benz`. Square, 256 × 256 px.

@@ -917,7 +917,7 @@ struct TankRangeCard: View {
             GeometryReader { geo in
                 let span = max(range.maxKm - range.minKm, 1)
                 let lo = geo.size.width * 0.1, hi = geo.size.width * 0.9
-                func x(_ km: Double) -> CGFloat { lo + (hi - lo) * CGFloat((km - range.minKm) / span) }
+                let x: (Double) -> CGFloat = { km in lo + (hi - lo) * CGFloat((km - range.minKm) / span) }
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.chip).frame(height: 8)
                     Capsule().fill(Color.blue.opacity(0.7))

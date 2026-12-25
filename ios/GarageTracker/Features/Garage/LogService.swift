@@ -213,7 +213,7 @@ struct ServiceEditView: View {
                                 } label: { Image(systemName: "minus.circle.fill").foregroundStyle(.red) }
                                 .buttonStyle(.plain)
                             }
-                            TextField("Part number (optional)", text: Binding(get: { item.partNumber ?? "" }, set: { item.partNumber = $0.isEmpty ? nil : $0 }))
+                            TextField("Part number (optional)", text: Binding(get: { $item.wrappedValue.partNumber ?? "" }, set: { $item.wrappedValue.partNumber = $0.isEmpty ? nil : $0 }))
                                 .font(.rounded(13)).foregroundStyle(.secondary)
                                 .textInputAutocapitalization(.characters).autocorrectionDisabled()
                         }
