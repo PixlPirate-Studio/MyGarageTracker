@@ -229,26 +229,31 @@ struct FuelLogView: View {
         let days = fills > 1 ? (inRange.map(\.date).max()!.timeIntervalSince(inRange.map(\.date).min()!) / 86400) / Double(fills - 1) : nil
         return VStack(spacing: 10) {
             HStack(spacing: 10) {
-                stat(Units.money(cost), "Total cost")
-                stat(Units.number(Units.displayDistance(km: km)), "\(Units.distanceUnit) driven")
-                stat(km > 0 ? Units.money(cost / Units.displayDistance(km: km)) : "-", "Per \(Units.distanceUnit)")
+                stat("creditcard", Units.money(cost), "Total cost")
+                stat("road.lanes", "\(Units.number(Units.displayDistance(km: km))) \(Units.distanceUnit)", "Distance driven")
+                stat("dollarsign.circle", km > 0 ? Units.money(cost / Units.displayDistance(km: km)) : "-", "Cost / \(Units.distanceUnit)")
             }
             HStack(spacing: 10) {
-                stat("\(fills)", "Fill-ups")
-                stat(fills > 0 ? moneyShort(cost / Double(fills)) : "-", "Avg fill-up")
-                stat(days.map { "\(Int($0.rounded())) days" } ?? "-", "Between fills")
+                stat("fuelpump", "\(fills)", "Fill-ups")
+                stat("receipt", fills > 0 ? moneyShort(cost / Double(fills)) : "-", "Avg fill-up")
+                stat("calendar", days.map { "\(Int($0.rounded())) days" } ?? "-", "Between fills")
             }
         }
     }
 
-    private func stat(_ value: String, _ label: String) -> some View {
+    private func stat(_ symbol: String, _ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(.rounded(17, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
+            HStack(spacing: 6) {
+                Image(systemName: symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.brandDeep)
+                Text(value).font(.rounded(17, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
+            }
             Text(label).font(.rounded(12)).foregroundStyle(.secondary).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.primary.opacity(0.06), lineWidth: 1))
+        .shadow(color: .black.opacity(0.04), radius: 5, y: 2)
     }
 }
 

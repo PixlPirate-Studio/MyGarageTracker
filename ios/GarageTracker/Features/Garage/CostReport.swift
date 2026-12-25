@@ -48,15 +48,7 @@ struct CostReportView: View {
                         .padding(.vertical, 4)
                     }
                 }
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(years, id: \.self) { y in
-                            ChipButton(selected: year == y) { year = y } label: { Text(y == Calendar.current.component(.year, from: Date()) ? "This year" : String(y)) }
-                        }
-                        ChipButton(selected: year == 0) { year = 0 } label: { Text("Last 12 months") }
-                    }
-                    .padding(.vertical, 4)
-                }
+                periodPicker
 
                 totalCard
                 if !spends.isEmpty {
@@ -64,13 +56,14 @@ struct CostReportView: View {
                     smallStats
                     diyCard
                 }
+                if !spends.isEmpty { insightCard }
                 if carID == nil && cars.count > 1 { ranking }
                 upcomingCard
             }
             .padding(20)
         }
         .background(Color.hubBackground)
-        .navigationTitle("What it's cost")
+        .navigationTitle("Cost Analysis")
         .navigationBarTitleDisplayMode(.inline)
         .fontDesign(.rounded)
         .toolbar {
@@ -84,9 +77,38 @@ struct CostReportView: View {
 
     // MARK: Pieces
 
+    /// This year, last year, or the last 12 months (older years in a menu).
+    private var periodPicker: some View {
+        let now = Calendar.current.component(.year, from: Date())
+        let options: [(Int, String)] = [(now, "This Year"), (now - 1, "Last Year"), (0, "Last 12 Months")]
+        return HStack(spacing: 4) {
+            ForEach(options, id: \.0) { option in
+                Button { year = option.0 } label: {
+                    Text(option.1)
+                        .font(.rounded(16, year == option.0 ? .bold : .medium))
+                        .foregroundStyle(year == option.0 ? Color.white : .primary)
+                        .frame(maxWidth: .infinity).frame(height: 42)
+                        .background(year == option.0 ? Color.brandDeep : .clear, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            if years.contains(where: { $0 < now - 1 }) {
+                Menu {
+                    ForEach(years.filter { $0 < now - 1 }, id: \.self) { y in Button(String(y)) { year = y } }
+                } label: {
+                    Image(systemName: "ellipsis").frame(width: 36, height: 42).foregroundStyle(.primary)
+                }
+            }
+        }
+        .padding(4)
+        .background(Color.chip, in: Capsule())
+    }
+
     private var totalCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(Units.money(total)).font(.figure(44)).minimumScaleFactor(0.6)
+            Label(carID == nil && cars.count > 1 ? "Total spent on all vehicles" : "Total spent", systemImage: "dollarsign.circle")
+                .font(.rounded(17, .semibold))
+            Text(Units.money(total)).font(.rounded(40, .heavy)).minimumScaleFactor(0.6)
             Text(summary).font(.rounded(15)).foregroundStyle(.secondary)
             if let change = changeFromLastYear {
                 Label("\(change >= 0 ? "Up" : "Down") \(Int(abs(change * 100)))% on last year", systemImage: change >= 0 ? "arrow.up.right" : "arrow.down.right")
@@ -131,15 +153,24 @@ struct CostReportView: View {
         let kinds = Spend.Category.allCases.filter { byKind[$0] != nil }
         return VStack(alignment: .leading, spacing: 12) {
             Text("Where it went").font(.rounded(20, .heavy))
+            Text("By category • \(kinds.count) \(kinds.count == 1 ? "type" : "types")").font(.rounded(15)).foregroundStyle(.secondary).padding(.top, -8)
             GeometryReader { geo in
                 HStack(spacing: 3) {
                     ForEach(kinds) { kind in
                         let amount = byKind[kind]?.reduce(0) { $0 + $1.amount } ?? 0
-                        Capsule().fill(kind.color).frame(width: max(4, (geo.size.width - CGFloat(kinds.count) * 3) * amount / max(total, 1)))
+                        let width = max(4, (geo.size.width - CGFloat(kinds.count) * 3) * amount / max(total, 1))
+                        RoundedRectangle(cornerRadius: 6, style: .continuous).fill(kind.color)
+                            .frame(width: width)
+                            .overlay {
+                                if width > 34 {
+                                    Text("\(Int((amount / max(total, 1) * 100).rounded()))%")
+                                        .font(.rounded(13, .bold)).foregroundStyle(.white)
+                                }
+                            }
                     }
                 }
             }
-            .frame(height: 10)
+            .frame(height: 30)
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                 ForEach(kinds) { kind in
                     let list = byKind[kind] ?? []
@@ -148,9 +179,13 @@ struct CostReportView: View {
                         SpendListView(title: kind.label, spends: list, cars: shown)
                     } label: {
                     VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Circle().fill(kind.color).frame(width: 9, height: 9)
-                            Text(kind.label).font(.rounded(14, .semibold))
+                        HStack(alignment: .top) {
+                            Image(systemName: kind.symbol)
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(kind == .mods || kind == .repair ? .white : Color.brandDeep)
+                                .frame(width: 36, height: 36)
+                                .background(kind.color.opacity(kind == .mods || kind == .repair ? 1 : 0.45), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            Text(kind.label).font(.rounded(14)).foregroundStyle(.secondary)
                             Spacer()
                             Text("\(Int((amount / max(total, 1) * 100).rounded()))%").font(.rounded(13)).foregroundStyle(.secondary)
                         }
@@ -164,6 +199,24 @@ struct CostReportView: View {
                 }
             }
         }
+    }
+
+    /// One line that sums it up: the biggest category and how upkeep compares.
+    private var insightCard: some View {
+        let byKind = Dictionary(grouping: spends, by: \.category).mapValues { $0.reduce(0) { $0 + $1.amount } }
+        let top = byKind.max { $0.value < $1.value }
+        let upkeep = (byKind[.service] ?? 0) + (byKind[.repair] ?? 0)
+        func pct(_ v: Double) -> Int { Int((v / max(total, 1) * 100).rounded()) }
+        return HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "lightbulb.fill").foregroundStyle(Color.brand)
+            (Text("Cost insight: ").bold()
+             + Text("\(top?.key.label ?? "Fuel") is \(pct(top?.value ?? 0))% of what you spent. Upkeep and repairs are \(pct(upkeep))%."))
+                .font(.rounded(15))
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
     }
 
     private var smallStats: some View {
