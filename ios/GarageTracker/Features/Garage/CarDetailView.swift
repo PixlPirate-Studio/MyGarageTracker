@@ -63,9 +63,8 @@ struct CarDetailView: View {
             .padding(.bottom, 30)
         }
         .background(Color.hubBackground)
-        .ignoresSafeArea(edges: .top)
+        .navigationTitle("Garage")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(.hidden, for: .navigationBar)
         .fontDesign(.rounded)
         .toolbar {
             Button { sheet = .export } label: { Image(systemName: "square.and.arrow.up") }
@@ -105,24 +104,37 @@ struct CarDetailView: View {
     // MARK: - Top
 
     private var hero: some View {
-        ZStack(alignment: .bottomLeading) {
-            CarPhoto(car: car, height: 300)
-            LinearGradient(colors: [.black.opacity(0.35), .clear, .clear, Color.hubBackground], startPoint: .top, endPoint: .bottom)
-            VStack(alignment: .leading, spacing: 6) {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
-                    if let year = car.year { InfoChip(text: String(year), onDark: true) }
-                    if !car.plate.isEmpty { InfoChip(text: car.plate.uppercased(), onDark: true) }
-                    if car.status != .good { StatusTag(status: car.status) }
+                    if let year = car.year { chip(String(year)) }
+                    if !car.plate.isEmpty { chip(car.plate.uppercased()) }
+                    if app.drive.activeCarID == car.id && app.drive.obd.state == .connected {
+                        Label("Connected", systemImage: "checkmark")
+                            .font(.rounded(13, .semibold)).foregroundStyle(Color.brandDeep)
+                            .padding(.horizontal, 8).frame(height: 26)
+                            .background(Color.brand.opacity(0.13), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    } else if car.status != .good {
+                        StatusTag(status: car.status)
+                    }
                 }
-                Text(car.title).font(.hubTitle).lineLimit(1).minimumScaleFactor(0.7)
+                Text(car.title).font(.rounded(32, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
                 if let subtitle = car.subtitle {
-                    Text(subtitle).font(.rounded(16, .semibold)).foregroundStyle(.secondary)
+                    Text(subtitle).font(.rounded(16)).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 2)
+            Spacer(minLength: 0)
+            CarThumb(car: car, width: 150, height: 100)
         }
-        .frame(height: 300)
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+    }
+
+    private func chip(_ text: String) -> some View {
+        Text(text).font(.rounded(13, .semibold)).foregroundStyle(.secondary)
+            .padding(.horizontal, 8).frame(height: 26)
+            .background(Color.card, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Color.primary.opacity(0.15), lineWidth: 1))
     }
 
     private var odometerCard: some View {
@@ -134,9 +146,13 @@ struct CarDetailView: View {
                     Image(systemName: "pencil").foregroundStyle(Color.brand)
                 }
                 if car.odometerKm > 0 {
-                    BigNumber(value: Units.number(Units.displayDistance(km: car.odometerKm)), unit: Units.distanceUnit, size: 34)
+                    BigNumber(value: Units.number(Units.displayDistance(km: car.odometerKm)), unit: Units.distanceUnit, size: 40)
                     if let at = car.odometerUpdated {
                         Text("Last updated \(at.formatted(date: .abbreviated, time: .omitted))").font(.rounded(13)).foregroundStyle(.secondary)
+                    }
+                    if let perMonth = monthlyDistance {
+                        Divider().padding(.vertical, 2)
+                        Text("Average: about \(Units.number(perMonth)) \(Units.distanceUnit) / month").font(.rounded(13)).foregroundStyle(.secondary)
                     }
                 } else {
                     Text("Tap to add the odometer").font(.rounded(18, .bold))
@@ -146,6 +162,17 @@ struct CarDetailView: View {
             .card()
         }
         .buttonStyle(.plain)
+    }
+
+    /// How far it goes in a month, from the oldest fill-up or service with a reading.
+    private var monthlyDistance: Double? {
+        var readings: [(Date, Double)] = []
+        for f in car.sortedFuelings { if let km = f.odometerKm, km > 0 { readings.append((f.date, km)) } }
+        for s in car.sortedServices { if let km = s.odometerKm, km > 0 { readings.append((s.date, km)) } }
+        guard let first = readings.min(by: { $0.0 < $1.0 }), car.odometerKm > first.1 else { return nil }
+        let months = Date().timeIntervalSince(first.0) / (30.44 * 86400)
+        guard months >= 1 else { return nil }
+        return Units.displayDistance(km: (car.odometerKm - first.1) / months)
     }
 
     private var economyCard: some View {
@@ -203,10 +230,20 @@ struct CarDetailView: View {
 
     private var actions: some View {
         HStack(spacing: 10) {
-            Button { sheet = .service } label: { Label("Log service", systemImage: "wrench.adjustable.fill") }
-                .buttonStyle(.pill(.strong))
-            Button { sheet = .fuel } label: { Label("Fill up", systemImage: "fuelpump.fill") }
-                .buttonStyle(.pill(.brand))
+            Button { sheet = .service } label: {
+                Label("Log service", systemImage: "plus")
+                    .font(.rounded(17, .semibold)).foregroundStyle(.white)
+                    .frame(maxWidth: .infinity).frame(height: 54)
+                    .background(Color(hex: 0x3A4658), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            Button { sheet = .fuel } label: {
+                Label("Add fill-up", systemImage: "plus")
+                    .font(.rounded(17, .semibold)).foregroundStyle(.white)
+                    .frame(maxWidth: .infinity).frame(height: 54)
+                    .background(Color.brand, in: Capsule())
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -219,7 +256,7 @@ struct CarDetailView: View {
             HStack {
                 Text("What's due").font(.rounded(20, .heavy))
                 Spacer()
-                NavigationLink("All reminders") { RemindersHubView(carID: car.id) }
+                NavigationLink("All reminders (\(car.remindersByUrgency.filter(\.enabled).count))") { RemindersHubView(carID: car.id) }
                     .font(.rounded(15, .bold))
             }
             .padding(.bottom, 10)
@@ -254,7 +291,7 @@ struct CarDetailView: View {
             HStack {
                 Text("Documents").font(.rounded(20, .heavy))
                 Spacer()
-                NavigationLink("See all") { DocumentsView(car: car) }.font(.rounded(15, .bold))
+                NavigationLink("See all (\(docs.count))") { DocumentsView(car: car) }.font(.rounded(15, .bold))
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
