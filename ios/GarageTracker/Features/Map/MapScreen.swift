@@ -102,6 +102,7 @@ struct MapScreen: View {
                             let here = CLLocationManager().location?.coordinate
                             present(.newPlace(Place(id: 0, name: "", latitude: here?.latitude ?? 0, longitude: here?.longitude ?? 0, radiusM: 150, notify: true)))
                         }
+                        FloatingCircleButton(symbol: "location.fill", label: "Show me", custom: "map-me") { showMe() }
                     }
                 }
                 }
@@ -138,7 +139,8 @@ struct MapScreen: View {
                     groupAvatars: shownPeople.map(\.driver),
                     switcherOpen: $switcherOpen,
                     openSettings: { present(.groupSettings) },
-                    addPerson: { present(app.hasFamily ? .addPerson : .groupSettings) }
+                    addPerson: { present(app.hasFamily ? .addPerson : .groupSettings) },
+                    showEveryone: allSpots.isEmpty ? nil : { fitAll() }
                 )
                 if switcherOpen {
                     GroupSwitcher(
@@ -152,18 +154,6 @@ struct MapScreen: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
                 }
                 alerts
-                if !switcherOpen {
-                    HStack(alignment: .top) {
-                        Spacer()
-                        VStack(spacing: 10) {
-                            FloatingCircleButton(symbol: "location.fill", label: "Show me", custom: "map-me") { showMe() }
-                            if !allSpots.isEmpty {
-                                FloatingCircleButton(symbol: "arrow.up.left.and.arrow.down.right", label: "Show everyone", custom: "map-everyone") { fitAll() }
-                            }
-                        }
-                    }
-                    .padding(.horizontal)
-                }
                 if let error = app.refreshError {
                     Label(error, systemImage: "wifi.exclamationmark")
                         .font(.rounded(13))

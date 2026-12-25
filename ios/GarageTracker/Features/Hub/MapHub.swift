@@ -71,6 +71,8 @@ struct HubTopBar: View {
     @Binding var switcherOpen: Bool
     var openSettings: () -> Void
     var addPerson: () -> Void
+    /// "Show everyone", in the top right (nil hides it).
+    var showEveryone: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: 10) {
@@ -96,8 +98,12 @@ struct HubTopBar: View {
             .accessibilityLabel("Group: \(groupName)")
             .accessibilityHint("Switch groups or make a new one")
             Spacer(minLength: 0)
-            // Same width as the cog, so the group name stays centered.
-            Color.clear.frame(width: 50, height: 50)
+            if let showEveryone {
+                FloatingCircleButton(symbol: "arrow.up.left.and.arrow.down.right", label: "Show everyone", custom: "map-everyone", action: showEveryone)
+            } else {
+                // Same width as the cog, so the group name stays centered.
+                Color.clear.frame(width: 50, height: 50)
+            }
         }
         .padding(.horizontal)
     }
