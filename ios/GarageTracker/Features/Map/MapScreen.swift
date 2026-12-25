@@ -94,16 +94,8 @@ struct MapScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                 HStack(alignment: .bottom) {
-                    sosPill
+                    if app.safety.lastSent.map({ $0.resolvedAt == nil }) == true { sosPill }
                     Spacer()
-                    VStack(spacing: 10) {
-                        FloatingCircleButton(symbol: "square.3.layers.3d", label: "Map type and details", custom: "map-layers") { present(.mapType) }
-                        FloatingCircleButton(symbol: "plus", label: "Add a place", custom: "map-addplace") {
-                            let here = CLLocationManager().location?.coordinate
-                            present(.newPlace(Place(id: 0, name: "", latitude: here?.latitude ?? 0, longitude: here?.longitude ?? 0, radiusM: 150, notify: true)))
-                        }
-                        FloatingCircleButton(symbol: "location.fill", label: "Show me", custom: "map-me") { showMe() }
-                    }
                 }
                 }
             }
@@ -140,7 +132,7 @@ struct MapScreen: View {
                     switcherOpen: $switcherOpen,
                     openSettings: { present(.groupSettings) },
                     addPerson: { present(app.hasFamily ? .addPerson : .groupSettings) },
-                    showEveryone: allSpots.isEmpty ? nil : { fitAll() }
+                    subtitle: groupSubtitle
                 )
                 if switcherOpen {
                     GroupSwitcher(
@@ -154,6 +146,13 @@ struct MapScreen: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
                 }
                 alerts
+                if !switcherOpen {
+                    HStack {
+                        Spacer()
+                        mapTools
+                    }
+                    .padding(.horizontal)
+                }
                 if let error = app.refreshError {
                     Label(error, systemImage: "wifi.exclamationmark")
                         .font(.rounded(13))
@@ -305,7 +304,7 @@ struct MapScreen: View {
                 }
             }
             ForEach(shownPeople) { person in
-                Annotation(person.driver.name, coordinate: person.coordinate, anchor: .leading) {
+                Annotation(person.driver.name, coordinate: person.coordinate, anchor: .bottom) {
                     Button {
                         focus(on: person.coordinate)
                         present(.person(person))
@@ -359,6 +358,50 @@ struct MapScreen: View {
     }
 
     /// Like a road sign: a warning triangle and "SOS", in a white pill.
+    /// "3 active • 1 driving" under the group's name.
+    private var groupSubtitle: String {
+        let now = Date()
+        let active = shownPeople.filter { now.timeIntervalSince($0.timestamp) < 15 * 60 }.count
+        let driving = shownPeople.filter { now.timeIntervalSince($0.timestamp) < MapLabel.liveWindow && ($0.speedKmh ?? 0) >= 5 }.count
+        return driving > 0 ? "\(active) active • \(driving) driving" : "\(active) active"
+    }
+
+    /// The column of map buttons on the right: you, map type, everyone, SOS.
+    private var mapTools: some View {
+        VStack(spacing: 0) {
+            toolButton("location.fill", "Show me") { showMe() }
+            Divider().frame(width: 30)
+            toolButton("square.3.layers.3d", "Map type and details") { present(.mapType) }
+            Divider().frame(width: 30)
+            toolButton("viewfinder", "Show everyone") { fitAll() }
+            Divider().frame(width: 30)
+            Button {
+                if sosIntroSeen { sosOpen = true } else { present(.sosIntro) }
+            } label: {
+                Text("SOS")
+                    .font(.system(size: 11, weight: .black))
+                    .foregroundStyle(.white)
+                    .frame(width: 34, height: 34)
+                    .background(Color.red, in: Circle())
+                    .frame(width: 54, height: 54)
+            }
+            .accessibilityLabel("SOS")
+            .accessibilityHint("Opens SOS, where you hold the button to alert your family")
+        }
+        .background(.regularMaterial, in: Capsule())
+        .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+    }
+
+    private func toolButton(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(.primary)
+                .frame(width: 54, height: 54)
+        }
+        .accessibilityLabel(label)
+    }
+
     @ViewBuilder private var sosPill: some View {
         if let mine = app.safety.lastSent, mine.resolvedAt == nil {
             // Your own alert is still open: end it from here.
@@ -660,6 +703,33 @@ struct PersonMarker: View {
     @State private var pulse = false
 
     var body: some View {
+        VStack(spacing: 6) {
+            if !isSelected && !inTrouble { callout }
+            row
+        }
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: isSelected)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The name and what they're doing, in a bubble above them.
+    private var callout: some View {
+        let live = Date().timeIntervalSince(person.timestamp) < MapLabel.liveWindow
+        let driving = live && (person.speedKmh ?? 0) >= 5
+        let status: String = person.privacyNote
+            ?? (driving ? "Driving \(Format.speed(kmh: person.speedKmh ?? 0))"
+                : person.atPlace.map { "At \($0)" } ?? "Updated \(Format.ago(person.timestamp))")
+        return VStack(spacing: 1) {
+            Text(person.driver.firstName).font(.rounded(15, .bold)).foregroundStyle(.primary)
+            Text(status).font(.rounded(13, .medium))
+                .foregroundStyle(driving ? Color.brand : person.atPlace != nil ? Color.brandDeep : Color.secondary)
+        }
+        .lineLimit(1)
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
+    }
+
+    private var row: some View {
         HStack(spacing: 6) {
             ZStack(alignment: .bottomLeading) {
                 if inTrouble {
@@ -697,12 +767,8 @@ struct PersonMarker: View {
                     .font(.rounded(13, .heavy)).foregroundStyle(.white)
                     .padding(.horizontal, 10).padding(.vertical, 6)
                     .background(Color.red, in: Capsule())
-            } else {
-                MarkerLabel(text: MapLabel.person(person))
             }
         }
-        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: isSelected)
-        .accessibilityElement(children: .combine)
     }
 
     static func length(from start: Date, to end: Date) -> String {

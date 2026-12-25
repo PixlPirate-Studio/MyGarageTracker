@@ -68,6 +68,8 @@ struct HubTopBar: View {
     @Environment(AppModel.self) private var app
     let groupName: String
     let groupAvatars: [Driver]
+    /// "3 active • 1 driving"
+    var subtitle: String? = nil
     @Binding var switcherOpen: Bool
     var openSettings: () -> Void
     var addPerson: () -> Void
@@ -81,16 +83,22 @@ struct HubTopBar: View {
             Button {
                 withAnimation(.spring(duration: 0.35)) { switcherOpen.toggle() }
             } label: {
-                HStack(spacing: 8) {
-                    Text(groupName)
-                        .font(.rounded(17, .bold))
-                        .lineLimit(1)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 13, weight: .heavy))
-                        .rotationEffect(.degrees(switcherOpen ? 180 : 0))
+                VStack(spacing: 1) {
+                    HStack(spacing: 8) {
+                        Circle().fill(Color.green).frame(width: 9, height: 9)
+                        Text(groupName)
+                            .font(.rounded(17, .bold))
+                            .lineLimit(1)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 13, weight: .heavy))
+                            .rotationEffect(.degrees(switcherOpen ? 180 : 0))
+                    }
+                    if let subtitle {
+                        Text(subtitle).font(.rounded(13)).foregroundStyle(.secondary)
+                    }
                 }
-                .padding(.horizontal, 18)
-                .frame(height: 50)
+                .padding(.horizontal, 22)
+                .frame(height: subtitle == nil ? 50 : 58)
                 .background(.regularMaterial, in: Capsule())
                 .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
             }
@@ -98,12 +106,8 @@ struct HubTopBar: View {
             .accessibilityLabel("Group: \(groupName)")
             .accessibilityHint("Switch groups or make a new one")
             Spacer(minLength: 0)
-            if let showEveryone {
-                FloatingCircleButton(symbol: "arrow.up.left.and.arrow.down.right", label: "Show everyone", custom: "map-everyone", action: showEveryone)
-            } else {
-                // Same width as the cog, so the group name stays centered.
-                Color.clear.frame(width: 50, height: 50)
-            }
+            // Same width as the cog, so the group name stays centered.
+            Color.clear.frame(width: 50, height: 50)
         }
         .padding(.horizontal)
     }
@@ -277,33 +281,42 @@ struct HubPanel<Accessory: View>: View {
                             .frame(width: 40, height: 5)
                             .padding(.top, 8)
                             .frame(maxWidth: .infinity)
-                        Text(tab == .people ? title : tab.title)
-                            .font(.hubTitle)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .contentTransition(.opacity)
-                            .padding(.horizontal, 20)
-                        HStack(spacing: 8) {
-                            ForEach(HubTab.allCases) { option in
-                                Button {
-                                    withAnimation(.snappy) {
-                                        tab = option
-                                        if height == .low { height = .middle }
-                                    }
-                                } label: {
-                                    GTIcon(name: "hub-\(option.rawValue)", symbol: option.symbol, size: 20, template: tab == option)
-                                        .frame(maxWidth: tab == option ? .infinity : 58)
-                                        .frame(height: 50)
-                                        .foregroundStyle(tab == option ? Color.onStrong : .primary)
-                                        .background(tab == option ? Color.strong : Color.card, in: Capsule())
-                                        .shadow(color: .black.opacity(tab == option ? 0.15 : 0.07), radius: 5, y: 2)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(option.title)
-                                .accessibilityAddTraits(tab == option ? .isSelected : [])
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(tab == .people ? title : tab.title)
+                                .font(.rounded(28, .heavy))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                                .contentTransition(.opacity)
+                            if tab == .people {
+                                Text("\(people.count) \(people.count == 1 ? "member" : "members") • Live location")
+                                    .font(.rounded(15)).foregroundStyle(.secondary)
                             }
                         }
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, 20)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(HubTab.allCases) { option in
+                                    Button {
+                                        withAnimation(.snappy) {
+                                            tab = option
+                                            if height == .low { height = .middle }
+                                        }
+                                    } label: {
+                                        HStack(spacing: 7) {
+                                            GTIcon(name: "hub-\(option.rawValue)", symbol: option.symbol, size: 15, template: true)
+                                            Text(option.title).font(.rounded(16, .semibold))
+                                        }
+                                        .padding(.horizontal, 16)
+                                        .frame(height: 42)
+                                        .foregroundStyle(tab == option ? Color.white : .primary)
+                                        .background(tab == option ? Color.brandDeep : Color.chip, in: Capsule())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityAddTraits(tab == option ? .isSelected : [])
+                                }
+                            }
+                            .padding(.horizontal, 20)
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -479,15 +492,7 @@ private struct PeopleTab: View {
                 focus(person.coordinate)
                 present(.person(person))
             } label: {
-                HubRow(title: person.driver.name, subtitle: statusLine(person)) {
-                    ZStack(alignment: .bottom) {
-                        PersonAvatar(driver: person.driver, size: 52)
-                        if let battery = person.batteryPct {
-                            BatteryChip(percent: battery).offset(y: 10).scaleEffect(0.85)
-                        }
-                    }
-                    .padding(.bottom, person.batteryPct == nil ? 0 : 6)
-                }
+                PersonListRow(person: person, inTrouble: app.safety.urgent.contains { $0.userId == person.id })
             }
             .buttonStyle(.plain)
         }
@@ -654,5 +659,79 @@ struct PetAvatar: View {
         .frame(width: size, height: size)
         .clipShape(Circle())
         .overlay(Circle().stroke(pet.isLost ? Color.red : .white, lineWidth: pet.isLost ? 3 : 2))
+    }
+}
+
+
+/// One person in the list: their photo in a ring, what they're doing, where,
+/// battery, and a status tag.
+struct PersonListRow: View {
+    let person: LivePerson
+    var inTrouble = false
+
+    private var live: Bool { Date().timeIntervalSince(person.timestamp) < MapLabel.liveWindow }
+    private var driving: Bool { live && (person.speedKmh ?? 0) >= 5 }
+
+    var body: some View {
+        HStack(spacing: 14) {
+            PersonAvatar(driver: person.driver, size: 50)
+                .padding(4)
+                .overlay(Circle().stroke(ringColor, lineWidth: 3))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(person.driver.name).font(.rounded(18, .bold)).lineLimit(1)
+                HStack(spacing: 5) {
+                    Image(systemName: driving ? "car.fill" : person.atPlace != nil ? "mappin" : "location.fill")
+                        .font(.system(size: 12, weight: .bold))
+                    Text(statusLine).font(.rounded(15, .semibold)).lineLimit(1)
+                }
+                .foregroundStyle(inTrouble ? Color.red : driving ? Color.brand : Color.brandDeep)
+                Text(detailLine).font(.rounded(13)).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            VStack(alignment: .trailing, spacing: 6) {
+                if let battery = person.batteryPct {
+                    HStack(spacing: 4) {
+                        Image(systemName: battery < 20 ? "battery.25percent" : battery < 60 ? "battery.50percent" : "battery.75percent")
+                            .foregroundStyle(battery < 20 ? Color.red : .secondary)
+                        Text("\(Int(battery))%").font(.rounded(14, .semibold))
+                    }
+                }
+                Text(tag)
+                    .font(.rounded(12, .semibold))
+                    .foregroundStyle(inTrouble ? Color.red : Color.brandDeep)
+                    .padding(.horizontal, 9).frame(height: 24)
+                    .background((inTrouble ? Color.red : Color.brand).opacity(0.13), in: Capsule())
+            }
+            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.tertiary)
+        }
+        .padding(14)
+        .background(Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.primary.opacity(0.06), lineWidth: 1))
+        .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
+        .contentShape(Rectangle())
+    }
+
+    private var ringColor: Color {
+        if inTrouble { return .red }
+        return Color(hex: person.driver.markerColor) ?? (driving ? Color.brand : Color.brandDeep)
+    }
+
+    private var statusLine: String {
+        if inTrouble { return "Needs help" }
+        if let note = person.privacyNote { return note }
+        if driving { return "Driving • \(Format.speed(kmh: person.speedKmh ?? 0))" }
+        if let place = person.atPlace { return "At \(place)" }
+        return live ? "Here now" : "Last seen"
+    }
+
+    private var detailLine: String {
+        if driving { return "Updated just now" }
+        return "Updated \(Format.ago(person.timestamp))"
+    }
+
+    private var tag: String {
+        if inTrouble { return "SOS" }
+        if driving { return "Driving" }
+        return "Safe"
     }
 }
