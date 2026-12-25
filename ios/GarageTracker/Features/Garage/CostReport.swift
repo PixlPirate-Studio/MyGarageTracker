@@ -65,7 +65,7 @@ struct CostReportView: View {
         .background(Color.hubBackground)
         .navigationTitle("Cost Analysis")
         .navigationBarTitleDisplayMode(.inline)
-        .fontDesign(.rounded)
+        .fontDesign(.default)
         .toolbar {
             if let csv {
                 ShareLink(item: csv) { Image(systemName: "square.and.arrow.up") }
@@ -88,7 +88,7 @@ struct CostReportView: View {
                         .font(.rounded(16, year == option.0 ? .bold : .medium))
                         .foregroundStyle(year == option.0 ? Color.white : .primary)
                         .frame(maxWidth: .infinity).frame(height: 42)
-                        .background(year == option.0 ? Color.brandDeep : .clear, in: Capsule())
+                        .background(year == option.0 ? Color.navy : .clear, in: Capsule())
                 }
                 .buttonStyle(.plain)
             }
@@ -443,7 +443,7 @@ struct SpendListView: View {
         .background(Color.hubBackground)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
-        .fontDesign(.rounded)
+        .fontDesign(.default)
     }
 
     private func row(_ spend: Spend) -> some View {

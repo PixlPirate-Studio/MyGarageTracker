@@ -381,7 +381,7 @@ struct StopDetailSheet: View {
             .buttonStyle(.plain)
             .padding(16)
         }
-        .fontDesign(.rounded)
+        .fontDesign(.default)
         .task {
             address = await SafetyCenter.addressLine(for: CLLocation(latitude: stop.latitude, longitude: stop.longitude))
         }

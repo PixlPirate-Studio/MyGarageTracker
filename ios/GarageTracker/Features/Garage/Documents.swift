@@ -228,7 +228,7 @@ struct DocumentsView: View {
         .background(Color.hubBackground)
         .navigationTitle("Documents")
         .navigationBarTitleDisplayMode(.inline)
-        .fontDesign(.rounded)
+        .fontDesign(.default)
         .sheet(item: Binding(get: { adding.map(KindBox.init) }, set: { adding = $0?.kind })) { box in
             DocumentEditView(car: car, document: nil, kind: box.kind)
         }
@@ -314,7 +314,7 @@ struct DocumentDetailView: View {
         .background(Color.hubBackground)
         .navigationTitle(document.title)
         .navigationBarTitleDisplayMode(.inline)
-        .fontDesign(.rounded)
+        .fontDesign(.default)
         .toolbar { Button("Edit") { editing = true } }
         .sheet(isPresented: $editing) {
             if let car = document.car { DocumentEditView(car: car, document: document, kind: document.kind) }
@@ -410,7 +410,7 @@ struct DocumentEditView: View {
             .background(Color.hubBackground)
             .navigationTitle(document == nil ? CarDocument.label(kind) : "Edit \(CarDocument.label(kind).lowercased())")
             .navigationBarTitleDisplayMode(.inline)
-            .fontDesign(.rounded)
+            .fontDesign(.default)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .onAppear(perform: load)
             .onChange(of: pickedPhoto) { _, item in

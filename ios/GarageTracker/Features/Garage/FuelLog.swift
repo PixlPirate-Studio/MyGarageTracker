@@ -81,7 +81,7 @@ struct FuelLogView: View {
         .background(Color.hubBackground)
         .navigationTitle("Fuel")
         .navigationBarTitleDisplayMode(.inline)
-        .fontDesign(.rounded)
+        .fontDesign(.default)
         .toolbar {
             Button {
                 adding = shown.first
@@ -461,7 +461,7 @@ struct FuelEditView: View {
             .background(Color.hubBackground)
             .navigationTitle(entry == nil ? "New fill-up" : "Edit fill-up")
             .navigationBarTitleDisplayMode(.inline)
-            .fontDesign(.rounded)
+            .fontDesign(.default)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .principal) {
@@ -700,7 +700,7 @@ struct FuelDetailView: View {
         )
         .navigationTitle("Fuel")
         .navigationBarTitleDisplayMode(.inline)
-        .fontDesign(.rounded)
+        .fontDesign(.default)
         .toolbar { Button("Edit") { editing = true } }
         .sheet(isPresented: $editing) {
             if let car = entry.car { FuelEditView(car: car, entry: entry) }

@@ -166,7 +166,7 @@ struct MapScreen: View {
             }
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: selectedPerson?.id)
-        .fontDesign(.rounded)
+        .fontDesign(.default)
         .sheet(item: $dropped) { pin in
             DroppedPinCard(pin: pin) {
                 dropped = nil

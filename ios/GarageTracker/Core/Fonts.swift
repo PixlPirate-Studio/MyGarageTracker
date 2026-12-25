@@ -43,10 +43,9 @@ enum AppFonts {
 
 extension Font {
     /// Sentient at a size: regular, medium or bold.
+    /// Titles and big numbers. Now San Francisco (bold) to match the app's look;
+    /// the name stays so every title changes in one place.
     static func sentient(_ size: CGFloat, _ weight: Font.Weight = .regular, relativeTo style: Font.TextStyle = .body) -> Font {
-        if let name = AppFonts.name(for: weight) {
-            return .custom(name, size: size, relativeTo: style)
-        }
-        return .system(size: size, weight: weight, design: .serif)
+        .system(size: size, weight: weight == .regular ? .semibold : .bold)
     }
 }

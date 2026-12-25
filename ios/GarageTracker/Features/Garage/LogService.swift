@@ -72,7 +72,7 @@ struct ServiceEditView: View {
             .background(Color.hubBackground)
             .navigationTitle(entry == nil ? "Log a service" : "Edit service")
             .navigationBarTitleDisplayMode(.inline)
-            .fontDesign(.rounded)
+            .fontDesign(.default)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .principal) {
@@ -492,7 +492,7 @@ struct ServiceDetailView: View {
         )
         .navigationTitle(entry.kind)
         .navigationBarTitleDisplayMode(.inline)
-        .fontDesign(.rounded)
+        .fontDesign(.default)
         .toolbar { Button("Edit") { editing = true } }
         .sheet(isPresented: $editing) {
             if let car { ServiceEditView(car: car, entry: entry) }
@@ -707,7 +707,7 @@ struct ServiceTimelineView: View {
         .background(Color.hubBackground)
         .navigationTitle("History")
         .navigationBarTitleDisplayMode(.inline)
-        .fontDesign(.rounded)
+        .fontDesign(.default)
         .toolbar {
             Button { adding = true } label: { Image(systemName: "plus") }
                 .accessibilityLabel("Log a service")

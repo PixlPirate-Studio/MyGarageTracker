@@ -99,7 +99,7 @@ struct PersonAvatar: View {
             ZStack {
                 Circle().fill(Color(hex: driver.markerColor) ?? Color.brandNavy)
                 Text(driver.initials)
-                    .font(.system(size: size * 0.4, weight: .semibold, design: .rounded))
+                    .font(.system(size: size * 0.4, weight: .semibold))
                     .foregroundStyle(.white)
             }
         }

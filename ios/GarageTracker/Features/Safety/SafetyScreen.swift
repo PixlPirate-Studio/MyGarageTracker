@@ -278,7 +278,7 @@ struct SOSButton: View {
                 ProgressView().tint(.white).controlSize(.large)
             } else {
                 VStack(spacing: 2) {
-                    Text("SOS").font(.system(size: 40, weight: .heavy, design: .rounded))
+                    Text("SOS").font(.system(size: 40, weight: .heavy))
                     Text("Tap").font(.caption.weight(.semibold))
                 }
                 .foregroundStyle(.white)

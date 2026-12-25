@@ -356,7 +356,7 @@ struct DrivingSettingsView: View {
 // MARK: - Map and appearance
 
 struct MapAppearanceView: View {
-    @AppStorage("appearance") private var appearance = "system"
+    @AppStorage("appearance") private var appearance = "light"
     @AppStorage(MapDayNight.modeKey) private var mapMode = "sun"
     @AppStorage(MapDayNight.lightFromKey) private var lightFrom = 7 * 60
     @AppStorage(MapDayNight.darkFromKey) private var darkFrom = 19 * 60

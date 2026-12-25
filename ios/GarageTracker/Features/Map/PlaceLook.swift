@@ -209,7 +209,7 @@ struct PlaceLookPicker: View {
             }
         }
         .background(Color.hubBackground)
-        .fontDesign(.rounded)
+        .fontDesign(.default)
         .onAppear {
             choice = PlaceLook.current(place)
             photo = UIImage(contentsOfFile: PlaceLook.photoFile(place.id).path)

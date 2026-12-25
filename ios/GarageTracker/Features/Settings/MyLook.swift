@@ -113,7 +113,7 @@ struct LookMarker: View {
                     ZStack {
                         color
                         Text(initials)
-                            .font(.system(size: size * 0.4, weight: .semibold, design: .rounded))
+                            .font(.system(size: size * 0.4, weight: .semibold))
                             .foregroundStyle(.white)
                     }
                 }
@@ -172,7 +172,7 @@ struct MakeBadge: View {
                 .overlay(Circle().stroke(color, lineWidth: max(2.5, size * 0.08)))
         } else {
             Text(make.uppercased())
-                .font(.system(size: size * 0.32, weight: .heavy, design: .rounded))
+                .font(.system(size: size * 0.32, weight: .heavy))
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)

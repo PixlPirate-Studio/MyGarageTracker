@@ -29,7 +29,7 @@ extension View {
             .scrollContentBackground(.hidden)
             .background(Color.hubBackground)
             .listSectionSpacing(18)
-            .fontDesign(.rounded)
+            .fontDesign(.default)
             .tint(.brand)
     }
 }

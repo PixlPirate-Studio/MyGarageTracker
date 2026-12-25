@@ -150,7 +150,7 @@ struct FamilyDrivingView: View {
                             .font(.rounded(17, weeksAgo == n ? .bold : .medium))
                             .foregroundStyle(weeksAgo == n ? Color.white : .primary)
                             .padding(.horizontal, 18).frame(height: 44)
-                            .background(weeksAgo == n ? Color.brandDeep : Color.chip, in: Capsule())
+                            .background(weeksAgo == n ? Color.navy : Color.chip, in: Capsule())
                     }
                     .buttonStyle(.plain)
                 }
@@ -577,7 +577,7 @@ struct PersonDrivingView: View {
             .padding(.top, 8)
         }
         .sheet(isPresented: $pickingWeek) { weekSheet }
-        .fontDesign(.rounded)
+        .fontDesign(.default)
         .task {
             for n in 0..<4 {
                 if let person = await app.familyWeek(weeksAgo: n)?.people.first(where: { $0.userId == driver.userId }) {

@@ -68,7 +68,7 @@ struct LogServiceSheet: View {
             .padding(.bottom, 30)
         }
         .background(Color.hubBackground)
-        .fontDesign(.rounded)
+        .fontDesign(.default)
     }
 
     private func tile(name: String, symbol: String, color: Color, custom: String, action: @escaping () -> Void) -> some View {

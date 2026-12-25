@@ -50,7 +50,7 @@ struct SOSFlowView: View {
             }
         }
         .background(Color.hubBackground.ignoresSafeArea())
-        .fontDesign(.rounded)
+        .fontDesign(.default)
         .interactiveDismissDisabled(stage == .counting)
         .sheet(isPresented: $showInfo) { SOSIntroView() }
         .sheet(isPresented: $texting) {

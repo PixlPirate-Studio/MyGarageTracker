@@ -65,7 +65,7 @@ struct CarDetailView: View {
         .background(Color.hubBackground)
         .navigationTitle("Garage")
         .navigationBarTitleDisplayMode(.inline)
-        .fontDesign(.rounded)
+        .fontDesign(.default)
         .toolbar {
             Button { sheet = .export } label: { Image(systemName: "square.and.arrow.up") }
                 .font(.rounded(15, .bold))
@@ -504,7 +504,7 @@ struct OdometerUpdateView: View {
         }
         .padding(20)
         .background(Color.hubBackground)
-        .fontDesign(.rounded)
+        .fontDesign(.default)
     }
 }
 
@@ -522,7 +522,7 @@ struct TripsListView: View {
             }
         }
         .navigationTitle("Trips")
-        .fontDesign(.rounded)
+        .fontDesign(.default)
     }
 }
 

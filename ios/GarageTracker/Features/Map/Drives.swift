@@ -232,7 +232,7 @@ struct DrivePlaybackView: View {
             .padding(.horizontal, 16)
             .padding(.top, 4)
         }
-        .fontDesign(.rounded)
+        .fontDesign(.default)
         .onAppear { camera = .rect(Self.wideFit(drive.coordinates)) }
         .task(id: drive.id) {
             fromName = drive.fromPlace
@@ -309,7 +309,7 @@ struct DrivePlaybackView: View {
                         .font(.system(size: 24, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(width: 64, height: 64)
-                        .background(Color.brandDeep, in: Circle())
+                        .background(Color.navy, in: Circle())
                         .shadow(color: .black.opacity(0.2), radius: 6, y: 2)
                 }
                 .accessibilityLabel(playing ? "Pause" : "Play")

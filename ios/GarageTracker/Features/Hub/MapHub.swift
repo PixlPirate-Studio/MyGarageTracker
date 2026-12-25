@@ -316,7 +316,7 @@ struct HubPanel<Accessory: View>: View {
                                         .padding(.horizontal, 16)
                                         .frame(height: 42)
                                         .foregroundStyle(tab == option ? Color.white : .primary)
-                                        .background(tab == option ? Color.brandDeep : Color.chip, in: Capsule())
+                                        .background(tab == option ? Color.navy : Color.chip, in: Capsule())
                                     }
                                     .buttonStyle(.plain)
                                     .accessibilityAddTraits(tab == option ? .isSelected : [])

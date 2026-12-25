@@ -19,21 +19,23 @@ struct AddPersonFlow: View {
         let id: String
         let title: String
         let emoji: String
+        var detail: String = ""
+        var tint: UInt32 = 0xE8EEF7
     }
 
     static let roles: [Role] = [
-        Role(id: "mom", title: "Mom", emoji: "👩"),
-        Role(id: "dad", title: "Dad", emoji: "👨"),
-        Role(id: "child", title: "Son, daughter or child", emoji: "🧒"),
-        Role(id: "grandparent", title: "Grandparent", emoji: "👵"),
-        Role(id: "partner", title: "Partner or spouse", emoji: "💑"),
-        Role(id: "friend", title: "Friend", emoji: "🙌"),
-        Role(id: "other", title: "Someone else", emoji: "🙂"),
+        Role(id: "mom", title: "Mom", emoji: "👩", detail: "Mother or maternal guardian", tint: 0xFBE3DA),
+        Role(id: "dad", title: "Dad", emoji: "👨", detail: "Father or paternal guardian", tint: 0xDCEBFA),
+        Role(id: "child", title: "Son, daughter or child", emoji: "🧒", detail: "Kids, teens and dependents", tint: 0xFCF0C8),
+        Role(id: "grandparent", title: "Grandparent", emoji: "👵", detail: "Grandmother or grandfather", tint: 0xFBE6D3),
+        Role(id: "partner", title: "Partner or spouse", emoji: "💑", detail: "Husband, wife or significant other", tint: 0xFBDDE6),
+        Role(id: "friend", title: "Friend", emoji: "🙌", detail: "A friend or close contact", tint: 0xE5F2EA),
+        Role(id: "other", title: "Someone else", emoji: "🙂", detail: "Extended family, sitter or other", tint: 0xE6EAF2),
     ]
 
     var body: some View {
         VStack(spacing: 0) {
-            SheetHeader(title: invite == nil ? "Add a person" : "Invite") { dismiss() }
+            SheetHeader(title: invite == nil ? "Add to Group" : "Invite") { dismiss() }
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if let invite {
@@ -54,31 +56,39 @@ struct AddPersonFlow: View {
 
     private var roleStep: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Who are you adding?").font(.hubTitle)
-            Text("This only helps label them in your family. You can change it later.")
-                .font(.rounded(16))
+            Text("Who are you adding?").font(.rounded(32, .bold))
+            Text("Pick a role to help label them in your group. You can change it any time in settings.")
+                .font(.rounded(17))
                 .foregroundStyle(.secondary)
+                .padding(.bottom, 4)
             ForEach(Self.roles) { option in
                 Button {
                     role = option
                     nameFocused = true
                 } label: {
-                    HStack(spacing: 14) {
-                        Text(option.emoji).font(.system(size: 28))
-                            .frame(width: 48, height: 48)
-                            .background(Color.chip, in: Circle())
-                        Text(option.title).font(.rounded(18, .bold))
+                    HStack(spacing: 16) {
+                        Text(option.emoji).font(.system(size: 34))
+                            .frame(width: 62, height: 62)
+                            .background(Color(hex: option.tint), in: Circle())
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(option.title).font(.rounded(20, .semibold)).foregroundStyle(.primary)
+                            Text(option.detail).font(.rounded(15)).foregroundStyle(.secondary)
+                        }
                         Spacer()
-                        Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                        Image(systemName: "chevron.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(.tertiary)
                     }
-                    .card(padding: 12, radius: 22)
+                    .padding(14)
+                    .background(Color.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+                    .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
                 }
                 .buttonStyle(.plain)
             }
-            Button("Skip") { role = Role(id: "", title: "", emoji: "") }
-                .font(.rounded(16, .semibold))
+            Button("Skip for now") { role = Role(id: "", title: "", emoji: "") }
+                .font(.rounded(17, .medium))
+                .foregroundStyle(Color.navy.opacity(0.8))
                 .frame(maxWidth: .infinity)
-                .padding(.top, 4)
+                .padding(.top, 6)
         }
     }
 
@@ -155,7 +165,7 @@ struct AddPersonFlow: View {
                 .font(.hubTitle)
                 .multilineTextAlignment(.center)
             Text(Self.pretty(invite.code))
-                .font(.system(size: 40, weight: .heavy, design: .rounded))
+                .font(.system(size: 40, weight: .heavy))
                 .tracking(4)
                 .monospaced()
                 .padding(.vertical, 22)
@@ -540,7 +550,7 @@ struct NotificationsSettingsView: View {
         .background(Color.hubBackground)
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
-        .fontDesign(.rounded)
+        .fontDesign(.default)
         .task { alerts = try? await app.alertSettings() }
     }
 
@@ -646,7 +656,7 @@ struct GroupManageView: View {
         }
         .settingsLook()
         .navigationTitle("Group management")
-        .fontDesign(.rounded)
+        .fontDesign(.default)
         .task { members = (try? await app.members()) ?? [] }
         .onDisappear { save(name: name) }
         .confirmationDialog(

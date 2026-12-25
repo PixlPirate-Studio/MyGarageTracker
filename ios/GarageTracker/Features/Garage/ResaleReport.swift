@@ -41,7 +41,7 @@ struct ResaleReportView: View {
         }
         .navigationTitle("Resale report")
         .navigationBarTitleDisplayMode(.inline)
-        .fontDesign(.rounded)
+        .fontDesign(.default)
         .task(id: withReceipts) {
             pdf = ResalePDF.make(car: car, receipts: withReceipts)
             csv = ResalePDF.csv(car: car)

@@ -6,7 +6,7 @@ import SwiftUI
 struct GarageTrackerApp: App {
     @State private var app = AppModel()
     /// "system", "light" or "dark" (Settings > Appearance).
-    @AppStorage("appearance") private var appearance = "system"
+    @AppStorage("appearance") private var appearance = "light"
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     init() { AppFonts.register() }
@@ -193,7 +193,7 @@ struct MainTabs: View {
                 .tabItem { Label { Text("Activity") } icon: { TabIcon(name: "tab-drive", symbol: "chart.bar.fill") } }
                 .tag(AppModel.Tab.drive)
         }
-        .fontDesign(.rounded)
+        .fontDesign(.default)
         .onChange(of: garageOn, initial: true) { _, on in
             if !on, app.selectedTab == .garage { app.selectedTab = .map }
         }

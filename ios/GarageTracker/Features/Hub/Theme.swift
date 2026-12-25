@@ -1,18 +1,18 @@
 import SwiftUI
 
-// GarageTracker's look: soft rounded type (Apple's SF Rounded) for reading,
-// Sentient for titles and big numbers, big friendly
-// cards, pill buttons and our own blue. Every icon is an SF Symbol or emoji.
+// GarageTracker's look: Apple's San Francisco type, light gray background,
+// white cards with a fine border and soft shadow, navy for selected chips,
+// and our own blue. Every icon is an SF Symbol or one of our own.
 
 extension Font {
     static func rounded(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        .system(size: size, weight: weight, design: .rounded)
+        .system(size: size, weight: weight)
     }
 
     /// Big bold screen titles ("Weekly driving report"), in Sentient Bold.
     static var hubTitle: Font { .sentient(31, .bold, relativeTo: .largeTitle) }
     /// Card titles and names.
-    static let hubHeadline = Font.system(size: 19, weight: .bold, design: .rounded)
+    static let hubHeadline = Font.system(size: 19, weight: .bold)
     /// Section headings ("Upcoming service"), in Sentient Medium.
     static var hubSection: Font { .sentient(22, .medium, relativeTo: .title2) }
     /// Big money and mileage figures, in Sentient Medium.
@@ -28,6 +28,8 @@ extension Color {
     /// Strong button fill: near-black in light mode, white in dark mode.
     static let strong = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .white : UIColor(white: 0.12, alpha: 1) })
     static let onStrong = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .black : .white })
+    /// Dark navy for selected chips, tabs and the main play button.
+    static let navy = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.30, green: 0.45, blue: 0.70, alpha: 1) : UIColor(red: 0.11, green: 0.17, blue: 0.27, alpha: 1) })
 
     // Driving event colors (soft fills with a dark symbol on top).
     static let eventSpeeding = Color(hex: 0xEF8F82)
@@ -125,13 +127,12 @@ struct ChipButton<Label: View>: View {
     var body: some View {
         Button(action: action) {
             label()
-                .font(.rounded(15, .semibold))
-                .padding(.horizontal, 16)
-                .padding(.vertical, 11)
+                .font(.rounded(17, selected ? .semibold : .regular))
+                .padding(.horizontal, 18)
+                .frame(height: 44)
                 .frame(minWidth: 52)
-                .foregroundStyle(selected ? Color.onStrong : .primary)
-                .background(selected ? Color.strong : Color.card, in: Capsule())
-                .shadow(color: .black.opacity(selected ? 0.15 : 0.06), radius: 5, y: 2)
+                .foregroundStyle(selected ? Color.white : .primary)
+                .background(selected ? Color.navy : Color.chip, in: Capsule())
         }
         .buttonStyle(.plain)
     }

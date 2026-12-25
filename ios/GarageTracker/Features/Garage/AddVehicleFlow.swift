@@ -74,7 +74,7 @@ struct AddVehicleFlow: View {
             }
         }
         .environment(\.colorScheme, .dark)
-        .fontDesign(.rounded)
+        .fontDesign(.default)
         .sheet(isPresented: $vinSheet) {
             VINLookupSheet { info, found in
                 vin = found
@@ -104,43 +104,69 @@ struct AddVehicleFlow: View {
     // MARK: - Frame
 
     private var background: some View {
-        ZStack {
-            Color(hex: 0x0B0D12)
-            RadialGradient(colors: [tint.opacity(0.45), .clear], center: .topLeading, startRadius: 10, endRadius: 520)
-            RadialGradient(colors: [type.colors[1].opacity(0.7), .clear], center: .bottomTrailing, startRadius: 10, endRadius: 600)
-        }
-        .ignoresSafeArea()
-        .animation(.easeInOut(duration: 0.6), value: type)
+        LinearGradient(colors: [Color(hex: 0x1C2536), Color(hex: 0x111827), Color(hex: 0x0D1320)], startPoint: .top, endPoint: .bottom)
+            .ignoresSafeArea()
     }
 
     private var progress: Double { Double(step.rawValue) / Double(Step.done.rawValue) }
 
+    /// Which of the three parts of adding a vehicle this step is in.
+    private var phase: Int {
+        switch step {
+        case .type: return 1
+        case .brand, .model, .year: return 2
+        default: return 3
+        }
+    }
+
+    private var phaseName: String {
+        switch step {
+        case .type: return "Add Vehicle"
+        case .brand: return "Brand Selection"
+        case .model: return "Model Selection"
+        case .year: return "Model Year"
+        case .done: return "All Set"
+        default: return "Details"
+        }
+    }
+
     private var topBar: some View {
-        HStack {
-            Button {
-                if step == .type { dismiss() } else { back() }
-            } label: {
-                Image(systemName: step == .type ? "xmark" : "chevron.left")
-                    .font(.system(size: 17, weight: .bold))
-                    .frame(width: 46, height: 46)
-                    .background(.white.opacity(0.1), in: Circle())
+        ZStack {
+            VStack(spacing: 10) {
+                Text("[ Step \(phase) of 3 • \(phaseName) ]")
+                    .font(.rounded(15))
+                    .foregroundStyle(.white.opacity(0.6))
+                HStack(spacing: 6) {
+                    ForEach(1...3, id: \.self) { n in
+                        Capsule()
+                            .fill(n == phase ? Color.white.opacity(0.75) : Color.white.opacity(0.18))
+                            .overlay(Capsule().stroke(.white.opacity(n == phase ? 0.5 : 0), lineWidth: 1))
+                            .frame(width: 26, height: 10)
+                    }
+                }
             }
-            .accessibilityLabel(step == .type ? "Close" : "Back")
-            Spacer()
-            ProgressRing(progress: progress, symbol: stepSymbol, tint: Color.brandDeep)
-                .frame(width: 66, height: 66)
-            Spacer()
-            if canSkip {
-                Button("Skip") { skip() }
-                    .font(.rounded(16, .semibold))
-                    .padding(.horizontal, 16).frame(height: 46)
-                    .background(.white.opacity(0.1), in: Capsule())
-            } else {
-                Color.clear.frame(width: 46, height: 46)
+            HStack {
+                Button {
+                    if step == .type { dismiss() } else { back() }
+                } label: {
+                    Image(systemName: step == .type ? "xmark" : "chevron.left")
+                        .font(.system(size: 19, weight: .semibold))
+                        .frame(width: 58, height: 58)
+                        .background(.white.opacity(0.08), in: Circle())
+                        .overlay(Circle().stroke(.white.opacity(0.12), lineWidth: 1))
+                }
+                .accessibilityLabel(step == .type ? "Close" : "Back")
+                Spacer()
+                if canSkip {
+                    Button("Skip") { skip() }
+                        .font(.rounded(16, .semibold))
+                        .padding(.horizontal, 16).frame(height: 46)
+                        .background(.white.opacity(0.1), in: Capsule())
+                }
             }
         }
         .foregroundStyle(.white)
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 18)
         .padding(.top, 8)
     }
 
@@ -212,9 +238,12 @@ struct AddVehicleFlow: View {
     private var typePage: some View {
         ScrollView {
             VStack(spacing: 14) {
-                VStack(spacing: 6) {
-                    Text("Select Vehicle Type").font(.rounded(30, .heavy))
-                    Text("What kind of vehicle are you adding to your garage?").font(.rounded(16)).opacity(0.7)
+                VStack(spacing: 8) {
+                    ProgressRing(progress: 0.3, symbol: "car.fill", tint: Color.brand)
+                        .frame(width: 70, height: 70)
+                        .padding(.bottom, 8)
+                    Text("Select Vehicle Type").font(.rounded(30, .bold))
+                    Text("What kind of vehicle are you adding to your garage?").font(.rounded(17)).opacity(0.65)
                 }
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
@@ -251,47 +280,71 @@ struct AddVehicleFlow: View {
         let sections = LetterSection.make(shown, name: \.name)
         return ScrollView {
             VStack(spacing: 18) {
-                question(Text("Who makes your ") + bold(type.title.lowercased()) + Text("?"))
-                    .padding(.top, 18)
-                SearchField(text: $brandSearch, prompt: "Search brands")
-                LazyVStack(alignment: .leading, spacing: 10, pinnedViews: [.sectionHeaders]) {
-                    ForEach(sections) { section in
-                        Section {
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
-                                ForEach(section.items) { brand in
-                                    Button {
-                                        make = brand.name
-                                        model = ""
-                                        go(.model)
-                                    } label: {
-                                        VStack(spacing: 10) {
-                                            BrandBadge(brand: brand, size: 58)
-                                            Text(brand.name).font(.rounded(14, .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                                        }
-                                        .foregroundStyle(.white)
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 16)
-                                        .background(.white.opacity(make == brand.name ? 0.2 : 0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                                        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(make == brand.name ? Color.brandDeep : .clear, lineWidth: 3))
-                                    }
-                                    .buttonStyle(PressableStyle())
-                                }
+                VStack(spacing: 8) {
+                    Text("Who makes your \(type.title.lowercased())?").font(.rounded(30, .bold))
+                    Text("Choose your vehicle's maker to load its service schedules.").font(.rounded(17)).opacity(0.65)
+                }
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .padding(.top, 18)
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 19)).opacity(0.7)
+                    TextField("", text: $brandSearch, prompt: Text("Search brands…").foregroundStyle(.white.opacity(0.45)))
+                        .font(.rounded(18))
+                        .autocorrectionDisabled()
+                    if !brandSearch.isEmpty {
+                        Button { brandSearch = "" } label: { Image(systemName: "xmark.circle.fill").opacity(0.6) }
+                    }
+                    Button { vinSheet = true } label: {
+                        Image(systemName: "barcode.viewfinder").font(.system(size: 19)).opacity(0.8)
+                    }
+                    .accessibilityLabel("Fill it in from the VIN")
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 18).frame(height: 60)
+                .background(.white.opacity(0.08), in: Capsule())
+                .overlay(Capsule().stroke(.white.opacity(0.14), lineWidth: 1))
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3), spacing: 14) {
+                    ForEach(sections.flatMap(\.items)) { brand in
+                        Button {
+                            make = brand.name
+                            model = ""
+                            go(.model)
+                        } label: {
+                            VStack(spacing: 12) {
+                                BrandBadge(brand: brand, size: 64)
+                                Text(brand.name).font(.rounded(17, .semibold)).lineLimit(1).minimumScaleFactor(0.7)
                             }
-                            .padding(.bottom, 8)
-                        } header: {
-                            LetterHeader(letter: section.letter)
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 150)
+                            .background(
+                                LinearGradient(colors: [.white.opacity(make == brand.name ? 0.2 : 0.1), .white.opacity(make == brand.name ? 0.12 : 0.04)], startPoint: .top, endPoint: .bottom),
+                                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            )
+                            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(make == brand.name ? Color.brand : .white.opacity(0.14), lineWidth: make == brand.name ? 2 : 1))
                         }
+                        .buttonStyle(PressableStyle())
                     }
                 }
-                VStack(spacing: 10) {
-                    Button { typingMake = true } label: { Label("My brand isn't listed", systemImage: "keyboard") }
-                    Button { vinSheet = true } label: { Label("Fill it in from the VIN", systemImage: "barcode.viewfinder") }
-                }
-                .font(.rounded(16, .semibold))
-                .foregroundStyle(Color.brandDeep)
+                Color.clear.frame(height: 60)
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 18)
             .padding(.bottom, 30)
+        }
+        .overlay(alignment: .bottom) {
+            Button { typingMake = true } label: {
+                HStack(spacing: 6) {
+                    Text("Can't find your brand? Enter custom manufacturer")
+                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
+                }
+                .font(.rounded(15))
+                .foregroundStyle(.white.opacity(0.75))
+                .padding(.horizontal, 20).frame(height: 50)
+                .background(.ultraThinMaterial, in: Capsule())
+                .overlay(Capsule().stroke(.white.opacity(0.14), lineWidth: 1))
+            }
+            .padding(.bottom, 8)
         }
         .alert("Who makes it?", isPresented: $typingMake) {
             TextField("Brand", text: $make)
