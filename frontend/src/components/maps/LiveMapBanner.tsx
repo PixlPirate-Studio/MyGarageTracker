@@ -139,8 +139,9 @@ function buildMarkerElement(onClick: () => void): { root: HTMLButtonElement; upd
     root,
     update: (look, driving, live, label) => {
       const custom = look.kind === 'custom'
-      badge.style.background = custom ? 'transparent' : look.color
-      badge.style.borderColor = custom ? 'transparent' : '#fff'
+      const logo = look.kind === 'logo'
+      badge.style.background = custom ? 'transparent' : logo ? '#fff' : look.color
+      badge.style.borderColor = custom ? 'transparent' : logo ? look.color : '#fff'
       badge.style.borderRadius = look.shape === 'circle' ? '50%' : '9px'
       badge.style.width = look.kind === 'text' ? 'auto' : '32px'
       badge.style.padding = look.kind === 'text' ? '0 7px' : '0'
@@ -154,14 +155,16 @@ function buildMarkerElement(onClick: () => void): { root: HTMLButtonElement; upd
       if (key !== lastKey) {
         lastKey = key
         badge.replaceChildren()
-        if ((look.kind === 'image' || look.kind === 'custom') && look.imageUrl) {
+        if ((look.kind === 'image' || look.kind === 'custom' || look.kind === 'logo') && look.imageUrl) {
           const img = document.createElement('img')
           img.src = withBase(look.imageUrl)
           img.alt = ''
           Object.assign(img.style, {
             width: '100%',
             height: '100%',
-            objectFit: look.kind === 'custom' ? 'contain' : 'cover',
+            objectFit: look.kind === 'custom' || look.kind === 'logo' ? 'contain' : 'cover',
+            padding: look.kind === 'logo' ? '4px' : '0',
+            boxSizing: 'border-box',
             filter: look.kind === 'custom' ? 'drop-shadow(0 1px 2px rgba(0,0,0,0.5))' : '',
           })
           badge.appendChild(img)

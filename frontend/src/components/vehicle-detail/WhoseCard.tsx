@@ -16,15 +16,17 @@ export default function WhoseCard({ vin }: { vin: string }): ReactElement | null
 
   useEffect(() => {
     let live = true
-    Promise.all([
-      api.get<{ people: Person[] }>('/profile/people').then((r) => r.data.people).catch(() => [] as Person[]),
-      api.get<{ user_id: number | null }>(`/vehicles/${vin}/person`).then((r) => r.data.user_id).catch(() => null),
-    ]).then(([list, who]) => {
+    const load = async () => {
+      let list: Person[] = []
+      let who: number | null = null
+      try { list = (await api.get<{ people: Person[] }>('/profile/people'))?.data?.people ?? [] } catch { /* no family */ }
+      try { who = (await api.get<{ user_id: number | null }>(`/vehicles/${vin}/person`))?.data?.user_id ?? null } catch { /* not set */ }
       if (!live) return
       setPeople(list)
       setOwner(who)
       setReady(true)
-    })
+    }
+    void load()
     return () => { live = false }
   }, [vin])
 

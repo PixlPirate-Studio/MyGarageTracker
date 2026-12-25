@@ -179,7 +179,49 @@ async def recent_events(
             .limit(200)
         )
     ).all()
-    return await _events_out(db, list(rows))
+    from app.services.safety_service import hide_private_alerts
+
+    shown = await hide_private_alerts(db, current_user.id if current_user else None, list(rows))
+    return await _events_out(db, shown)
+
+
+# MARK: - Who gets my SOS
+
+
+class SosContactsOut(BaseModel):
+    #: Family members who get your SOS and crash alerts; empty means everyone.
+    user_ids: list[int] = Field(default_factory=list)
+
+
+@router.get("/api/safety/sos-contacts", response_model=SosContactsOut)
+async def get_sos_contacts(
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> SosContactsOut:
+    from app.models.garagetracker import SosContact
+
+    user = _signed_in(current_user)
+    rows = (await db.scalars(select(SosContact).where(SosContact.user_id == user.id))).all()
+    return SosContactsOut(user_ids=sorted(r.contact_user_id for r in rows))
+
+
+@router.put("/api/safety/sos-contacts", response_model=SosContactsOut)
+async def set_sos_contacts(
+    payload: SosContactsOut,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> SosContactsOut:
+    from sqlalchemy import delete
+
+    from app.models.garagetracker import SosContact
+
+    user = _signed_in(current_user)
+    await db.execute(delete(SosContact).where(SosContact.user_id == user.id))
+    for uid in sorted(set(payload.user_ids) - {user.id}):
+        if await db.get(User, uid) is not None:
+            db.add(SosContact(user_id=user.id, contact_user_id=uid))
+    await db.commit()
+    return await get_sos_contacts(db, current_user)
 
 
 # MARK: - Driving

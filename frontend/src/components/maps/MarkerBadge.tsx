@@ -17,14 +17,15 @@ export default function MarkerBadge({ look, size = 44, label }: Props): ReactEle
   const inner = size - ring * 2
   const wide = look.kind === 'text'
   const custom = look.kind === 'custom'
+  const logo = look.kind === 'logo'
   const style = {
     width: wide ? 'auto' : inner,
     minWidth: inner,
     height: inner,
     padding: wide ? `0 ${Math.round(inner / 4)}px` : 0,
     borderRadius: look.shape === 'circle' ? '9999px' : `${Math.round(inner / 4)}px`,
-    border: custom ? 'none' : `${ring}px solid #fff`,
-    background: custom ? 'transparent' : look.color,
+    border: custom ? 'none' : `${ring}px solid ${logo ? look.color : '#fff'}`,
+    background: custom ? 'transparent' : logo ? '#fff' : look.color,
   }
   return (
     <span
@@ -33,11 +34,11 @@ export default function MarkerBadge({ look, size = 44, label }: Props): ReactEle
       className={`inline-flex flex-none items-center justify-center overflow-hidden ${custom ? '' : 'shadow-md'}`}
       style={style}
     >
-      {(look.kind === 'image' || custom) && look.imageUrl ? (
+      {(look.kind === 'image' || custom || logo) && look.imageUrl ? (
         <img
           src={withBase(look.imageUrl)}
           alt=""
-          className={`h-full w-full ${custom ? 'object-contain' : 'object-cover'}`}
+          className={`h-full w-full ${custom || logo ? 'object-contain' : 'object-cover'} ${logo ? 'p-[14%]' : ''}`}
         />
       ) : look.kind === 'icon' && look.iconUrl ? (
         <img

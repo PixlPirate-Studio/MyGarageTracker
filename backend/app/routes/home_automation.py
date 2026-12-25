@@ -97,6 +97,9 @@ async def _open_alerts(db: AsyncSession, user: User) -> list[HomeAlert]:
             .order_by(SafetyEvent.created_at.desc())
         )
     ).all()
+    from app.services.safety_service import hide_private_alerts
+
+    rows = await hide_private_alerts(db, user.id, list(rows))
     out = []
     for e in rows:
         who = await db.get(User, e.user_id)

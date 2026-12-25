@@ -85,6 +85,23 @@ class VehicleLastDriver(Base):
     seen_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
 
 
+class SosContact(Base):
+    """A family member who gets someone's SOS and crash alerts.
+
+    When someone has picked any, only they (and the sender) see those alerts;
+    with none picked, everyone the sender shares with does.
+    """
+
+    __tablename__ = "gt_sos_contacts"
+
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    contact_user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+
+
 class VehiclePerson(Base):
     """Whose vehicle it is: the person it belongs to on the family map.
 

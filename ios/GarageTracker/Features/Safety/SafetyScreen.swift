@@ -20,6 +20,10 @@ struct SafetySettingsView: View {
     @State private var previewCountdown: Int?
 
     private var safety: SafetyCenter { app.safety }
+    @AppStorage("sos.family.count") private var sosFamilyCount = 0
+    private var sosFamilySummary: String {
+        sosFamilyCount == 0 ? "Everyone" : sosFamilyCount == 1 ? "1 person" : "\(sosFamilyCount) people"
+    }
 
     var body: some View {
             List {
@@ -59,6 +63,22 @@ struct SafetySettingsView: View {
                     Text("While driving")
                 } footer: {
                     Text("If your phone feels a hard impact while you're driving and the car stops, GarageTracker asks if you're OK. If you don't answer within a minute, your family is alerted with your location. It can't detect every crash and doesn't call 911 for you.")
+                }
+
+                Section {
+                    NavigationLink {
+                        SosFamilyPicker()
+                    } label: {
+                        LabeledContent {
+                            Text(sosFamilySummary)
+                        } label: {
+                            Label("Family who get my SOS", systemImage: "person.2.badge.gearshape.fill")
+                        }
+                    }
+                } header: {
+                    Text("Who gets my SOS")
+                } footer: {
+                    Text("Only the people you pick here see your SOS and crash alerts in the app. If you don't pick anyone, everyone you share your location with does.")
                 }
 
                 Section {
@@ -178,6 +198,74 @@ struct SafetySettingsView: View {
 }
 
 /// The big red button that opens SOS.
+/// Pick which family members get your SOS and crash alerts.
+struct SosFamilyPicker: View {
+    @Environment(AppModel.self) private var app
+    @AppStorage("sos.family.count") private var sosFamilyCount = 0
+    @State private var members: [FamilyMember] = []
+    @State private var picked: Set<Int> = []
+    @State private var loaded = false
+    @State private var problem: String?
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(members.filter { !$0.isYou }) { member in
+                    Button {
+                        if picked.contains(member.userId) { picked.remove(member.userId) } else { picked.insert(member.userId) }
+                        Task { await save() }
+                    } label: {
+                        HStack {
+                            Text(member.name).foregroundStyle(.primary)
+                            Spacer()
+                            Image(systemName: picked.contains(member.userId) ? "checkmark.circle.fill" : "circle")
+                                .font(.title3)
+                                .foregroundStyle(picked.contains(member.userId) ? Color.brand : Color.secondary)
+                        }
+                    }
+                }
+            } footer: {
+                Text(picked.isEmpty
+                     ? "Nobody picked, so everyone you share your location with gets your SOS and crash alerts."
+                     : "Only the people checked get your SOS and crash alerts. Your phone contacts below still get a text.")
+            }
+            if let problem {
+                Section { Text(problem).foregroundStyle(Color.red) }
+            }
+        }
+        .navigationTitle("Who gets my SOS")
+        .navigationBarTitleDisplayMode(.inline)
+        .overlay { if !loaded { ProgressView() } }
+        .task { await load() }
+    }
+
+    private struct Contacts: Decodable {
+        let userIds: [Int]
+        enum CodingKeys: String, CodingKey { case userIds = "user_ids" }
+    }
+
+    private func load() async {
+        defer { loaded = true }
+        members = (try? await app.members()) ?? []
+        if app.isDemo { picked = Set(UserDefaults.standard.array(forKey: "sos.family.demo") as? [Int] ?? []); return }
+        guard let client = app.client else { return }
+        if let got: Contacts = try? await client.get("/api/safety/sos-contacts") { picked = Set(got.userIds) }
+        sosFamilyCount = picked.count
+    }
+
+    private func save() async {
+        sosFamilyCount = picked.count
+        if app.isDemo { UserDefaults.standard.set(Array(picked), forKey: "sos.family.demo"); return }
+        guard let client = app.client else { return }
+        do {
+            let _: Contacts = try await client.send("PUT", "/api/safety/sos-contacts", body: ["user_ids": Array(picked).sorted()])
+            problem = nil
+        } catch {
+            problem = "Couldn't save that. Check your connection and try again."
+        }
+    }
+}
+
 struct SOSButton: View {
     let sending: Bool
     let action: () -> Void

@@ -120,7 +120,11 @@ struct MyNotificationsView: View {
                 }
             }
             Section {
-                row("exclamationmark.triangle.fill", "SOS and crash alerts", "Always on, for everyone, so nobody misses one")
+                NavigationLink {
+                    SafetySettingsView()
+                } label: {
+                    row("exclamationmark.triangle.fill", "SOS and crash alerts", "Always on. Each person picks who gets theirs")
+                }
             }
             if app.profile?.isAdmin == true {
                 Section {

@@ -7,6 +7,7 @@
  * map markers (plain DOM, for MapLibre) and the settings preview (React)
  * both read the same choices from here, so they always match.
  */
+import { findMake } from '../../services/carCatalogService'
 import type { Driver } from '../../services/trackingService'
 import { withBase } from '../../utils/basePath'
 
@@ -76,7 +77,7 @@ export function initials(name: string): string {
 /** What one marker should draw, worked out from the driver's choice and what's available. */
 export interface MarkerLook {
   /** custom: the person's own map icon, drawn as-is (transparency kept). */
-  kind: 'image' | 'custom' | 'initials' | 'text' | 'icon'
+  kind: 'image' | 'custom' | 'initials' | 'text' | 'icon' | 'logo'
   /** Round for people, rounded square for a vehicle photo or make badge. */
   shape: 'circle' | 'rounded'
   color: string
@@ -111,8 +112,14 @@ export function resolveLook(options: {
       return driver ? { kind: 'initials', shape: 'circle', color, text: initials(driver.name) } : iconLook
     case 'vehicle_photo':
       return vehiclePhotoUrl ? { kind: 'image', shape: 'rounded', color, imageUrl: vehiclePhotoUrl } : iconLook
-    case 'make':
-      return vehicleMake ? { kind: 'text', shape: 'rounded', color, text: vehicleMake.toUpperCase() } : iconLook
+    case 'make': {
+      if (!vehicleMake) return iconLook
+      // The real brand logo (bundled), else the make as text.
+      const logo = findMake(vehicleMake)?.logo
+      return logo
+        ? { kind: 'logo', shape: 'circle', color, imageUrl: `/brand-logos/${logo}.png` }
+        : { kind: 'text', shape: 'rounded', color, text: vehicleMake.toUpperCase() }
+    }
     default:
       return iconLook
   }

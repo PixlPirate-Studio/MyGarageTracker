@@ -123,7 +123,8 @@ struct DrivePlaybackView: View {
     @State private var playing = true
     @State private var rate = 30.0 // seconds of drive per real second
     @State private var camera: MapCameraPosition = .automatic
-    @State private var follow = true
+    /// Off: the whole drive stays in view while the marker moves along it.
+    @State private var follow = false
 
     private var duration: TimeInterval { max(1, drive.end.timeIntervalSince(drive.start)) }
 
@@ -176,7 +177,7 @@ struct DrivePlaybackView: View {
                     Text(here.speed.map { Format.speed(kmh: $0) } ?? "—").font(.figure(30))
                         .contentTransition(.numericText())
                 }
-                Slider(value: Binding(get: { progress }, set: { progress = $0; follow = true }), in: 0...1)
+                Slider(value: Binding(get: { progress }, set: { progress = $0 }), in: 0...1)
                     .tint(Color.brand)
                 HStack(spacing: 12) {
                     Button {
@@ -201,8 +202,9 @@ struct DrivePlaybackView: View {
                     }
                     Spacer()
                 }
-                Text("\(Format.distance(km: drive.distanceKm)) · \(drive.minutes) min\(drive.topSpeedKmh.map { " · top \(Format.speed(kmh: $0))" } ?? "")")
+                Text("\(Format.distance(km: drive.distanceKm)) · \(drive.minutes) min")
                     .font(.rounded(14)).foregroundStyle(.secondary)
+                DriveMoments(drive: drive)
             }
             .padding(22)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
@@ -219,7 +221,7 @@ struct DrivePlaybackView: View {
             .accessibilityLabel("Close")
         }
         .fontDesign(.rounded)
-        .onAppear { camera = .rect(DriveCard.fit(drive.coordinates)) }
+        .onAppear { camera = .rect(Self.wideFit(drive.coordinates)) }
         .task(id: playing) {
             guard playing else { return }
             var last = Date()
@@ -229,11 +231,61 @@ struct DrivePlaybackView: View {
                 last = Date()
                 progress = min(1, progress + tick * rate / duration)
                 if follow {
-                    camera = .camera(MapCamera(centerCoordinate: now.coordinate, distance: 1400))
+                    camera = .camera(MapCamera(centerCoordinate: now.coordinate, distance: 6000))
                 }
                 if progress >= 1 { playing = false }
             }
         }
+    }
+}
+
+extension DrivePlaybackView {
+    /// The whole drive, zoomed well out, sitting above the card at the bottom.
+    static func wideFit(_ coordinates: [CLLocationCoordinate2D]) -> MKMapRect {
+        let base = DriveCard.fit(coordinates)
+        let w = base.width * 1.9, h = base.height * 2.9
+        // The card covers the bottom half, so shift the view down to put the route up top.
+        return MKMapRect(x: base.midX - w / 2, y: base.midY - h * 0.32, width: w, height: h)
+    }
+}
+
+/// "How the drive went": top speed, speeding, hard braking, phone use and
+/// fast starts for one drive (Life360 calls these drive events).
+struct DriveMoments: View {
+    let drive: DayDrive
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("How the drive went").font(.rounded(18, .heavy))
+            if let s = drive.summary {
+                WrapLayout(spacing: 8) {
+                    chip("gauge.with.dots.needle.67percent", "\(Format.speed(kmh: s.maxSpeedKmh)) top speed", Color.brand)
+                    chip("gauge.with.dots.needle.100percent", s.speedingSeconds > 0 ? "\(max(1, s.speedingSeconds / 60)) min speeding" : "No speeding", s.speedingSeconds > 0 ? .red : Color.brand)
+                    chip("exclamationmark.octagon.fill", "\(s.hardBrakes) hard \(s.hardBrakes == 1 ? "stop" : "stops")", s.hardBrakes > 0 ? .orange : Color.brand)
+                    chip("hare.fill", "\(s.rapidAccels) fast \(s.rapidAccels == 1 ? "start" : "starts")", s.rapidAccels > 0 ? .orange : Color.brand)
+                    chip("iphone.gen3", s.phoneSeconds > 0 ? "\(max(1, s.phoneSeconds / 60)) min on phone" : "No phone use", s.phoneSeconds > 0 ? .red : Color.brand)
+                }
+            } else if let top = drive.topSpeedKmh {
+                WrapLayout(spacing: 8) {
+                    chip("gauge.with.dots.needle.67percent", "\(Format.speed(kmh: top)) top speed", Color.brand)
+                }
+                Text("Braking, speeding and phone use show up once their phone sends this drive.")
+                    .font(.rounded(13)).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func chip(_ symbol: String, _ text: String, _ color: Color) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 30, height: 30)
+                .background(color, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            Text(text).font(.rounded(15, .bold))
+        }
+        .padding(.leading, 6).padding(.trailing, 12).padding(.vertical, 6)
+        .background(Color.chip, in: Capsule())
     }
 }
 

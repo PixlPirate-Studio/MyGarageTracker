@@ -488,7 +488,7 @@ DEFAULT_SETTINGS: dict[str, SettingSeed] = {
     "notify_safety_alerts": {
         "value": "true",
         "category": "notifications",
-        "description": "Notify on SOS, possible crashes, \"I'm safe\" and speeding (GarageTracker)",
+        "description": 'Notify on SOS, possible crashes, "I\'m safe" and speeding (GarageTracker)',
         "encrypted": False,
     },
     "notify_low_battery": {

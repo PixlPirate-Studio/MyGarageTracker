@@ -253,3 +253,30 @@ class SafetyService:
             return float(setting.value) if setting is not None and setting.value else 0.0
         except ValueError:
             return 0.0
+
+
+async def hide_private_alerts(db, viewer_id: int | None, events: list) -> list:
+    """Drop SOS and crash alerts the viewer isn't an emergency contact for.
+
+    Someone who picked emergency contacts in the family only sends those
+    alerts to them; someone who hasn't, sends them to everyone they share with.
+    """
+    from app.models.garagetracker import SosContact
+
+    senders = {e.user_id for e in events if e.kind in ("sos", "crash") and e.user_id != viewer_id}
+    if not senders or viewer_id is None:
+        return events
+    rows = (await db.scalars(select(SosContact).where(SosContact.user_id.in_(list(senders))))).all()
+    picked: dict[int, set[int]] = {}
+    for row in rows:
+        picked.setdefault(row.user_id, set()).add(row.contact_user_id)
+    return [
+        e
+        for e in events
+        if not (
+            e.kind in ("sos", "crash")
+            and e.user_id != viewer_id
+            and e.user_id in picked
+            and viewer_id not in picked[e.user_id]
+        )
+    ]

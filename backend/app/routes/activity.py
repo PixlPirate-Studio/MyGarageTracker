@@ -94,7 +94,9 @@ async def activity(
         "crash": "safety",
         "checkin": "safety",
     }
-    for event in (
+    from app.services.safety_service import hide_private_alerts
+
+    events = (
         await db.scalars(
             select(SafetyEvent).where(
                 SafetyEvent.user_id.in_(people),
@@ -102,7 +104,8 @@ async def activity(
                 SafetyEvent.kind.in_(list(kinds)),
             )
         )
-    ).all():
+    ).all()
+    for event in await hide_private_alerts(db, current_user.id, list(events)):
         who = _first(names.get(event.user_id, ""))
         title = {
             "low_battery": f"{who}'s phone battery is low",

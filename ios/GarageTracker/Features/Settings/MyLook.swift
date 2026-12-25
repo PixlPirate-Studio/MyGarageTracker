@@ -148,22 +148,39 @@ struct IconMarker: View {
     }
 }
 
-/// The vehicle's make as text ("GMC") on a rounded square in the chosen color.
+/// The vehicle's make: its real brand logo on a white circle ringed in the
+/// chosen color, or the make as text when there's no logo for it.
 struct MakeBadge: View {
     let make: String
     let color: Color
     var size: CGFloat = 44
 
+    private var logo: UIImage? {
+        let slug = make.lowercased().replacingOccurrences(of: "[^a-z0-9]+", with: "-", options: .regularExpression)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+        return UIImage(named: "brand-\(slug)")
+    }
+
     var body: some View {
-        Text(make.uppercased())
-            .font(.system(size: size * 0.32, weight: .heavy, design: .rounded))
-            .foregroundStyle(.white)
-            .lineLimit(1)
-            .minimumScaleFactor(0.4)
-            .padding(.horizontal, size * 0.1)
-            .frame(width: size * 1.25, height: size)
-            .background(color, in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).stroke(.white, lineWidth: max(2, size * 0.07)))
+        if let logo {
+            Image(uiImage: logo)
+                .resizable()
+                .scaledToFit()
+                .padding(size * 0.16)
+                .frame(width: size, height: size)
+                .background(.white, in: Circle())
+                .overlay(Circle().stroke(color, lineWidth: max(2.5, size * 0.08)))
+        } else {
+            Text(make.uppercased())
+                .font(.system(size: size * 0.32, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
+                .padding(.horizontal, size * 0.1)
+                .frame(width: size * 1.25, height: size)
+                .background(color, in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).stroke(.white, lineWidth: max(2, size * 0.07)))
+        }
     }
 }
 

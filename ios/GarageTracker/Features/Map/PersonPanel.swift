@@ -17,6 +17,8 @@ struct PersonPanelContent: View {
     @State private var report: DrivingReport?
     @State private var showDriving = false
     @State private var loaded = false
+    @State private var lookingAt: Place?
+    @State private var lookVersion = 0
 
     private var isMe: Bool { person.driver.userId == app.profile?.userId }
 
@@ -80,12 +82,40 @@ struct PersonPanelContent: View {
                 Text("Updated \(Format.ago(person.timestamp))").font(.rounded(13)).foregroundStyle(.tertiary)
             }
             Spacer(minLength: 0)
-            GTIcon(name: placeIconName, symbol: placeSymbol, size: 46)
-                .foregroundStyle(Color.brand)
-                .frame(width: 84, height: 84)
-                .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            if !isDriving, let place = savedPlaceHere {
+                // Tap to change how this place looks.
+                Button { lookingAt = place } label: {
+                    PlaceMarkerView(place: place, size: 60, version: lookVersion)
+                        .frame(width: 84, height: 84)
+                        .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .overlay(alignment: .bottomTrailing) {
+                            Image(systemName: "pencil")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 24, height: 24)
+                                .background(Color.brand, in: Circle())
+                                .offset(x: 4, y: 4)
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Change how \(place.name) looks")
+            } else {
+                GTIcon(name: placeIconName, symbol: placeSymbol, size: 46)
+                    .foregroundStyle(Color.brand)
+                    .frame(width: 84, height: 84)
+                    .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            }
         }
         .card()
+        .sheet(item: $lookingAt) { place in
+            PlaceLookPicker(place: place) { lookVersion += 1 }
+        }
+    }
+
+    /// The saved place they're at, if any.
+    private var savedPlaceHere: Place? {
+        guard let name = person.atPlace ?? currentStop?.placeName else { return nil }
+        return app.places.first { $0.name == name }
     }
 
     private var headline: String {
