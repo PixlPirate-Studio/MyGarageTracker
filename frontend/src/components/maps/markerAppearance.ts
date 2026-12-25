@@ -3,15 +3,13 @@
  *
  * The driver chooses one of five styles: their photo, their own map icon (a
  * picture just for the map), an avatar (initials), the vehicle's photo, or an
- * icon in a colour. (The old "vehicle make" badge is gone: brand names and
- * logos belong to the car makers. Anyone who picked it now gets the icon.) The
+ * icon in a colour, or the vehicle's make as text (like "GMC") in a colour. The
  * map markers (plain DOM, for MapLibre) and the settings preview (React)
  * both read the same choices from here, so they always match.
  */
 import type { Driver } from '../../services/trackingService'
 import { withBase } from '../../utils/basePath'
 
-/** 'make' is retired; old saved values show the icon. */
 export type MarkerStyle = 'photo' | 'custom' | 'avatar' | 'vehicle_photo' | 'make' | 'icon'
 export type MarkerIcon = 'auto' | 'car' | 'truck' | 'suv' | 'motorcycle' | 'van' | 'bus' | 'bicycle' | 'walk'
 
@@ -20,6 +18,7 @@ export const MARKER_STYLES: { id: MarkerStyle; title: string; hint: string }[] =
   { id: 'custom', title: 'My own icon', hint: 'A picture just for the map' },
   { id: 'avatar', title: 'Avatar', hint: 'Your initials in a colour' },
   { id: 'vehicle_photo', title: 'Vehicle photo', hint: 'The main photo of the vehicle' },
+  { id: 'make', title: 'Vehicle make', hint: 'The make as text, like GMC, in a color' },
   { id: 'icon', title: 'Icon', hint: 'A car, truck, SUV, van, bike, bus or walking' },
 ]
 
@@ -93,7 +92,7 @@ export function resolveLook(options: {
   vehiclePhotoUrl: string | null | undefined
   fallbackColor: string
 }): MarkerLook {
-  const { driver, vehicleType, vehiclePhotoUrl, fallbackColor } = options
+  const { driver, vehicleType, vehicleMake, vehiclePhotoUrl, fallbackColor } = options
   const style = (driver?.marker_style ?? 'icon') as MarkerStyle
   const icon = (driver?.marker_icon ?? 'auto') as MarkerIcon
   const color = driver?.marker_color || fallbackColor
@@ -112,6 +111,8 @@ export function resolveLook(options: {
       return driver ? { kind: 'initials', shape: 'circle', color, text: initials(driver.name) } : iconLook
     case 'vehicle_photo':
       return vehiclePhotoUrl ? { kind: 'image', shape: 'rounded', color, imageUrl: vehiclePhotoUrl } : iconLook
+    case 'make':
+      return vehicleMake ? { kind: 'text', shape: 'rounded', color, text: vehicleMake.toUpperCase() } : iconLook
     default:
       return iconLook
   }

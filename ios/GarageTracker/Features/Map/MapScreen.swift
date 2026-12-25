@@ -219,12 +219,8 @@ struct MapScreen: View {
                 }
             }
             UserAnnotation { _ in
-                if let icon = app.myMapIcon {
-                    Image(uiImage: icon)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 46, height: 46)
-                        .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+                if UserDefaults.standard.string(forKey: MyLook.styleKey) != nil || app.myMapIcon != nil {
+                    MyMapMarker(app: app, cars: cars, size: 42)
                 } else {
                     ZStack {
                         Circle().fill(.white).frame(width: 22, height: 22)
@@ -651,7 +647,7 @@ struct PersonMarker: View {
                         .offset(x: -11, y: 11)
                         .onAppear { withAnimation(.easeInOut(duration: 0.8).repeatForever()) { pulse = true } }
                 }
-                DriverMapIcon(driver: person.driver, size: isSelected ? 58 : 40)
+                DriverMapIcon(driver: person.driver, size: isSelected ? 58 : 40, vin: person.inVin)
                     .overlay(Circle().stroke(Color.red, lineWidth: inTrouble ? 3 : 0))
                 if isSelected, let battery = person.batteryPct {
                     BatteryChip(percent: battery)

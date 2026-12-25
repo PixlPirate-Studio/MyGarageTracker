@@ -301,6 +301,8 @@ struct Profile: Decodable {
     var shareLocation: Bool
     var markerStyle: String? = nil
     var markerImageUrl: String? = nil
+    var markerIcon: String? = nil
+    var markerColor: String? = nil
     var isAdmin: Bool? = nil
 
     enum CodingKeys: String, CodingKey {
@@ -310,6 +312,8 @@ struct Profile: Decodable {
         case shareLocation = "share_location"
         case markerStyle = "marker_style"
         case markerImageUrl = "marker_image_url"
+        case markerIcon = "marker_icon"
+        case markerColor = "marker_color"
         case isAdmin = "is_admin"
     }
 }

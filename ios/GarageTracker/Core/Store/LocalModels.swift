@@ -21,6 +21,9 @@ final class Car {
     var fuelType: String = ""
     var engine: String = ""
     @Attribute(.externalStorage) var photo: Data?
+    /// The card's color when there's no photo, like the insurance cards: a
+    /// swatch name ("ocean") or "#RRGGBB". Empty means the standard blue.
+    var cardColor: String = ""
 
     var odometerKm: Double = 0
     var odometerUpdated: Date?

@@ -58,6 +58,7 @@ enum CardPalette {
         case "inspection": return "mint"
         case "warranty": return "amber"
         case "roadside": return "sunset"
+        case "car": return "ocean"
         default: return "slate"
         }
     }

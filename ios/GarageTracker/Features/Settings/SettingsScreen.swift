@@ -9,8 +9,6 @@ struct SettingsScreen: View {
     @State private var confirmSignOut = false
     @State private var confirmErase = false
     @AppStorage("appearance") private var appearance = "system"
-    @State private var pickedIcon: PhotosPickerItem?
-    @State private var savingIcon = false
 
     static let privacyURL = URL(string: "https://github.com/PixlPirate-Studio/MyGarageTracker/blob/main/docs/app-store/privacy-policy.md")!
     static let sourceURL = URL(string: "https://github.com/PixlPirate-Studio/MyGarageTracker")!
@@ -35,7 +33,7 @@ struct SettingsScreen: View {
                 } else {
                     serverSection
                 }
-                mapIconSection
+                MyLookSection()
                 featuresSection
                 phoneSection
                 aboutSection
@@ -98,56 +96,6 @@ struct SettingsScreen: View {
             Text("Family")
         } footer: {
             Text("Everything else works without one. A GarageTracker server (free, runs at home) lets your family see each other on the map, get arrive and leave alerts, and use the website. iCloud family sharing, with no server, is coming in a later version.")
-        }
-    }
-
-    // MARK: - Map icon
-
-    @ViewBuilder private var mapIconSection: some View {
-        Section {
-            HStack(spacing: 14) {
-                Group {
-                    if let icon = app.myMapIcon {
-                        Image(uiImage: icon).resizable().scaledToFit()
-                    } else {
-                        Image(systemName: "person.crop.circle.dashed").resizable().scaledToFit().foregroundStyle(.secondary)
-                    }
-                }
-                .frame(width: 48, height: 48)
-                VStack(alignment: .leading, spacing: 6) {
-                    PhotosPicker(selection: $pickedIcon, matching: .images) {
-                        Text(app.myMapIcon == nil ? "Choose a map icon" : "Change map icon")
-                    }
-                    .disabled(savingIcon)
-                    if app.myMapIcon != nil {
-                        Button("Remove", role: .destructive) { Task { await app.removeMyMapIcon() } }
-                            .font(.subheadline)
-                    }
-                }
-                if savingIcon {
-                    Spacer()
-                    ProgressView()
-                }
-            }
-            .buttonStyle(.borderless)
-        } header: {
-            Text("My map icon")
-        } footer: {
-            Text(app.isConnected
-                ? "A picture just for the map, separate from your profile photo. Your family sees it wherever you are. Transparent PNGs keep their shape."
-                : "A picture just for the map, separate from your profile photo. It marks where you are; with a family server connected, your family sees it too.")
-        }
-        .onChange(of: pickedIcon) { _, item in
-            guard let item else { return }
-            savingIcon = true
-            Task {
-                defer {
-                    savingIcon = false
-                    pickedIcon = nil
-                }
-                guard let data = try? await item.loadTransferable(type: Data.self) else { return }
-                do { try await app.setMyMapIcon(data) } catch { self.error = message(error) }
-            }
         }
     }
 

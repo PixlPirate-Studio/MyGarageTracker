@@ -157,34 +157,55 @@ struct StatPill: View {
     }
 }
 
-/// How someone appears on the map: their own map icon, a chosen icon on their
-/// color, or their photo / initials.
+/// How someone appears on the map: their own map icon, a vehicle icon or
+/// their initials on their color, their vehicle's photo or make, or their photo.
 struct DriverMapIcon: View {
+    @Environment(AppModel.self) private var app: AppModel?
     let driver: Driver
     var size: CGFloat = 40
+    /// The vehicle they're in, for the vehicle photo and make looks.
+    var vin: String? = nil
+
+    private var color: Color { Color(hex: driver.markerColor) ?? Color.brandNavy }
+    private var vehicle: GarageVehicle? { vin.flatMap { app?.vehicle($0) } }
 
     var body: some View {
-        if driver.markerStyle == "custom", let url = driver.markerImageUrl {
-            ServerImage(path: url, contentMode: .fit) {
+        Group {
+            switch driver.markerStyle ?? "" {
+            case "custom" where driver.markerImageUrl != nil:
+                ServerImage(path: driver.markerImageUrl, contentMode: .fit) {
+                    PersonAvatar(driver: driver, size: size)
+                }
+                .frame(width: size * 1.15, height: size * 1.15)
+                .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+            case "icon":
+                IconMarker(icon: driver.markerIcon ?? "auto", color: color, size: size)
+                    .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+            case "avatar":
+                // Initials on their color, even if they have a photo.
+                PersonAvatar(driver: Driver(userId: driver.userId, name: driver.name, avatarUrl: nil, markerColor: driver.markerColor, seenAt: nil), size: size)
+            case "make":
+                if let make = vehicle?.make, !make.isEmpty {
+                    MakeBadge(make: make, color: color, size: size)
+                        .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+                } else {
+                    IconMarker(icon: driver.markerIcon ?? "auto", color: color, size: size)
+                }
+            case "vehicle_photo":
+                if let photo = vehicle?.mainPhotoUrl {
+                    ServerImage(path: photo) { IconMarker(icon: "auto", color: color, size: size) }
+                        .frame(width: size, height: size)
+                        .clipShape(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).stroke(.white, lineWidth: max(2, size * 0.07)))
+                        .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+                } else {
+                    IconMarker(icon: driver.markerIcon ?? "auto", color: color, size: size)
+                }
+            default:
                 PersonAvatar(driver: driver, size: size)
             }
-            .frame(width: size * 1.15, height: size * 1.15)
-            .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
-            .accessibilityLabel(driver.name)
-        } else if driver.markerStyle == "icon" {
-            ZStack {
-                Circle().fill(Color(hex: driver.markerColor) ?? Color.brandNavy)
-                VehicleGlyph(type: driver.markerIcon == "auto" ? nil : driver.markerIcon)
-                    .frame(width: size * 0.62, height: size * 0.62)
-                    .foregroundStyle(.white)
-            }
-            .frame(width: size, height: size)
-            .overlay(Circle().stroke(.white, lineWidth: max(2, size * 0.07)))
-            .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
-            .accessibilityLabel(driver.name)
-        } else {
-            PersonAvatar(driver: driver, size: size)
         }
+        .accessibilityLabel(driver.name)
     }
 }
 

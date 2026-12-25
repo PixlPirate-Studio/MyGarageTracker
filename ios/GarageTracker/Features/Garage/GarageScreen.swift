@@ -305,7 +305,9 @@ struct CarPhoto: View {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else {
                     LinearGradient(
-                        colors: [Color.brand.opacity(0.85), Color.brand.opacity(0.45)],
+                        colors: car.cardColor.isEmpty
+                            ? [Color.brand.opacity(0.85), Color.brand.opacity(0.45)]
+                            : CardPalette.colors(car.cardColor, kind: "car"),
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )

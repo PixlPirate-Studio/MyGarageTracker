@@ -85,7 +85,7 @@ export default function DriverProfile(): ReactElement {
       .getMine()
       .then((p) => {
         setProfile(p)
-        setStyle(p.marker_style === 'make' ? 'icon' : p.marker_style)
+        setStyle(p.marker_style)
         setIcon(p.marker_icon)
         setColor(p.marker_color)
       })
@@ -204,7 +204,7 @@ export default function DriverProfile(): ReactElement {
     )
   }
 
-  const usesColor = style === 'avatar' || style === 'icon' || (style === 'photo' && !profile.avatar_url)
+  const usesColor = style === 'avatar' || style === 'icon' || style === 'make' || (style === 'photo' && !profile.avatar_url)
 
   return (
     <div className="container mx-auto px-4 py-8">

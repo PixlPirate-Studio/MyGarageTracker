@@ -39,6 +39,7 @@ struct CarEditView: View {
     @State private var odometer = ""
     @State private var oilInterval = ""
     @State private var photo: Data?
+    @State private var cardColor = ""
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var lookingUp = false
     @State private var message: String?
@@ -110,8 +111,13 @@ struct CarEditView: View {
                     if photo != nil {
                         Button("Remove photo", role: .destructive) { photo = nil }
                     }
+                    // Same colors as the insurance cards; used when there's no photo.
+                    CardColorPicker(choice: $cardColor, kind: "car")
+                        .padding(.vertical, 6)
                 } header: {
-                    Text("Photo")
+                    Text("Photo and color")
+                } footer: {
+                    Text("The color shows on the vehicle's card when there's no photo.")
                 }
 
                 Section {
@@ -167,6 +173,7 @@ struct CarEditView: View {
         vehicleType = car.vehicleType
         odometer = car.odometerKm > 0 ? numberText(Units.displayDistance(km: car.odometerKm)) : ""
         photo = car.photo
+        cardColor = car.cardColor
     }
 
     private func lookUp() async {
@@ -209,6 +216,7 @@ struct CarEditView: View {
             target.oilIntervalKm = Units.km(fromDisplay: interval)
         }
         target.photo = photo
+        target.cardColor = cardColor
         try? context.save()
         dismiss()
     }

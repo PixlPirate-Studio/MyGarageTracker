@@ -37,6 +37,8 @@ final class AppModel {
 
     /// Your own map icon (on this phone; also on the family server when connected).
     private(set) var myMapIcon: UIImage? = MyMapIcon.load()
+    /// Your profile photo, kept on this phone too.
+    private(set) var myPhoto: UIImage? = MyPhoto.load()
 
     /// A QR code or link that arrived while the app was open or launching.
     var pendingPair: PairLink?
@@ -944,6 +946,33 @@ final class AppModel {
         if let client, !isDemo {
             profile = try await client.upload("/api/profile/me/marker-image", file: png, filename: "map-icon.png", mime: "image/png")
         }
+    }
+
+    /// Your profile photo: saved here, and sent to your family server.
+    func setMyPhoto(_ data: Data) async throws {
+        guard let jpeg = MyPhoto.save(data) else {
+            throw APIError(status: 0, message: "That photo couldn't be read.")
+        }
+        myPhoto = UIImage(data: jpeg)
+        if let client, !isDemo {
+            profile = try await client.upload("/api/profile/me/avatar", file: jpeg, filename: "photo.jpg", mime: "image/jpeg")
+        }
+    }
+
+    func removeMyPhoto() async {
+        MyPhoto.remove()
+        myPhoto = nil
+        if let client, !isDemo {
+            profile = try? await client.send("DELETE", "/api/profile/me/avatar", body: [:])
+        }
+    }
+
+    /// How you look on the map, for your family server.
+    func setMarker(style: String, icon: String, color: String?) async throws {
+        guard let client, !isDemo else { return }
+        profile = try await client.send("PUT", "/api/profile/me/marker", body: [
+            "marker_style": style, "marker_icon": icon, "marker_color": color,
+        ])
     }
 
     func removeMyMapIcon() async {

@@ -16,8 +16,8 @@ from app.database import Base
 from app.utils.datetime_utils import utc_now
 
 #: How a person appears on the live map.
-#: "make" (a brand-name badge) was retired; stored values fall back to the icon.
-MARKER_STYLES = ("photo", "avatar", "vehicle_photo", "icon", "custom")
+#: "make" shows the vehicle's make as text (like "GMC") on the person's color.
+MARKER_STYLES = ("photo", "avatar", "vehicle_photo", "make", "icon", "custom")
 #: Vehicle icon choices; "auto" picks from the vehicle type.
 MARKER_ICONS = ("auto", "car", "truck", "suv", "motorcycle", "van", "bus", "bicycle", "walk")
 
