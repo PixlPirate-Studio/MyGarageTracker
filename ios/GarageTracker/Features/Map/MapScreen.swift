@@ -13,6 +13,9 @@ struct MapScreen: View {
     @State private var switcherOpen = false
     @State private var tab: HubTab = .people
     @State private var sheet: HubSheet?
+    /// The person whose card is open, for the street view and zooming back out.
+    @State private var lookingAt: LivePerson?
+    @State private var streetView: MKLookAroundScene?
     @State private var suggestions: [PlaceSuggestion] = []
     /// A spot picked by pressing and holding on the map.
     @State private var dropped: DroppedPin?
@@ -143,7 +146,38 @@ struct MapScreen: View {
             .presentationDetents([.height(260)])
             .presentationBackgroundInteraction(.enabled(upThrough: .height(260)))
         }
-        .sheet(item: $sheet, onDismiss: reload) { which in
+        // Street view of where they are, just above their card (Apple's Look
+        // Around, where it's available). Not for someone sharing only roughly.
+        .overlay(alignment: .bottomLeading) {
+            if let streetView, lookingAt != nil {
+                GeometryReader { geo in
+                    LookAroundPreview(initialScene: streetView, allowsNavigation: false, badgePosition: .bottomTrailing)
+                        .frame(width: 150, height: 104)
+                        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white, lineWidth: 3))
+                        .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
+                        .padding(.leading, 16)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                        .padding(.bottom, geo.size.height * 0.5 + 18)
+                        .transition(.scale(scale: 0.6, anchor: .bottomLeading).combined(with: .opacity))
+                }
+                .ignoresSafeArea()
+            }
+        }
+        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: streetView != nil && lookingAt != nil)
+        .task(id: lookingAt?.driver.userId) {
+            streetView = nil
+            guard let person = lookingAt, !person.isApproximate, !person.isPaused else { return }
+            streetView = try? await MKLookAroundSceneRequest(coordinate: person.coordinate).scene
+        }
+        .sheet(item: $sheet, onDismiss: {
+            // Closing someone's card zooms back out to the whole group.
+            if lookingAt != nil, sheet == nil {
+                lookingAt = nil
+                fitAll()
+            }
+            reload()
+        }) { which in
             sheetView(which)
         }
         .task(id: app.isConnected || app.isDemo) { await reloadAsync() }
@@ -380,12 +414,18 @@ struct MapScreen: View {
 
     private func present(_ which: HubSheet) {
         withAnimation { switcherOpen = false }
+        var person: LivePerson?
+        if case let .person(p) = which { person = p }
         if sheet == nil {
+            lookingAt = person
             sheet = which
         } else {
+            // Swapping cards: don't zoom out in between.
+            lookingAt = nil
             sheet = nil
             Task {
                 try? await Task.sleep(for: .milliseconds(450))
+                lookingAt = person
                 sheet = which
             }
         }
