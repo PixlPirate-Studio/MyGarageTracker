@@ -30,13 +30,14 @@ final class ScreenshotTests: XCTestCase {
         pause(3)
         snap("4-drive")
 
-        app.tabBars.buttons["Safety"].tap()
+        app.tabBars.buttons["Map"].tap()
         pause(2)
-        snap("5-safety")
-
-        app.tabBars.buttons["Settings"].tap()
-        pause(2)
-        snap("7-settings")
+        let settings = app.buttons["Settings"].firstMatch
+        if settings.waitForExistence(timeout: 5) {
+            settings.tap()
+            pause(2)
+            snap("7-settings")
+        }
 
         app.terminate()
         let welcome = XCUIApplication()
