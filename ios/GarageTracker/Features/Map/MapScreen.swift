@@ -16,6 +16,8 @@ struct MapScreen: View {
     /// The person whose card is open, for the street view and zooming back out.
     @State private var lookingAt: LivePerson?
     @State private var streetView: MKLookAroundScene?
+    /// When they arrived where they are now, for the "here for" bubble.
+    @State private var hereSince: Date?
     @State private var suggestions: [PlaceSuggestion] = []
     /// A spot picked by pressing and holding on the map.
     @State private var dropped: DroppedPin?
@@ -75,8 +77,30 @@ struct MapScreen: View {
                 people: shownPeople,
                 suggestions: showSuggestions ? suggestions : [],
                 present: present,
-                focus: focus(on:)
+                focus: focus(on:),
+                selected: selectedPerson,
+                selectedContent: selectedPerson.map { person in
+                    AnyView(PersonPanelContent(person: person) { since in hereSince = since }.id(person.id))
+                },
+                closeSelected: closeSelected
             ) {
+                if let person = selectedPerson {
+                    // Street view (where there is one) and nudges ride on top of their card.
+                    VStack(alignment: .leading, spacing: 10) {
+                        if let streetView {
+                            LookAroundPreview(initialScene: streetView, allowsNavigation: false, badgePosition: .bottomTrailing)
+                                .frame(width: 150, height: 104)
+                                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white, lineWidth: 3))
+                                .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
+                                .transition(.scale(scale: 0.6, anchor: .bottomLeading).combined(with: .opacity))
+                        }
+                        if FeatureFlag.nudges.isOn, person.driver.userId != app.profile?.userId, app.isConnected || app.isDemo {
+                            NudgeRow(person: person.driver)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
                 HStack(alignment: .bottom) {
                     sosPill
                     Spacer()
@@ -88,8 +112,34 @@ struct MapScreen: View {
                         }
                     }
                 }
+                }
             }
 
+            // Directions, ring and place alert along the bottom of their card.
+            if let person = selectedPerson {
+                PersonActionBar(person: person)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, 6)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+
+            if selectedPerson != nil {
+                HStack {
+                    Button(action: closeSelected) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundStyle(.primary)
+                            .frame(width: 58, height: 52)
+                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
+                    }
+                    .accessibilityLabel("Back to everyone")
+                    Spacer()
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
+                .transition(.opacity)
+            } else {
             VStack(spacing: 10) {
                 HubTopBar(
                     groupName: currentGroup?.name ?? (app.isDemo ? "Rivera family" : "Everyone"),
@@ -131,7 +181,9 @@ struct MapScreen: View {
                 Spacer()
             }
             .padding(.top, 4)
+            }
         }
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: selectedPerson?.id)
         .fontDesign(.rounded)
         .sheet(item: $dropped) { pin in
             DroppedPinCard(pin: pin) {
@@ -146,38 +198,13 @@ struct MapScreen: View {
             .presentationDetents([.height(260)])
             .presentationBackgroundInteraction(.enabled(upThrough: .height(260)))
         }
-        // Street view of where they are, just above their card (Apple's Look
-        // Around, where it's available). Not for someone sharing only roughly.
-        .overlay(alignment: .bottomLeading) {
-            if let streetView, lookingAt != nil {
-                GeometryReader { geo in
-                    LookAroundPreview(initialScene: streetView, allowsNavigation: false, badgePosition: .bottomTrailing)
-                        .frame(width: 150, height: 104)
-                        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white, lineWidth: 3))
-                        .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
-                        .padding(.leading, 16)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                        .padding(.bottom, geo.size.height * 0.5 + 18)
-                        .transition(.scale(scale: 0.6, anchor: .bottomLeading).combined(with: .opacity))
-                }
-                .ignoresSafeArea()
-            }
-        }
-        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: streetView != nil && lookingAt != nil)
         .task(id: lookingAt?.driver.userId) {
             streetView = nil
             guard let person = lookingAt, !person.isApproximate, !person.isPaused else { return }
-            streetView = try? await MKLookAroundSceneRequest(coordinate: person.coordinate).scene
+            let scene = try? await MKLookAroundSceneRequest(coordinate: person.coordinate).scene
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { streetView = scene }
         }
-        .sheet(item: $sheet, onDismiss: {
-            // Closing someone's card zooms back out to the whole group.
-            if lookingAt != nil, sheet == nil {
-                lookingAt = nil
-                fitAll()
-            }
-            reload()
-        }) { which in
+        .sheet(item: $sheet, onDismiss: reload) { which in
             sheetView(which)
         }
         .task(id: app.isConnected || app.isDemo) { await reloadAsync() }
@@ -301,7 +328,7 @@ struct MapScreen: View {
                         focus(on: person.coordinate)
                         present(.person(person))
                     } label: {
-                        PersonMarker(person: person)
+                        PersonMarker(person: person, isSelected: person.id == lookingAt?.id, hereSince: person.id == lookingAt?.id ? hereSince : nil)
                     }
                     .buttonStyle(.plain)
                 }
@@ -402,21 +429,41 @@ struct MapScreen: View {
 
     private func present(_ which: HubSheet) {
         withAnimation { switcherOpen = false }
-        var person: LivePerson?
-        if case let .person(p) = which { person = p }
+        // Someone's card opens in the panel, not over the map.
+        if case let .person(person) = which {
+            select(person)
+            return
+        }
         if sheet == nil {
-            lookingAt = person
             sheet = which
         } else {
-            // Swapping cards: don't zoom out in between.
-            lookingAt = nil
             sheet = nil
             Task {
                 try? await Task.sleep(for: .milliseconds(450))
-                lookingAt = person
                 sheet = which
             }
         }
+    }
+
+    /// The selected person, kept up to date as they move.
+    private var selectedPerson: LivePerson? {
+        guard let lookingAt else { return nil }
+        return app.peopleOnMap.first { $0.id == lookingAt.id } ?? lookingAt
+    }
+
+    private func select(_ person: LivePerson) {
+        sheet = nil
+        hereSince = nil
+        lookingAt = person
+        focus(on: person.coordinate)
+    }
+
+    /// Back to everyone: close their card and zoom out to the whole group.
+    private func closeSelected() {
+        lookingAt = nil
+        hereSince = nil
+        streetView = nil
+        fitAll()
     }
 
     private func openRoutedPerson() {
@@ -594,13 +641,46 @@ struct ParkedCarMarker: View {
 
 struct PersonMarker: View {
     let person: LivePerson
+    var isSelected = false
+    var hereSince: Date?
 
     var body: some View {
         HStack(spacing: 6) {
-            DriverMapIcon(driver: person.driver, size: 40)
-            MarkerLabel(text: MapLabel.person(person))
+            ZStack(alignment: .bottomLeading) {
+                DriverMapIcon(driver: person.driver, size: isSelected ? 58 : 40)
+                if isSelected, let battery = person.batteryPct {
+                    BatteryChip(percent: battery)
+                        .scaleEffect(0.85)
+                        .offset(x: -14, y: 8)
+                }
+            }
+            if isSelected, let hereSince {
+                // "Here for 3 hr, 31 min"
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    HStack(spacing: 8) {
+                        Image(systemName: person.atPlace?.lowercased().contains("home") == true ? "house.fill" : "mappin.circle.fill")
+                            .font(.system(size: 18)).foregroundStyle(Color.brand)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("here for").font(.rounded(12)).foregroundStyle(.secondary)
+                            Text(Self.length(from: hereSince, to: context.date)).font(.rounded(15, .bold))
+                        }
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 7)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .shadow(color: .black.opacity(0.2), radius: 5, y: 2)
+                }
+            } else {
+                MarkerLabel(text: MapLabel.person(person))
+            }
         }
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: isSelected)
         .accessibilityElement(children: .combine)
+    }
+
+    static func length(from start: Date, to end: Date) -> String {
+        let minutes = max(1, Int(end.timeIntervalSince(start) / 60))
+        if minutes < 60 { return "\(minutes) min" }
+        return "\(minutes / 60) hr, \(minutes % 60) min"
     }
 }
 

@@ -208,6 +208,11 @@ struct HubPanel<Accessory: View>: View {
     let suggestions: [PlaceSuggestion]
     var present: (HubSheet) -> Void
     var focus: (CLLocationCoordinate2D) -> Void
+    /// Someone whose card is open in the panel (instead of the tabs).
+    var selected: LivePerson?
+    var selectedContent: AnyView?
+    /// Swiping their card all the way down closes it.
+    var closeSelected: () -> Void
     /// Buttons that float just above the panel (SOS, map type, add).
     @ViewBuilder var accessory: () -> Accessory
 
@@ -222,38 +227,56 @@ struct HubPanel<Accessory: View>: View {
             let shown = min(full * 0.9, max(200, target - drag))
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Capsule()
-                        .fill(Color.secondary.opacity(0.4))
-                        .frame(width: 40, height: 5)
-                        .padding(.top, 8)
-                        .frame(maxWidth: .infinity)
-                    Text(tab == .people ? title : tab.title)
-                        .font(.hubTitle)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .contentTransition(.opacity)
-                        .padding(.horizontal, 20)
-                    HStack(spacing: 8) {
-                        ForEach(HubTab.allCases) { option in
-                            Button {
-                                withAnimation(.snappy) {
-                                    tab = option
-                                    if height == .low { height = .middle }
-                                }
-                            } label: {
-                                GTIcon(name: "hub-\(option.rawValue)", symbol: option.symbol, size: 20)
-                                    .frame(maxWidth: tab == option ? .infinity : 58)
-                                    .frame(height: 50)
-                                    .foregroundStyle(tab == option ? Color.onStrong : .primary)
-                                    .background(tab == option ? Color.strong : Color.card, in: Capsule())
-                                    .shadow(color: .black.opacity(tab == option ? 0.15 : 0.07), radius: 5, y: 2)
+                    if let person = selected {
+                        // Their photo sits in a bump at the top of the card.
+                        Color.clear.frame(height: 30)
+                        HStack(alignment: .center) {
+                            Text(person.driver.name)
+                                .font(.sentient(32, .bold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                            Spacer()
+                            if let battery = person.batteryPct {
+                                BatteryChip(percent: battery)
+                                    .scaleEffect(1.3)
+                                    .padding(.trailing, 8)
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(option.title)
-                            .accessibilityAddTraits(tab == option ? .isSelected : [])
                         }
+                        .padding(.horizontal, 22)
+                    } else {
+                        Capsule()
+                            .fill(Color.secondary.opacity(0.4))
+                            .frame(width: 40, height: 5)
+                            .padding(.top, 8)
+                            .frame(maxWidth: .infinity)
+                        Text(tab == .people ? title : tab.title)
+                            .font(.hubTitle)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .contentTransition(.opacity)
+                            .padding(.horizontal, 20)
+                        HStack(spacing: 8) {
+                            ForEach(HubTab.allCases) { option in
+                                Button {
+                                    withAnimation(.snappy) {
+                                        tab = option
+                                        if height == .low { height = .middle }
+                                    }
+                                } label: {
+                                    GTIcon(name: "hub-\(option.rawValue)", symbol: option.symbol, size: 20)
+                                        .frame(maxWidth: tab == option ? .infinity : 58)
+                                        .frame(height: 50)
+                                        .foregroundStyle(tab == option ? Color.onStrong : .primary)
+                                        .background(tab == option ? Color.strong : Color.card, in: Capsule())
+                                        .shadow(color: .black.opacity(tab == option ? 0.15 : 0.07), radius: 5, y: 2)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(option.title)
+                                .accessibilityAddTraits(tab == option ? .isSelected : [])
+                            }
+                        }
+                        .padding(.horizontal, 16)
                     }
-                    .padding(.horizontal, 16)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 10)
@@ -263,6 +286,12 @@ struct HubPanel<Accessory: View>: View {
                         .updating($drag) { value, state, _ in state = value.translation.height }
                         .onEnded { value in
                             let end = target - value.predictedEndTranslation.height
+                            // Swiping someone's card down past the bottom closes it.
+                            if selected != nil, end < panelHeight(.low, full: full) - 60 {
+                                withAnimation(.spring(duration: 0.35)) { height = .middle }
+                                closeSelected()
+                                return
+                            }
                             let options: [Height] = [.low, .middle, .high]
                             let best = options.min { abs(panelHeight($0, full: full) - end) < abs(panelHeight($1, full: full) - end) } ?? .middle
                             withAnimation(.spring(duration: 0.35)) { height = best }
@@ -271,11 +300,15 @@ struct HubPanel<Accessory: View>: View {
 
                 ScrollView {
                     VStack(spacing: 10) {
+                        if let selectedContent {
+                            selectedContent
+                        } else {
                         switch tab {
                         case .people: PeopleTab(people: people, present: present, focus: focus)
                         case .pets: PetsTab(present: present)
                         case .items: ItemsTab(present: present, focus: focus)
                         case .places: PlacesTab(suggestions: suggestions, present: present, focus: focus)
+                        }
                         }
                     }
                     .padding(.horizontal)
@@ -293,14 +326,29 @@ struct HubPanel<Accessory: View>: View {
                     .ignoresSafeArea(edges: .bottom)
             )
             .overlay(alignment: .top) {
+                if let person = selected {
+                    ZStack {
+                        Circle().fill(Color.hubBackground).frame(width: 92, height: 92)
+                        PersonAvatar(driver: person.driver, size: 74, ring: .clear)
+                    }
+                    .offset(y: -40)
+                    .transition(.scale.combined(with: .opacity))
+                    .allowsHitTesting(false)
+                }
+            }
+            .overlay(alignment: .top) {
                 // Sits just above the panel and rides up and down with it.
                 accessory()
                     .padding(.horizontal)
                     .alignmentGuide(.top) { $0[.bottom] + 12 }
                     .opacity(shown > full * 0.7 ? 0 : 1)
+                    .offset(y: selected == nil ? 0 : -86)
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
             .animation(.interactiveSpring, value: drag)
+        }
+        .onChange(of: selected?.id) { _, _ in
+            withAnimation(.spring(duration: 0.4)) { height = .middle }
         }
     }
 

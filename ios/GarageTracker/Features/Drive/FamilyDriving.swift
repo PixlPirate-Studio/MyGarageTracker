@@ -197,34 +197,40 @@ struct TopSpeedExplainer: View {
 
 struct PersonDrivingView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
     let driver: Driver
     @State private var weeks: [Int: FamilyWeek.Person] = [:]
     @State private var selectedWeek = 0
-    @State private var metric: Metric = .speeding
+    @State private var metric: Metric = .drives
     @State private var grow = 0.0
-    @State private var recent: [DriveSummary] = []
+    @State private var days: [(date: Date, drives: [DayDrive])] = []
+    @State private var loadingDays = false
+    @State private var pickingWeek = false
 
     enum Metric: String, CaseIterable, Identifiable {
-        case speeding, phone, accel, braking
+        case drives, speeding, phone, accel, braking
         var id: String { rawValue }
         var label: String {
             switch self {
+            case .drives: return "All drives"
             case .speeding: return "Speeding"
             case .phone: return "Phone use"
             case .accel: return "Fast starts"
             case .braking: return "Hard braking"
             }
         }
-        var symbol: String {
+        var chartLabel: String {
             switch self {
-            case .speeding: return "gauge.with.dots.needle.67percent"
-            case .phone: return "iphone"
-            case .accel: return "hare.fill"
-            case .braking: return "exclamationmark.octagon.fill"
+            case .drives: return "Number of drives"
+            case .speeding: return "Minutes speeding"
+            case .phone: return "Minutes on the phone while driving"
+            case .accel: return "Fast starts"
+            case .braking: return "Hard braking"
             }
         }
         var color: Color {
             switch self {
+            case .drives: return .strong
             case .speeding: return .eventSpeeding
             case .phone: return .eventPhone
             case .accel: return .eventAccel
@@ -234,6 +240,7 @@ struct PersonDrivingView: View {
         func value(_ p: FamilyWeek.Person?) -> Double {
             guard let p else { return 0 }
             switch self {
+            case .drives: return Double(p.drives)
             case .speeding: return Double(p.speedingSeconds) / 60
             case .phone: return Double(p.phoneSeconds) / 60
             case .accel: return Double(p.rapidAccels)
@@ -243,6 +250,7 @@ struct PersonDrivingView: View {
         func text(_ p: FamilyWeek.Person?) -> String {
             guard let p else { return "0" }
             switch self {
+            case .drives: return "\(p.drives)"
             case .speeding: return minutesText(p.speedingSeconds)
             case .phone: return minutesText(p.phoneSeconds)
             case .accel: return "\(p.rapidAccels)"
@@ -253,82 +261,230 @@ struct PersonDrivingView: View {
 
     private var current: FamilyWeek.Person? { weeks[selectedWeek] }
 
+    /// Monday to Sunday of a week (0 = this week).
+    private func week(_ weeksAgo: Int) -> DateInterval {
+        let calendar = Calendar(identifier: .iso8601)
+        let day = Date().addingTimeInterval(Double(-weeksAgo) * 7 * 86_400)
+        return calendar.dateInterval(of: .weekOfYear, for: day) ?? DateInterval(start: day, duration: 7 * 86_400)
+    }
+
+    private func weekDetail(_ weeksAgo: Int) -> String {
+        let range = week(weeksAgo)
+        if weeksAgo == 0 { return "Since \(range.start.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))" }
+        let end = range.end.addingTimeInterval(-1)
+        return "\(range.start.formatted(.dateTime.month(.abbreviated).day())) – \(end.formatted(.dateTime.month(.abbreviated).day()))"
+    }
+
+    private func barLabel(_ weeksAgo: Int) -> String {
+        switch weeksAgo {
+        case 0: return "This week"
+        case 1: return "Last week"
+        default:
+            let range = week(weeksAgo)
+            return "\(range.start.formatted(.dateTime.month(.defaultDigits).day()))–\(range.end.addingTimeInterval(-1).formatted(.dateTime.month(.defaultDigits).day()))"
+        }
+    }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 14) {
-                    PersonAvatar(driver: driver, size: 60)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(driver.name).font(.hubTitle).lineLimit(1).minimumScaleFactor(0.7)
-                        Text("\(current?.drives ?? 0) drives · \(Format.distance(km: current?.distanceKm ?? 0))")
-                            .font(.rounded(15)).foregroundStyle(.secondary)
+            VStack(spacing: 18) {
+                header
+                weekPicker
+                metricTiles
+                chart
+                VStack(alignment: .leading, spacing: 14) {
+                    if loadingDays {
+                        ProgressView().frame(maxWidth: .infinity).padding(30)
+                    } else if days.allSatisfy({ $0.drives.isEmpty }) {
+                        Text("No drives this week.").font(.rounded(16)).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity).padding(30)
                     }
-                    Spacer()
-                    if let score = current?.score { ScoreRing(score: score, size: 52) }
-                }
-
-                HStack {
-                    Button { if selectedWeek < 3 { selectedWeek += 1 } } label: { Image(systemName: "chevron.left") }
-                        .disabled(selectedWeek >= 3)
-                        .accessibilityLabel("Earlier week")
-                    Spacer()
-                    Text(weekTitle(selectedWeek)).font(.rounded(17, .bold))
-                    Spacer()
-                    Button { if selectedWeek > 0 { selectedWeek -= 1 } } label: { Image(systemName: "chevron.right") }
-                        .disabled(selectedWeek == 0)
-                        .accessibilityLabel("Later week")
-                }
-                .font(.system(size: 17, weight: .bold))
-                .padding(.horizontal, 6)
-
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                    ForEach(Metric.allCases) { option in
-                        Button { metric = option } label: {
-                            DrivingStatChip(symbol: option.symbol, color: option.color, value: option.text(current), label: option.label, selected: metric == option)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("\(metric.label), last 4 weeks").font(.rounded(17, .bold))
-                    Chart {
-                        ForEach((0..<4).reversed(), id: \.self) { n in
-                            BarMark(
-                                x: .value("Week", n == 0 ? "This wk" : n == 1 ? "Last wk" : "\(n) wks ago"),
-                                y: .value(metric.label, metric.value(weeks[n]) * grow)
-                            )
-                            .foregroundStyle(n == selectedWeek ? metric.color : metric.color.opacity(0.35))
-                            .cornerRadius(8)
+                    ForEach(days.filter { !$0.drives.isEmpty }, id: \.date) { day in
+                        Text(day.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
+                            .font(.sentient(24, .bold))
+                            .padding(.top, 8)
+                        ForEach(day.drives) { drive in
+                            DriveCard(drive: drive, driver: driver)
                         }
                     }
-                    .chartYAxis { AxisMarks(position: .leading) }
-                    .frame(height: 170)
-                    .growIn($grow, key: metric.label)
-                }
-                .card()
-
-                Text("Recent drives").font(.rounded(20, .heavy))
-                if recent.isEmpty {
-                    Text("No drives to show.").font(.rounded(15)).foregroundStyle(.secondary)
-                }
-                ForEach(recent) { drive in
-                    DriveSummaryCard(drive: drive)
                 }
             }
             .padding(20)
         }
         .background(Color.hubBackground)
-        .navigationTitle("Driving")
-        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .navigationBar)
+        .overlay(alignment: .top) {
+            HStack {
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark").font(.system(size: 17, weight: .bold))
+                        .frame(width: 46, height: 46).background(Color.card, in: Circle())
+                        .shadow(color: .black.opacity(0.1), radius: 4, y: 1)
+                }
+                .accessibilityLabel("Close")
+                Spacer()
+                Button { pickingWeek = true } label: {
+                    Image(systemName: "calendar").font(.system(size: 18, weight: .semibold))
+                        .frame(width: 46, height: 46).background(Color.card, in: Circle())
+                        .shadow(color: .black.opacity(0.1), radius: 4, y: 1)
+                }
+                .accessibilityLabel("Pick a week")
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+        }
+        .sheet(isPresented: $pickingWeek) { weekSheet }
+        .fontDesign(.rounded)
         .task {
             for n in 0..<4 {
                 if let person = await app.familyWeek(weeksAgo: n)?.people.first(where: { $0.userId == driver.userId }) {
                     weeks[n] = person
                 }
             }
-            recent = await app.drivingReport(userId: driver.userId)?.recent ?? []
         }
+        .task(id: selectedWeek) { await loadDays() }
+    }
+
+    private var header: some View {
+        VStack(spacing: 8) {
+            PersonAvatar(driver: driver, size: 92)
+            Text("\(driver.firstName)'s Driving").font(.sentient(32, .bold)).multilineTextAlignment(.center)
+            Text("\(Format.distance(km: current?.distanceKm ?? 0)) · Top speed \(Format.speed(kmh: current?.maxSpeedKmh ?? 0))")
+                .font(.rounded(17, .semibold))
+            if let score = current?.score {
+                HStack(spacing: 8) {
+                    ScoreRing(score: score, size: 34)
+                    Text("Safety score").font(.rounded(14)).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(.top, 12)
+    }
+
+    private var weekPicker: some View {
+        HStack {
+            Button { withAnimation(.snappy) { selectedWeek += 1 } } label: {
+                Image(systemName: "chevron.left").font(.system(size: 17, weight: .bold))
+                    .frame(width: 46, height: 46).background(Color.card, in: Circle())
+                    .shadow(color: .black.opacity(0.08), radius: 3, y: 1)
+            }
+            .disabled(selectedWeek >= 3)
+            .accessibilityLabel("Earlier week")
+            Spacer()
+            VStack(spacing: 2) {
+                Text(selectedWeek == 0 ? "This week" : selectedWeek == 1 ? "Last week" : "\(selectedWeek) weeks ago").font(.rounded(18, .bold))
+                Text(weekDetail(selectedWeek)).font(.rounded(14)).foregroundStyle(.secondary)
+            }
+            .contentTransition(.opacity)
+            Spacer()
+            Button { withAnimation(.snappy) { selectedWeek -= 1 } } label: {
+                Image(systemName: "chevron.right").font(.system(size: 17, weight: .bold))
+                    .frame(width: 46, height: 46).background(Color.chip, in: Circle())
+            }
+            .disabled(selectedWeek == 0)
+            .accessibilityLabel("Later week")
+        }
+        .foregroundStyle(.primary)
+        .padding(8)
+        .background(Color.card, in: Capsule())
+        .shadow(color: .black.opacity(0.06), radius: 8, y: 2)
+    }
+
+    private var metricTiles: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(Metric.allCases) { option in
+                    let now = option.value(weeks[selectedWeek])
+                    let before = option.value(weeks[selectedWeek + 1])
+                    Button { withAnimation(.snappy) { metric = option } } label: {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(option.label).font(.rounded(16, .bold)).lineLimit(1)
+                            HStack(spacing: 8) {
+                                Image(systemName: now < before ? "arrow.down.right" : now > before ? "arrow.up.right" : "arrow.right")
+                                    .font(.system(size: 18, weight: .bold))
+                                    .foregroundStyle(metric == option ? (option == .drives ? Color.onStrong : .primary) : (now < before ? .green : now > before && option != .drives ? .red : .secondary))
+                                Text(option.text(weeks[selectedWeek])).font(.figure(30))
+                            }
+                        }
+                        .foregroundStyle(metric == option && option == .drives ? Color.onStrong : .primary)
+                        .padding(16)
+                        .frame(minWidth: 130, alignment: .leading)
+                        .background(metric == option ? (option == .drives ? Color.strong : option.color.opacity(0.35)) : Color.card,
+                                    in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .shadow(color: .black.opacity(0.06), radius: 5, y: 2)
+                    }
+                    .buttonStyle(PressableStyle())
+                }
+            }
+            .padding(.vertical, 4)
+        }
+    }
+
+    private var chart: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(metric.chartLabel).font(.rounded(14, .bold)).foregroundStyle(.secondary)
+            Chart {
+                ForEach((0..<4).reversed(), id: \.self) { n in
+                    BarMark(x: .value("Week", barLabel(n)), y: .value(metric.label, metric.value(weeks[n]) * grow))
+                        .foregroundStyle(n == selectedWeek ? metric.color : metric.color.opacity(0.18))
+                        .cornerRadius(12)
+                        .annotation(position: .top) {
+                            if n == selectedWeek {
+                                Text(metric.text(weeks[n])).font(.rounded(13, .bold))
+                            }
+                        }
+                }
+            }
+            .chartYAxis { AxisMarks(position: .leading) }
+            .frame(height: 210)
+            .growIn($grow, key: metric.rawValue)
+        }
+    }
+
+    private var weekSheet: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Pick a week").font(.sentient(28, .bold)).padding(.top, 24)
+            ForEach(0..<4, id: \.self) { n in
+                Button {
+                    selectedWeek = n
+                    pickingWeek = false
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(n == 0 ? "This week" : n == 1 ? "Last week" : "\(n) weeks ago").font(.rounded(19, .bold))
+                        Text(weekDetail(n)).font(.rounded(15)).foregroundStyle(.secondary)
+                    }
+                    .foregroundStyle(.primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(18)
+                    .background(Color.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(n == selectedWeek ? Color.primary : Color.secondary.opacity(0.2), lineWidth: n == selectedWeek ? 1.5 : 1))
+                }
+                .buttonStyle(PressableStyle())
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 22)
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(32)
+    }
+
+    /// Each day of the week (newest first), split into drives.
+    private func loadDays() async {
+        loadingDays = true
+        days = []
+        let range = week(selectedWeek)
+        let summaries = await app.drivingReport(userId: driver.userId)?.recent ?? []
+        var out: [(date: Date, drives: [DayDrive])] = []
+        var day = range.start
+        while day < range.end && day <= Date() {
+            if let history = await app.historyDay(userId: driver.userId, date: day) {
+                out.append((day, DayDrive.split(history, summaries: summaries)))
+            }
+            day = Calendar.current.date(byAdding: .day, value: 1, to: day) ?? range.end
+        }
+        days = out.reversed()
+        loadingDays = false
     }
 }
 

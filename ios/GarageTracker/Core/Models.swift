@@ -412,6 +412,15 @@ struct HistoryDay: Decodable {
     struct Point: Decodable {
         let latitude: Double
         let longitude: Double
+        var timestamp: Date? = nil
+        var speedKmh: Double? = nil
+
+        var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
+
+        enum CodingKeys: String, CodingKey {
+            case latitude, longitude, timestamp
+            case speedKmh = "speed_kmh"
+        }
     }
 
     /// A place someone stayed a while.

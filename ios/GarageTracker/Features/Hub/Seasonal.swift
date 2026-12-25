@@ -118,21 +118,57 @@ struct NudgeKind: Identifiable, Hashable {
         NudgeKind(id: "pumpkin", emoji: "🎃", label: "Boo!", received: "says boo!", burst: ["🎃", "🦇", "👻"]),
         NudgeKind(id: "fireworks", emoji: "🎆", label: "Celebrate", received: "is celebrating with you", burst: ["🎆", "🎇", "✨"]),
         NudgeKind(id: "flowers", emoji: "💐", label: "Flowers", received: "sent you flowers", burst: ["💐", "🌷", "🌸"]),
+        NudgeKind(id: "slow_down", emoji: "🚸", label: "Slow down", received: "says slow down", burst: ["🐢", "🛑", "🐢"]),
+        NudgeKind(id: "pick_me_up", emoji: "✋", label: "Pick me up", received: "would like a ride", burst: ["✋", "🚗", "🙋"]),
+        NudgeKind(id: "be_safe", emoji: "🙏", label: "Be safe", received: "says be safe", burst: ["🙏", "💙", "🛡️"]),
     ]
 
     static func find(_ id: String) -> NudgeKind { all.first { $0.id == id } ?? all[0] }
 
-    /// What to offer right now: the everyday ones, plus a seasonal one.
+    /// The four you can send. (Older kinds still show if someone on an older
+    /// version sends one.)
     static func available(_ season: Season = .current()) -> [NudgeKind] {
-        var ids = ["love", "hug", "drive_safe", "come_home", "thumbs_up", "proud", "miss_you"]
-        switch season {
-        case .winter, .christmas: ids.insert("snowball", at: 0)
-        case .halloween: ids.insert("pumpkin", at: 0)
-        case .newYear, .independence: ids.insert("fireworks", at: 0)
-        case .valentines: ids.insert("flowers", at: 0)
-        default: break
+        ["slow_down", "love", "pick_me_up", "be_safe"].map(find)
+    }
+}
+
+/// A nudge's picture: an emoji, or for Slow down our own speed-limit sign
+/// (there's no emoji for one).
+struct NudgeIcon: View {
+    let kind: NudgeKind
+    var size: CGFloat = 20
+
+    var body: some View {
+        if kind.id == "slow_down" {
+            SpeedLimitSign(height: size * 1.15)
+        } else {
+            Text(kind.emoji).font(.system(size: size))
         }
-        return ids.map(find)
+    }
+}
+
+/// A little US speed limit sign.
+struct SpeedLimitSign: View {
+    var height: CGFloat = 24
+    var limit = "25"
+
+    var body: some View {
+        let width = height * 0.78
+        VStack(spacing: 0) {
+            Text("SPEED\nLIMIT")
+                .font(.system(size: height * 0.17, weight: .heavy))
+                .multilineTextAlignment(.center)
+                .lineSpacing(-height * 0.04)
+            Text(limit)
+                .font(.system(size: height * 0.44, weight: .heavy))
+                .minimumScaleFactor(0.5)
+        }
+        .foregroundStyle(.black)
+        .frame(width: width, height: height)
+        .background(.white, in: RoundedRectangle(cornerRadius: height * 0.12))
+        .overlay(RoundedRectangle(cornerRadius: height * 0.09).strokeBorder(.black, lineWidth: max(1, height * 0.05)).padding(height * 0.05))
+        .overlay(RoundedRectangle(cornerRadius: height * 0.12).strokeBorder(.black.opacity(0.15), lineWidth: 0.5))
+        .accessibilityLabel("Speed limit sign")
     }
 }
 
@@ -152,7 +188,7 @@ struct NudgeRow: View {
                             send(kind)
                         } label: {
                             HStack(spacing: 6) {
-                                Text(kind.emoji)
+                                NudgeIcon(kind: kind, size: 20)
                                 Text(kind.label).font(.rounded(15, .semibold))
                             }
                             .padding(.horizontal, 14)
@@ -248,7 +284,7 @@ struct IncomingNudges: View {
                 Color.black.opacity(0.15).ignoresSafeArea()
                 VStack(spacing: 10) {
                     PersonAvatar(driver: Driver(userId: next.fromUserId, name: next.fromName, avatarUrl: next.fromAvatarUrl, markerColor: nil, seenAt: nil), size: 84)
-                    Text(NudgeKind.find(next.kind).emoji).font(.system(size: 56))
+                    NudgeIcon(kind: NudgeKind.find(next.kind), size: 56)
                 }
                 NudgeBurst(kind: NudgeKind.find(next.kind), caption: "\(next.fromName.split(separator: " ").first.map(String.init) ?? next.fromName) \(NudgeKind.find(next.kind).received)") {
                     if !app.incomingNudges.isEmpty { app.incomingNudges.removeFirst() }

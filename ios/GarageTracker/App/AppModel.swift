@@ -450,12 +450,20 @@ final class AppModel {
     /// A person's route and stops for a day.
     func historyDay(userId: Int, date: Date) async -> HistoryDay? {
         if isDemo {
-            let points = DemoData.demoRoute.map { HistoryDay.Point(latitude: $0[0], longitude: $0[1]) }
             let start = Calendar.current.startOfDay(for: date)
+            // Two drives: to work in the morning, and home again after an errand.
+            func drive(_ route: [[Double]], from: Double, to: Double) -> [HistoryDay.Point] {
+                route.enumerated().map { i, p in
+                    let t = start.addingTimeInterval((from + (to - from) * Double(i) / Double(max(1, route.count - 1))) * 3600)
+                    return HistoryDay.Point(latitude: p[0], longitude: p[1], timestamp: t, speedKmh: 35 + Double((i * 17) % 40))
+                }
+            }
+            let points = drive(DemoData.demoRoute, from: 7.5, to: 7.95) + drive(Array(DemoData.demoRoute.reversed()), from: 17.75, to: 18.2)
             let stops = [
                 HistoryDay.Stop(latitude: DemoData.home.latitude, longitude: DemoData.home.longitude, startedAt: start, endedAt: start.addingTimeInterval(7.5 * 3600), placeName: "Home"),
                 HistoryDay.Stop(latitude: 39.7905, longitude: -86.1580, startedAt: start.addingTimeInterval(8 * 3600), endedAt: start.addingTimeInterval(16.5 * 3600), placeName: "Work"),
                 HistoryDay.Stop(latitude: 39.7930, longitude: -86.1380, startedAt: start.addingTimeInterval(17 * 3600), endedAt: start.addingTimeInterval(17.75 * 3600), placeName: nil),
+                HistoryDay.Stop(latitude: DemoData.home.latitude, longitude: DemoData.home.longitude, startedAt: start.addingTimeInterval(18.2 * 3600), endedAt: min(Date(), start.addingTimeInterval(23.9 * 3600)), placeName: "Home"),
             ]
             return HistoryDay(points: points, stops: stops)
         }
