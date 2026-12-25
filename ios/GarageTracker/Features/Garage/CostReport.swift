@@ -142,6 +142,9 @@ struct CostReportView: View {
                 ForEach(kinds) { kind in
                     let list = byKind[kind] ?? []
                     let amount = list.reduce(0) { $0 + $1.amount }
+                    NavigationLink {
+                        SpendListView(title: kind.label, spends: list, cars: shown)
+                    } label: {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
                             Circle().fill(kind.color).frame(width: 9, height: 9)
@@ -154,6 +157,8 @@ struct CostReportView: View {
                             .font(.rounded(12)).foregroundStyle(.secondary)
                     }
                     .card(padding: 14, radius: 20)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -358,5 +363,63 @@ struct CostReportView: View {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("GarageTracker costs.csv")
         try? rows.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
         return url
+    }
+}
+
+
+/// Every record behind a number: tap one for its details.
+struct SpendListView: View {
+    let title: String
+    let spends: [Spend]
+    let cars: [Car]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(Units.money(spends.reduce(0) { $0 + $1.amount })).font(.system(size: 34, weight: .heavy, design: .rounded))
+                Text("\(spends.count) \(spends.count == 1 ? "record" : "records")").font(.rounded(15)).foregroundStyle(.secondary)
+                ForEach(spends) { spend in
+                    NavigationLink { destination(spend) } label: { row(spend) }
+                        .buttonStyle(.plain)
+                }
+            }
+            .padding(20)
+        }
+        .background(Color.hubBackground)
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .fontDesign(.rounded)
+    }
+
+    private func row(_ spend: Spend) -> some View {
+        HStack(spacing: 12) {
+            GTIcon(name: "spend-\(spend.category.rawValue)", symbol: spend.category.symbol, size: 17)
+                .foregroundStyle(spend.category.color)
+                .frame(width: 40, height: 40)
+                .background(spend.category.color.opacity(0.15), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(spend.title).font(.rounded(16, .bold)).lineLimit(1)
+                Text([spend.date.formatted(date: .abbreviated, time: .omitted), cars.first { $0.id == spend.carID }?.title ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.rounded(13)).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text(Units.money(spend.amount)).font(.rounded(16, .heavy))
+            Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+        }
+        .card(padding: 12, radius: 18)
+    }
+
+    @ViewBuilder
+    private func destination(_ spend: Spend) -> some View {
+        let car = cars.first { $0.id == spend.carID }
+        if let fuel = car?.fuelings?.first(where: { $0.id == spend.recordID }) {
+            FuelDetailView(entry: fuel)
+        } else if let service = car?.services?.first(where: { $0.id == spend.recordID }) {
+            ServiceDetailView(entry: service)
+        } else if let doc = car?.documents?.first(where: { $0.id == spend.recordID }) {
+            DocumentDetailView(document: doc)
+        } else {
+            Text("This record was removed.").foregroundStyle(.secondary)
+        }
     }
 }

@@ -44,7 +44,7 @@ struct ShopsView: View {
         let visits = services.filter { $0.shop.caseInsensitiveCompare(shop.name) == .orderedSame }
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
-                Image(systemName: Shop.symbol(shop.kind))
+                GTIcon(name: "shop-\(shop.kind)", symbol: Shop.symbol(shop.kind), size: 18)
                     .foregroundStyle(Color.brand)
                     .frame(width: 46, height: 46)
                     .background(Color.brand.opacity(0.14), in: Circle())

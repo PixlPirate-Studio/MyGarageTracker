@@ -72,7 +72,7 @@ struct HubTopBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            FloatingCircleButton(symbol: "gearshape.fill", label: "Group settings", action: openSettings)
+            FloatingCircleButton(symbol: "gearshape.fill", label: "Group settings", custom: "map-settings", action: openSettings)
             Spacer(minLength: 0)
             Button {
                 withAnimation(.spring(duration: 0.35)) { switcherOpen.toggle() }
@@ -94,7 +94,7 @@ struct HubTopBar: View {
             .accessibilityLabel("Group: \(groupName)")
             .accessibilityHint("Switch groups or make a new one")
             Spacer(minLength: 0)
-            FloatingCircleButton(symbol: "person.crop.circle.badge.plus", label: "Add a person", action: addPerson)
+            FloatingCircleButton(symbol: "person.crop.circle.badge.plus", label: "Add a person", custom: "map-addperson", action: addPerson)
         }
         .padding(.horizontal)
     }
@@ -243,8 +243,7 @@ struct HubPanel<Accessory: View>: View {
                                     if height == .low { height = .middle }
                                 }
                             } label: {
-                                Image(systemName: option.symbol)
-                                    .font(.system(size: 20, weight: .semibold))
+                                GTIcon(name: "hub-\(option.rawValue)", symbol: option.symbol, size: 20)
                                     .frame(maxWidth: tab == option ? .infinity : 58)
                                     .frame(height: 50)
                                     .foregroundStyle(tab == option ? Color.onStrong : .primary)
@@ -475,8 +474,7 @@ private struct ItemsTab: View {
                 present(.item(item))
             } label: {
                 HubRow(title: item.name, subtitle: itemLine(item)) {
-                    Image(systemName: item.symbol)
-                        .font(.system(size: 22, weight: .semibold))
+                    GTIcon(name: "item-\(item.icon)", symbol: item.symbol, size: 22)
                         .foregroundStyle(.white)
                         .frame(width: 52, height: 52)
                         .background(Color.orange.gradient, in: Circle())
@@ -579,8 +577,7 @@ struct PetAvatar: View {
         ServerImage(path: pet.photoUrl) {
             ZStack {
                 Circle().fill(Color.green.opacity(0.85).gradient)
-                Image(systemName: pet.symbol)
-                    .font(.system(size: size * 0.45, weight: .semibold))
+                GTIcon(name: "pet-\(pet.kind)", symbol: pet.symbol, size: size * 0.45)
                     .foregroundStyle(.white)
             }
         }

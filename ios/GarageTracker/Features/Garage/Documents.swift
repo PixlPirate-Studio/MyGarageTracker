@@ -5,20 +5,123 @@ import SwiftUI
 // Insurance, registration, inspection and warranty, as cards with the days
 // left, plus past years. A heads-up comes 30 and 7 days before one runs out.
 
+/// The colours a document card can be: lots of ready-made pairs, or any colour.
+enum CardPalette {
+    struct Swatch: Identifiable {
+        let id: String
+        let top: Color
+        let bottom: Color
+    }
+
+    private static func rgb(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r / 255, green: g / 255, blue: b / 255) }
+
+    static let swatches: [Swatch] = [
+        Swatch(id: "ocean", top: rgb(64, 120, 168), bottom: rgb(92, 158, 204)),
+        Swatch(id: "navy", top: rgb(28, 44, 92), bottom: rgb(58, 84, 150)),
+        Swatch(id: "sky", top: rgb(56, 152, 230), bottom: rgb(120, 200, 250)),
+        Swatch(id: "teal", top: rgb(20, 128, 132), bottom: rgb(56, 186, 178)),
+        Swatch(id: "mint", top: rgb(46, 160, 120), bottom: rgb(120, 214, 170)),
+        Swatch(id: "forest", top: rgb(30, 90, 60), bottom: rgb(64, 140, 92)),
+        Swatch(id: "lime", top: rgb(110, 170, 40), bottom: rgb(176, 214, 72)),
+        Swatch(id: "olive", top: rgb(98, 104, 52), bottom: rgb(150, 156, 88)),
+        Swatch(id: "sunshine", top: rgb(232, 168, 20), bottom: rgb(250, 210, 80)),
+        Swatch(id: "amber", top: rgb(214, 120, 24), bottom: rgb(246, 170, 64)),
+        Swatch(id: "copper", top: rgb(168, 90, 50), bottom: rgb(214, 136, 86)),
+        Swatch(id: "sunset", top: rgb(236, 96, 72), bottom: rgb(250, 168, 90)),
+        Swatch(id: "coral", top: rgb(232, 90, 100), bottom: rgb(250, 140, 130)),
+        Swatch(id: "cherry", top: rgb(176, 28, 52), bottom: rgb(226, 70, 88)),
+        Swatch(id: "wine", top: rgb(110, 24, 52), bottom: rgb(164, 52, 92)),
+        Swatch(id: "rose", top: rgb(214, 88, 150), bottom: rgb(246, 150, 196)),
+        Swatch(id: "bubblegum", top: rgb(240, 120, 190), bottom: rgb(255, 180, 220)),
+        Swatch(id: "grape", top: rgb(106, 84, 178), bottom: rgb(152, 122, 220)),
+        Swatch(id: "violet", top: rgb(130, 60, 210), bottom: rgb(186, 120, 246)),
+        Swatch(id: "plum", top: rgb(84, 38, 104), bottom: rgb(140, 76, 160)),
+        Swatch(id: "lavender", top: rgb(150, 140, 220), bottom: rgb(200, 190, 250)),
+        Swatch(id: "aurora", top: rgb(60, 70, 190), bottom: rgb(40, 190, 170)),
+        Swatch(id: "dusk", top: rgb(80, 50, 140), bottom: rgb(240, 120, 110)),
+        Swatch(id: "peach", top: rgb(240, 150, 110), bottom: rgb(250, 200, 160)),
+        Swatch(id: "lagoon", top: rgb(0, 150, 200), bottom: rgb(90, 220, 190)),
+        Swatch(id: "flame", top: rgb(220, 50, 40), bottom: rgb(250, 160, 40)),
+        Swatch(id: "slate", top: rgb(80, 90, 110), bottom: rgb(124, 136, 158)),
+        Swatch(id: "graphite", top: rgb(36, 38, 44), bottom: rgb(80, 84, 94)),
+        Swatch(id: "silver", top: rgb(140, 148, 160), bottom: rgb(196, 202, 212)),
+        Swatch(id: "sand", top: rgb(180, 150, 110), bottom: rgb(220, 196, 156)),
+        Swatch(id: "chocolate", top: rgb(90, 56, 40), bottom: rgb(140, 96, 70)),
+        Swatch(id: "midnight", top: rgb(10, 14, 30), bottom: rgb(44, 52, 92)),
+    ]
+
+    /// The default for each kind of document.
+    static func standard(_ kind: String) -> String {
+        switch kind {
+        case "insurance": return "ocean"
+        case "registration": return "grape"
+        case "inspection": return "mint"
+        case "warranty": return "amber"
+        case "roadside": return "sunset"
+        default: return "slate"
+        }
+    }
+
+    static func colors(_ choice: String, kind: String) -> [Color] {
+        if choice.hasPrefix("#"), let base = Color(hex: choice) {
+            return [base, base.opacity(0.72)]
+        }
+        let id = choice.isEmpty ? standard(kind) : choice
+        let swatch = swatches.first { $0.id == id } ?? swatches[0]
+        return [swatch.top, swatch.bottom]
+    }
+}
+
+/// Pick a card colour: a grid of swatches plus a "any colour" picker.
+struct CardColorPicker: View {
+    @Binding var choice: String
+    let kind: String
+    @State private var custom = Color.blue
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Card colour").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 8), spacing: 10) {
+                ForEach(CardPalette.swatches) { swatch in
+                    let picked = choice == swatch.id || (choice.isEmpty && swatch.id == CardPalette.standard(kind))
+                    Button { choice = swatch.id } label: {
+                        Circle()
+                            .fill(LinearGradient(colors: [swatch.top, swatch.bottom], startPoint: .topLeading, endPoint: .bottomTrailing))
+                            .frame(height: 34)
+                            .overlay(Circle().stroke(Color.primary, lineWidth: picked ? 3 : 0).padding(-4))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(swatch.id.capitalized)
+                    .accessibilityAddTraits(picked ? .isSelected : [])
+                }
+            }
+            ColorPicker(selection: Binding(get: { custom }, set: { new in
+                custom = new
+                choice = new.hexString
+            }), supportsOpacity: false) {
+                Label("Any colour", systemImage: "paintpalette.fill").font(.rounded(16, .semibold))
+            }
+        }
+        .onAppear { if choice.hasPrefix("#"), let c = Color(hex: choice) { custom = c } }
+    }
+}
+
+extension Color {
+    /// "#RRGGBB", for saving a picked colour.
+    var hexString: String {
+        let ui = UIColor(self)
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        ui.getRed(&r, green: &g, blue: &b, alpha: &a)
+        return String(format: "#%02X%02X%02X", Int(max(0, min(1, r)) * 255), Int(max(0, min(1, g)) * 255), Int(max(0, min(1, b)) * 255))
+    }
+}
+
 /// The card-style look of one document.
 struct DocumentCard: View {
     let document: CarDocument
     var compact = false
 
-    private var colors: [Color] {
-        switch document.kind {
-        case "insurance": return [Color(red: 0.25, green: 0.47, blue: 0.66), Color(red: 0.36, green: 0.62, blue: 0.80)]
-        case "registration": return [Color(red: 0.42, green: 0.33, blue: 0.70), Color(red: 0.60, green: 0.48, blue: 0.86)]
-        case "inspection": return [Color(red: 0.20, green: 0.55, blue: 0.42), Color(red: 0.34, green: 0.72, blue: 0.55)]
-        case "warranty": return [Color(red: 0.72, green: 0.48, blue: 0.20), Color(red: 0.88, green: 0.65, blue: 0.32)]
-        default: return [Color(red: 0.35, green: 0.38, blue: 0.45), Color(red: 0.50, green: 0.54, blue: 0.62)]
-        }
-    }
+    private var colors: [Color] { CardPalette.colors(document.color, kind: document.kind) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 6 : 12) {
@@ -29,7 +132,7 @@ struct DocumentCard: View {
                         .font(.rounded(compact ? 17 : 22, .bold)).lineLimit(1)
                 }
                 Spacer()
-                Image(systemName: CarDocument.symbol(document.kind)).font(.title2).opacity(0.9)
+                GTIcon(name: "doc-\(document.kind)", symbol: CarDocument.symbol(document.kind), size: 22).opacity(0.9)
             }
             if !compact {
                 HStack(alignment: .top, spacing: 24) {
@@ -246,6 +349,7 @@ struct DocumentEditView: View {
     @State private var hasEnd = true
     @State private var end = Calendar.current.date(byAdding: .year, value: 1, to: Date()) ?? Date()
     @State private var notes = ""
+    @State private var color = ""
     @State private var photo: Data?
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var camera = false
@@ -254,6 +358,8 @@ struct DocumentEditView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    DocumentCard(document: preview)
+                    CardColorPicker(choice: $color, kind: kind).card()
                     VStack(alignment: .leading, spacing: 14) {
                         CardField(label: kind == "insurance" ? "Insurance company" : kind == "registration" ? "State or office" : "Who it's with", prompt: "", text: $provider)
                         CardField(label: kind == "insurance" ? "Policy number" : kind == "registration" ? "Plate or registration number" : "Number", prompt: "Optional", text: $number)
@@ -323,8 +429,20 @@ struct DocumentEditView: View {
         }
     }
 
+    /// What the card will look like, as you type.
+    private var preview: CarDocument {
+        let doc = CarDocument(kind: kind)
+        doc.provider = provider
+        doc.number = number
+        doc.startDate = hasStart ? start : nil
+        doc.endDate = hasEnd ? end : nil
+        doc.color = color
+        return doc
+    }
+
     private func load() {
         if let document {
+            color = document.color
             provider = document.provider
             number = document.number
             cost = numberText(document.cost, digits: 2)
@@ -335,6 +453,7 @@ struct DocumentEditView: View {
             notes = document.notes
             photo = document.photo
         } else if let renewing {
+            color = renewing.color
             provider = renewing.provider
             number = renewing.number
             start = renewing.endDate ?? Date()
@@ -360,6 +479,7 @@ struct DocumentEditView: View {
         target.startDate = hasStart ? start : nil
         target.endDate = hasEnd ? end : nil
         target.notes = notes
+        target.color = color
         target.photo = photo
         if kind == "registration", car.plate.isEmpty, !target.number.isEmpty { car.plate = target.number }
         try? context.save()

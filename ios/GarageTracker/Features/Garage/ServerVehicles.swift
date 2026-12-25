@@ -11,6 +11,10 @@ struct VehicleCard: View {
     var body: some View {
         VStack(spacing: 0) {
             ZStack(alignment: .bottomLeading) {
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 170)
+                    .overlay {
                 ServerImage(path: vehicle.mainPhotoUrl) {
                     LinearGradient(
                         colors: [Color.brand.opacity(0.85), Color.brand.opacity(0.45)],
@@ -23,9 +27,8 @@ struct VehicleCard: View {
                             .foregroundStyle(.white.opacity(0.85))
                     )
                 }
-                .frame(height: 170)
-                .frame(maxWidth: .infinity)
-                .clipped()
+                    }
+                    .clipped()
 
                 LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
                     .frame(height: 170)

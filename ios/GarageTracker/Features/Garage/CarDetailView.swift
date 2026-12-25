@@ -75,7 +75,7 @@ struct CarDetailView: View {
         .sheet(item: $sheet) { which in
             switch which {
             case .edit: CarEditView(car: car)
-            case .service: ServiceEditView(car: car, entry: nil)
+            case .service: LogServiceSheet(car: car)
             case .fuel: FuelEditView(car: car, entry: nil)
             case .reminder: ReminderEditView(car: car, item: nil)
             case .odometer: OdometerUpdateView(car: car).presentationDetents([.medium])
@@ -172,7 +172,7 @@ struct CarDetailView: View {
     private var oilCard: some View {
         let oil = car.openReminders.first { $0.code == "engine_oil_filter" }
         let life = oil?.lifeLeft(odometerKm: car.odometerKm) ?? car.oilLife
-        return Button { sheet = .log("engine_oil_filter") } label: {
+        return NavigationLink { OilLifeView(car: car) } label: {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("Oil life").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
@@ -191,7 +191,7 @@ struct CarDetailView: View {
             .card(padding: 14, radius: 22)
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Log an oil change")
+        .accessibilityHint("Oil life and your oil changes")
     }
 
     private var actions: some View {
@@ -495,5 +495,34 @@ struct RecordRow: View {
             Spacer()
             if let amount { Text(amount).foregroundStyle(.secondary) }
         }
+    }
+}
+
+
+/// The oil page: the last oil change with its life gauge, or a nudge to log one.
+struct OilLifeView: View {
+    @Bindable var car: Car
+    @State private var logging = false
+
+    private var last: ServiceEntry? { car.sortedServices.first { $0.code == "engine_oil_filter" } }
+
+    var body: some View {
+        Group {
+            if let last {
+                ServiceDetailView(entry: last)
+            } else {
+                VStack(spacing: 16) {
+                    KindIcon(kind: ServiceCatalog.kind("engine_oil_filter")!, size: 90)
+                    Text("No oil change yet").font(.hubTitle)
+                    Text("Log your last oil change and GarageTracker counts down the miles and months to the next one.")
+                        .font(.rounded(16)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    Button("Log an oil change") { logging = true }.buttonStyle(.pill(.strong))
+                }
+                .padding(30)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.hubBackground)
+            }
+        }
+        .sheet(isPresented: $logging) { ServiceEditView(car: car, entry: nil, preset: "engine_oil_filter") }
     }
 }

@@ -143,8 +143,42 @@ final class AppModel {
     }
 
     func open(_ url: URL) {
-        if let link = Self.parsePairLink(url) { pendingPair = link }
+        if let link = Self.parsePairLink(url) { pendingPair = link; return }
+        guard url.scheme == "garagetracker" else { return }
+        let parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        func query(_ name: String) -> String? { parts?.queryItems?.first { $0.name == name }?.value }
+        let id = url.pathComponents.dropFirst().first
+        switch url.host {
+        case "person":
+            selectedTab = .map
+            if let id, let value = Int(id) { route = .person(value) }
+        case "car":
+            selectedTab = .garage
+            if let id, let uuid = UUID(uuidString: id) { route = .car(uuid) }
+        case "log":
+            selectedTab = .garage
+            route = .log(query("car").flatMap(UUID.init(uuidString:)), query("code"))
+        case "fuel":
+            selectedTab = .garage
+            route = .fuel(query("car").flatMap(UUID.init(uuidString:)))
+        case "garage":
+            selectedTab = .garage
+        case "map":
+            selectedTab = .map
+        default:
+            break
+        }
     }
+
+    /// Where a widget (or link) asked to go. The screen that shows it clears it.
+    enum Route: Equatable {
+        case person(Int)
+        case car(UUID)
+        case log(UUID?, String?)
+        case fuel(UUID?)
+    }
+
+    var route: Route?
 
     // MARK: - Signing in
 

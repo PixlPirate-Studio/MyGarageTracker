@@ -98,11 +98,10 @@ struct CarEditView: View {
                 Section {
                     PhotosPicker(selection: $pickedPhoto, matching: .images) {
                         if let photo, let image = UIImage(data: photo) {
-                            Image(uiImage: image)
-                                .resizable()
-                                .scaledToFill()
-                                .frame(height: 160)
+                            Color.clear
                                 .frame(maxWidth: .infinity)
+                                .frame(height: 160)
+                                .overlay { Image(uiImage: image).resizable().scaledToFill() }
                                 .clipShape(RoundedRectangle(cornerRadius: 12))
                         } else {
                             Label("Choose a photo", systemImage: "photo")

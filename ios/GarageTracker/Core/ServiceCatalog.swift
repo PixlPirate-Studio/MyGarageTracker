@@ -298,6 +298,8 @@ struct Spend: Identifiable, Hashable {
     let carID: UUID
     let title: String
     let diy: Bool
+    /// The fill-up, service or document it came from.
+    var recordID: UUID? = nil
 }
 
 enum CostBook {
@@ -306,18 +308,18 @@ enum CostBook {
         for car in cars {
             for f in car.fuelings ?? [] {
                 if let cost = f.totalCost, cost > 0 {
-                    out.append(Spend(id: "f\(f.id)", date: f.date, amount: cost, category: .fuel, carID: car.id, title: f.station.isEmpty ? "Fuel" : f.station, diy: false))
+                    out.append(Spend(id: "f\(f.id)", date: f.date, amount: cost, category: .fuel, carID: car.id, title: f.station.isEmpty ? "Fuel" : f.station, diy: false, recordID: f.id))
                 }
             }
             for s in car.services ?? [] {
                 if let cost = s.total, cost > 0 {
                     let category: Spend.Category = s.category == "mod" ? .mods : s.category == "repair" ? .repair : .service
-                    out.append(Spend(id: "s\(s.id)", date: s.date, amount: cost, category: category, carID: car.id, title: s.kind, diy: s.diy || s.shop.isEmpty))
+                    out.append(Spend(id: "s\(s.id)", date: s.date, amount: cost, category: category, carID: car.id, title: s.kind, diy: s.diy || s.shop.isEmpty, recordID: s.id))
                 }
             }
             for d in car.documents ?? [] {
                 if let cost = d.cost, cost > 0 {
-                    out.append(Spend(id: "d\(d.id)", date: d.startDate ?? d.endDate ?? Date(), amount: cost, category: .documents, carID: car.id, title: d.title, diy: false))
+                    out.append(Spend(id: "d\(d.id)", date: d.startDate ?? d.endDate ?? Date(), amount: cost, category: .documents, carID: car.id, title: d.title, diy: false, recordID: d.id))
                 }
             }
         }

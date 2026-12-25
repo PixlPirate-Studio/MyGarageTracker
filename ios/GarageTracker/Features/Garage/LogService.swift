@@ -1,3 +1,6 @@
+import CoreLocation
+import MapKit
+import PhotosUI
 import SwiftData
 import SwiftUI
 
@@ -5,6 +8,7 @@ import SwiftUI
 // gauge and receipt-style cost breakdown, and a vehicle's whole history.
 
 struct ServiceEditView: View {
+    @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \Shop.name) private var shops: [Shop]
@@ -30,6 +34,8 @@ struct ServiceEditView: View {
     @State private var remindNext = true
     @State private var scanning = false
     @State private var scanNote: String?
+    @State private var pickedPhoto: PhotosPickerItem?
+    @State private var spot: CLLocationCoordinate2D?
 
     enum When: String, CaseIterable { case today = "Today", yesterday = "Yesterday", other = "Other date" }
 
@@ -74,6 +80,17 @@ struct ServiceEditView: View {
                 }
             }
             .onAppear(perform: load)
+            .task {
+                // Logging it as it happens: remember where.
+                if entry == nil { spot = await app.safety.currentLocation()?.coordinate }
+            }
+            .onChange(of: pickedPhoto) { _, item in
+                Task {
+                    if let data = try? await item?.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                        receipt = ReceiptScannerView.shrink(image)
+                    }
+                }
+            }
             .sheet(isPresented: $scanning) {
                 ReceiptScannerView(onText: { lines in
                     scanning = false
@@ -273,13 +290,19 @@ struct ServiceEditView: View {
                         .font(.rounded(15, .bold))
                     }
                 }
-            } else if ReceiptScannerView.isAvailable {
-                Button {
-                    scanning = true
-                } label: {
-                    Label("Scan the receipt to fill this in", systemImage: "doc.text.viewfinder")
+            } else {
+                if ReceiptScannerView.isAvailable {
+                    Button {
+                        scanning = true
+                    } label: {
+                        Label("Scan the receipt to fill this in", systemImage: "doc.text.viewfinder")
+                    }
+                    .buttonStyle(.pill(.soft))
                 }
-                .buttonStyle(.pill(.soft))
+                PhotosPicker(selection: $pickedPhoto, matching: .images) {
+                    Label("Add a photo instead", systemImage: "photo.badge.plus")
+                }
+                .font(.rounded(15, .bold))
                 Text("Read on your phone: nothing leaves it.").font(.rounded(13)).foregroundStyle(.secondary)
             }
         }
@@ -343,6 +366,11 @@ struct ServiceEditView: View {
         target.shop = diy ? "" : shop.trimmingCharacters(in: .whitespaces)
         target.notes = notes
         target.receipt = receipt
+        // Only when it was done today: then where you are is where it happened.
+        if entry == nil, Calendar.current.isDateInToday(date), let spot {
+            target.latitude = spot.latitude
+            target.longitude = spot.longitude
+        }
         GarageSync.touch(target)
         car.noteOdometer(target.odometerKm)
         // Remember a new shop.
@@ -386,8 +414,18 @@ struct ServiceDetailView: View {
                 if let km = entry.odometerKm {
                     infoRow("Odometer", Format.distance(km: km), "gauge.with.dots.needle.33percent", .teal)
                 }
-                if !entry.shop.isEmpty {
-                    infoRow("Done by", entry.shop, "person.fill", .orange)
+                if !entry.shop.isEmpty || entry.diy {
+                    infoRow("Done by", entry.diy ? "You" : entry.shop, "person.fill", .orange)
+                }
+                if let lat = entry.latitude, let lon = entry.longitude {
+                    let spot = CLLocationCoordinate2D(latitude: lat, longitude: lon)
+                    Map(initialPosition: .region(MKCoordinateRegion(center: spot, latitudinalMeters: 600, longitudinalMeters: 600))) {
+                        Marker(entry.shop.isEmpty ? entry.kind : entry.shop, systemImage: entry.catalog.symbol, coordinate: spot)
+                            .tint(entry.catalog.color)
+                    }
+                    .frame(height: 170)
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .allowsHitTesting(false)
                 }
                 if !entry.lineItems.isEmpty || entry.total != nil {
                     breakdown
@@ -643,7 +681,7 @@ struct ServiceTimelineView: View {
             Button { adding = true } label: { Image(systemName: "plus") }
                 .accessibilityLabel("Log a service")
         }
-        .sheet(isPresented: $adding) { ServiceEditView(car: car, entry: nil) }
+        .sheet(isPresented: $adding) { LogServiceSheet(car: car) }
     }
 }
 

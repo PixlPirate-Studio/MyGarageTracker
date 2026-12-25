@@ -132,6 +132,9 @@ final class ServiceEntry {
     /// Did it yourself (no shop)?
     var diy: Bool = false
     @Attribute(.externalStorage) var receipt: Data?
+    /// Where it was done (saved when it's logged on the day).
+    var latitude: Double?
+    var longitude: Double?
     /// The same record on the family server, once sent.
     var serverID: Int?
     var needsSync: Bool = true
@@ -181,6 +184,9 @@ final class FuelEntry {
     /// "Regular", "Midgrade", "Premium", "Diesel", "E85".
     var grade: String = ""
     var notes: String = ""
+    /// The station's address, when it was found nearby.
+    var address: String = ""
+    @Attribute(.externalStorage) var receipt: Data?
     var latitude: Double?
     var longitude: Double?
     var serverID: Int?
@@ -319,6 +325,8 @@ final class CarDocument {
     var endDate: Date?
     var notes: String = ""
     @Attribute(.externalStorage) var photo: Data?
+    /// The card's colour: a palette name, or "#RRGGBB" for a custom colour.
+    var color: String = ""
     var car: Car?
 
     init(kind: String = "insurance") {

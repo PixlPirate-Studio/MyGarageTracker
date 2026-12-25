@@ -78,8 +78,8 @@ struct MapScreen: View {
                     sosPill
                     Spacer()
                     VStack(spacing: 10) {
-                        FloatingCircleButton(symbol: "square.3.layers.3d", label: "Map type and details") { present(.mapType) }
-                        FloatingCircleButton(symbol: "plus", label: "Add a place") {
+                        FloatingCircleButton(symbol: "square.3.layers.3d", label: "Map type and details", custom: "map-layers") { present(.mapType) }
+                        FloatingCircleButton(symbol: "plus", label: "Add a place", custom: "map-addplace") {
                             let here = CLLocationManager().location?.coordinate
                             present(.newPlace(Place(id: 0, name: "", latitude: here?.latitude ?? 0, longitude: here?.longitude ?? 0, radiusM: 150, notify: true)))
                         }
@@ -110,9 +110,9 @@ struct MapScreen: View {
                     HStack(alignment: .top) {
                         Spacer()
                         VStack(spacing: 10) {
-                            FloatingCircleButton(symbol: "location.fill", label: "Show me") { showMe() }
+                            FloatingCircleButton(symbol: "location.fill", label: "Show me", custom: "map-me") { showMe() }
                             if !allSpots.isEmpty {
-                                FloatingCircleButton(symbol: "arrow.up.left.and.arrow.down.right", label: "Show everyone") { fitAll() }
+                                FloatingCircleButton(symbol: "arrow.up.left.and.arrow.down.right", label: "Show everyone", custom: "map-everyone") { fitAll() }
                             }
                         }
                     }
@@ -147,6 +147,9 @@ struct MapScreen: View {
             sheetView(which)
         }
         .task(id: app.isConnected || app.isDemo) { await reloadAsync() }
+        // A widget asked to open someone.
+        .onChange(of: app.route, initial: true) { _, _ in openRoutedPerson() }
+        .onChange(of: app.live.people.count) { _, _ in openRoutedPerson() }
     }
 
     // MARK: Map
@@ -324,8 +327,7 @@ struct MapScreen: View {
             if sosIntroSeen { app.selectedTab = .safety } else { present(.sosIntro) }
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: "exclamationmark.triangle")
-                    .font(.system(size: 20, weight: .semibold))
+                GTIcon(name: "sos", symbol: "exclamationmark.triangle", size: 20)
                 Text("SOS").font(.rounded(19, .bold))
             }
             .foregroundStyle(.primary)
@@ -387,6 +389,13 @@ struct MapScreen: View {
                 sheet = which
             }
         }
+    }
+
+    private func openRoutedPerson() {
+        guard case let .person(id)? = app.route, let person = app.live.people.first(where: { $0.driver.userId == id }) else { return }
+        app.route = nil
+        focus(on: person.coordinate)
+        present(.person(person))
     }
 
     private func reload() {

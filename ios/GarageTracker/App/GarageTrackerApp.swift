@@ -1,4 +1,5 @@
 import SwiftData
+import UIKit
 import SwiftUI
 
 @main
@@ -43,8 +44,16 @@ struct RootView: View {
             while !Task.isCancelled {
                 await app.refresh()
                 if FeatureFlag.nudges.isOn { await app.checkNudges() }
+                WidgetWriter.update(app)
                 try? await Task.sleep(for: .seconds(app.isDemo ? 3 : 15))
             }
+        }
+        // Keep the widgets current, with or without a server.
+        .onChange(of: scenePhase) { _, phase in
+            if app.phase == .ready, phase != .active { WidgetWriter.update(app) }
+        }
+        .task(id: refreshKey) {
+            if app.phase == .ready { WidgetWriter.update(app) }
         }
         // Weekly recall check for the phone's own vehicles (not in the demo).
         .task(id: refreshKey) {
@@ -124,19 +133,19 @@ struct MainTabs: View {
         @Bindable var app = app
         TabView(selection: $app.selectedTab) {
             MapScreen()
-                .tabItem { Label("Map", systemImage: "map.fill") }
+                .tabItem { Label { Text("Map") } icon: { TabIcon(name: "tab-map", symbol: "map.fill") } }
                 .tag(AppModel.Tab.map)
             GarageScreen()
-                .tabItem { Label("Garage", systemImage: "car.2.fill") }
+                .tabItem { Label { Text("Garage") } icon: { TabIcon(name: "tab-garage", symbol: "car.2.fill") } }
                 .tag(AppModel.Tab.garage)
             DriveScreen()
-                .tabItem { Label("Drive", systemImage: "gauge.with.dots.needle.67percent") }
+                .tabItem { Label { Text("Drive") } icon: { TabIcon(name: "tab-drive", symbol: "gauge.with.dots.needle.67percent") } }
                 .tag(AppModel.Tab.drive)
             SafetyScreen()
-                .tabItem { Label("Safety", systemImage: "shield.lefthalf.filled") }
+                .tabItem { Label { Text("Safety") } icon: { TabIcon(name: "tab-safety", symbol: "shield.lefthalf.filled") } }
                 .tag(AppModel.Tab.safety)
             SettingsScreen()
-                .tabItem { Label("Settings", systemImage: "gearshape.fill") }
+                .tabItem { Label { Text("Settings") } icon: { TabIcon(name: "tab-settings", symbol: "gearshape.fill") } }
                 .tag(AppModel.Tab.settings)
         }
         .fontDesign(.rounded)
@@ -185,5 +194,27 @@ struct ConnectedBanner: View {
         .padding(.top, 6)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isStaticText)
+    }
+}
+
+
+/// A tab bar icon: your own picture if you've added one, otherwise the symbol.
+struct TabIcon: View {
+    let name: String
+    let symbol: String
+
+    var body: some View {
+        if let image = UIImage(named: name) {
+            Image(uiImage: image.resized(to: CGSize(width: 28, height: 28)))
+        } else {
+            Image(systemName: symbol)
+        }
+    }
+}
+
+extension UIImage {
+    func resized(to size: CGSize) -> UIImage {
+        UIGraphicsImageRenderer(size: size).image { _ in draw(in: CGRect(origin: .zero, size: size)) }
+            .withRenderingMode(.alwaysTemplate)
     }
 }

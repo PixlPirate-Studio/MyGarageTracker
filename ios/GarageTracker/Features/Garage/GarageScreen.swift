@@ -89,8 +89,27 @@ struct GarageScreen: View {
             .sheet(isPresented: $adding) { CarEditView(car: nil) }
             .sheet(item: $sheet) { which in
                 switch which {
-                case let .log(car, code): ServiceEditView(car: car, entry: nil, preset: code)
+                case let .log(car, code):
+                    if let code { ServiceEditView(car: car, entry: nil, preset: code) } else { LogServiceSheet(car: car) }
                 case let .fuel(car): FuelEditView(car: car, entry: nil)
+                }
+            }
+            // A widget asked to open a vehicle, or to log something.
+            .onChange(of: app.route, initial: true) { _, route in
+                guard let route else { return }
+                func pick(_ id: UUID?) -> Car? { id.flatMap { id in cars.first { $0.id == id } } ?? cars.first }
+                switch route {
+                case let .car(id):
+                    app.route = nil
+                    if cars.contains(where: { $0.id == id }) { path = NavigationPath([id]) }
+                case let .log(id, code):
+                    app.route = nil
+                    if let car = pick(id) { sheet = .log(car, code) }
+                case let .fuel(id):
+                    app.route = nil
+                    if let car = pick(id) { sheet = .fuel(car) }
+                case .person:
+                    break
                 }
             }
             // A vehicle on this phone that looks like one on the server: ask once.
@@ -268,25 +287,28 @@ struct CarPhoto: View {
     var height: CGFloat = 170
 
     var body: some View {
-        Group {
-            if let data = car.photo, let image = UIImage(data: data) {
-                Image(uiImage: image).resizable().scaledToFill()
-            } else {
-                LinearGradient(
-                    colors: [Color.brand.opacity(0.85), Color.brand.opacity(0.45)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                .overlay(
-                    VehicleGlyph(type: car.vehicleType)
-                        .frame(width: height * 0.62, height: height * 0.5)
-                        .foregroundStyle(.white.opacity(0.9))
-                )
+        // The photo is laid over a fixed-size box, so a wide photo can never
+        // make the page wider than the screen (that looked like a stuck zoom).
+        Color.clear
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .overlay {
+                if let data = car.photo, let image = UIImage(data: data) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else {
+                    LinearGradient(
+                        colors: [Color.brand.opacity(0.85), Color.brand.opacity(0.45)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    .overlay(
+                        VehicleGlyph(type: car.vehicleType)
+                            .frame(width: height * 0.62, height: height * 0.5)
+                            .foregroundStyle(.white.opacity(0.9))
+                    )
+                }
             }
-        }
-        .frame(height: height)
-        .frame(maxWidth: .infinity)
-        .clipped()
+            .clipped()
     }
 }
 

@@ -5,14 +5,40 @@ import Vision
 // Small pieces shared by the garage screens, in the same rounded card look
 // as the map hub.
 
+/// An icon that uses your own picture when there's one in the app's
+/// images with this name (like "svc-engine_oil_filter"), otherwise the
+/// built-in symbol. See docs/ICONS.md for every name.
+struct GTIcon: View {
+    let name: String
+    let symbol: String
+    var size: CGFloat = 20
+    var weight: Font.Weight = .semibold
+
+    @MainActor private static var known: [String: Bool] = [:]
+
+    @MainActor static func hasCustom(_ name: String) -> Bool {
+        if let cached = known[name] { return cached }
+        let found = UIImage(named: name) != nil
+        known[name] = found
+        return found
+    }
+
+    var body: some View {
+        if Self.hasCustom(name) {
+            Image(name).resizable().renderingMode(.original).scaledToFit().frame(width: size * 1.3, height: size * 1.3)
+        } else {
+            Image(systemName: symbol).font(.system(size: size, weight: weight))
+        }
+    }
+}
+
 /// A job's icon on its colour, in a soft rounded square.
 struct KindIcon: View {
     let kind: ServiceCatalog.Kind
     var size: CGFloat = 44
 
     var body: some View {
-        Image(systemName: kind.symbol)
-            .font(.system(size: size * 0.42, weight: .semibold))
+        GTIcon(name: "svc-\(kind.code)", symbol: kind.symbol, size: size * 0.42)
             .foregroundStyle(kind.color)
             .frame(width: size, height: size)
             .background(kind.color.opacity(0.16), in: RoundedRectangle(cornerRadius: size * 0.32, style: .continuous))
@@ -33,8 +59,7 @@ struct LifeRing: View {
                 .trim(from: 0, to: max(0.03, life ?? 0))
                 .stroke(ringColor, style: StrokeStyle(lineWidth: size * 0.09, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-            Image(systemName: kind.symbol)
-                .font(.system(size: size * 0.34, weight: .semibold))
+            GTIcon(name: "svc-\(kind.code)", symbol: kind.symbol, size: size * 0.34)
                 .foregroundStyle(status == .off ? Color.secondary : kind.color)
         }
         .frame(width: size, height: size)
@@ -99,7 +124,7 @@ struct GarageTile: View {
             HStack {
                 Text(title).font(.rounded(15, .semibold)).foregroundStyle(.secondary)
                 Spacer()
-                Image(systemName: symbol).foregroundStyle(color)
+                GTIcon(name: "tile-\(title.lowercased().replacingOccurrences(of: " ", with: "_"))", symbol: symbol, size: 17).foregroundStyle(color)
             }
             Text(value).font(.rounded(26, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
             Text(detail).font(.rounded(13)).foregroundStyle(.secondary).lineLimit(1)

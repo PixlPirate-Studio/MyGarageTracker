@@ -94,12 +94,13 @@ extension ButtonStyle where Self == PillButtonStyle {
 struct FloatingCircleButton: View {
     let symbol: String
     let label: String
+    /// Your own picture's name, if you've added one (see docs/ICONS.md).
+    var custom: String? = nil
     var action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 19, weight: .semibold))
+            GTIcon(name: custom ?? "map-\(symbol)", symbol: symbol, size: 19)
                 .frame(width: 50, height: 50)
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
                 .shadow(color: .black.opacity(0.18), radius: 6, y: 2)

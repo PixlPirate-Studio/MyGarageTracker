@@ -1,5 +1,7 @@
 import Charts
 import CoreLocation
+import MapKit
+import PhotosUI
 import SwiftData
 import SwiftUI
 
@@ -68,7 +70,7 @@ struct FuelLogView: View {
                     }
                     .padding(.top, 6)
                     ForEach(list) { entry in
-                        Button { editing = entry } label: { FuelCard(entry: entry, showCar: carID == nil && cars.count > 1) }
+                        NavigationLink { FuelDetailView(entry: entry) } label: { FuelCard(entry: entry, showCar: carID == nil && cars.count > 1) }
                             .buttonStyle(.plain)
                     }
                 }
@@ -318,6 +320,7 @@ struct FuelCard: View {
 // MARK: - The fill-up form
 
 struct FuelEditView: View {
+    @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     let car: Car
@@ -336,6 +339,11 @@ struct FuelEditView: View {
     @State private var scanNote: String?
     @State private var confirmDelete = false
     @State private var spot: CLLocationCoordinate2D?
+    @State private var address = ""
+    @State private var receipt: Data?
+    @State private var pickedPhoto: PhotosPickerItem?
+    @State private var nearby: MKMapItem?
+    @State private var locating = false
 
     private static let grades = ["Regular", "Midgrade", "Premium", "Diesel", "E85"]
 
@@ -396,6 +404,7 @@ struct FuelEditView: View {
                     .card()
 
                     VStack(alignment: .leading, spacing: 10) {
+                        locationRow
                         CardField(label: "Station", prompt: "Like Costco", text: $station)
                         if !knownStations.isEmpty {
                             ScrollView(.horizontal, showsIndicators: false) {
@@ -411,6 +420,20 @@ struct FuelEditView: View {
                             }
                         }
                         CardField(label: "Notes", prompt: "Optional", text: $notes)
+                    }
+                    .card()
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Receipt photo").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
+                        if let receipt, let image = UIImage(data: receipt) {
+                            HStack(spacing: 12) {
+                                Image(uiImage: image).resizable().scaledToFill().frame(width: 60, height: 80).clipShape(RoundedRectangle(cornerRadius: 10))
+                                Button("Remove", role: .destructive) { self.receipt = nil }.font(.rounded(15, .bold))
+                            }
+                        } else {
+                            PhotosPicker(selection: $pickedPhoto, matching: .images) { Label("Add a photo", systemImage: "photo.badge.plus") }
+                                .buttonStyle(.pill(.soft))
+                        }
                     }
                     .card()
 
@@ -437,8 +460,16 @@ struct FuelEditView: View {
             }
             .onAppear(perform: load)
             .task {
-                // Remember where the fill-up happened (for the station list on the website).
-                if entry == nil { spot = CLLocationManager().location?.coordinate }
+                // Save where the fill-up happened, and offer the gas station there.
+                guard entry == nil else { return }
+                await locate()
+            }
+            .onChange(of: pickedPhoto) { _, item in
+                Task {
+                    if let data = try? await item?.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                        receipt = ReceiptScannerView.shrink(image)
+                    }
+                }
             }
             .onChange(of: total) { _, _ in fillThird() }
             .onChange(of: amount) { _, _ in fillThird() }
@@ -446,7 +477,7 @@ struct FuelEditView: View {
                 ReceiptScannerView(onText: { lines in
                     scanning = false
                     apply(ReceiptReader.read(lines))
-                })
+                }, onImage: { receipt = $0 })
                 .ignoresSafeArea()
             }
             .confirmationDialog("Delete this fill-up?", isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -460,6 +491,63 @@ struct FuelEditView: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private var locationRow: some View {
+        if locating {
+            HStack(spacing: 8) {
+                ProgressView()
+                Text("Finding where you are…").font(.rounded(14)).foregroundStyle(.secondary)
+            }
+        } else if let nearby, let name = nearby.name, station != name {
+            Button {
+                station = name
+                address = Self.addressLine(nearby.placemark)
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "fuelpump.circle.fill").font(.title2).foregroundStyle(Spend.Category.fuel.color)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("At \(name)?").font(.rounded(16, .bold))
+                        Text(Self.addressLine(nearby.placemark)).font(.rounded(13)).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer()
+                    Text("Use").font(.rounded(14, .bold)).foregroundStyle(Color.brand)
+                }
+                .padding(12)
+                .background(Color.chip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            .buttonStyle(.plain)
+        } else if spot != nil || entry?.latitude != nil {
+            Label(address.isEmpty ? "Location saved" : address, systemImage: "location.fill")
+                .font(.rounded(13, .semibold)).foregroundStyle(.secondary).lineLimit(1)
+        }
+    }
+
+    /// Where you are now, and the nearest gas station (within a few hundred feet).
+    private func locate() async {
+        locating = true
+        defer { locating = false }
+        guard let here = await app.safety.currentLocation() else { return }
+        spot = here.coordinate
+        let request = MKLocalPointsOfInterestRequest(center: here.coordinate, radius: 250)
+        request.pointOfInterestFilter = MKPointOfInterestFilter(including: [.gasStation, .evCharger])
+        let found = (try? await MKLocalSearch(request: request).start())?.mapItems ?? []
+        nearby = found.min { a, b in
+            here.distance(from: CLLocation(latitude: a.placemark.coordinate.latitude, longitude: a.placemark.coordinate.longitude))
+                < here.distance(from: CLLocation(latitude: b.placemark.coordinate.latitude, longitude: b.placemark.coordinate.longitude))
+        }
+        if let nearby, station.isEmpty, let name = nearby.name {
+            station = name
+            address = Self.addressLine(nearby.placemark)
+        } else if address.isEmpty, let place = try? await CLGeocoder().reverseGeocodeLocation(here).first {
+            address = Self.addressLine(MKPlacemark(placemark: place))
+        }
+    }
+
+    static func addressLine(_ place: MKPlacemark) -> String {
+        let street = [place.subThoroughfare, place.thoroughfare].compactMap { $0 }.joined(separator: " ")
+        return [street, place.locality, place.administrativeArea].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     /// Price per unit, from the total and amount when both are there.
@@ -493,6 +581,8 @@ struct FuelEditView: View {
         station = entry.station
         grade = entry.grade
         notes = entry.notes
+        address = entry.address
+        receipt = entry.receipt
     }
 
     private func apply(_ found: ReceiptReader.Found) {
@@ -513,8 +603,10 @@ struct FuelEditView: View {
         if entry == nil {
             context.insert(target)
             target.car = car
-            target.latitude = spot?.latitude
-            target.longitude = spot?.longitude
+        }
+        if let spot {
+            target.latitude = spot.latitude
+            target.longitude = spot.longitude
         }
         target.date = date
         target.liters = liters
@@ -524,6 +616,8 @@ struct FuelEditView: View {
         target.station = station.trimmingCharacters(in: .whitespaces)
         target.grade = grade
         target.notes = notes
+        target.address = address
+        target.receipt = receipt
         GarageSync.touch(target)
         car.noteOdometer(target.odometerKm)
         if fullTank {
@@ -532,5 +626,105 @@ struct FuelEditView: View {
         }
         try? context.save()
         dismiss()
+    }
+}
+
+
+// MARK: - One fill-up
+
+struct FuelDetailView: View {
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @Bindable var entry: FuelEntry
+    @State private var editing = false
+    @State private var confirmDelete = false
+    @State private var showReceipt = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(entry.date.formatted(.dateTime.weekday(.wide).month(.wide).day().year())).font(.rounded(15, .semibold)).foregroundStyle(.secondary)
+                    Text(entry.totalCost.map(Units.money) ?? "No cost").font(.system(size: 40, weight: .heavy, design: .rounded))
+                    Text("\(entry.date.formatted(date: .omitted, time: .shortened)) · \(entry.fullTank ? "Full tank" : "Partial fill")")
+                        .font(.rounded(15)).foregroundStyle(.secondary)
+                }
+                if let lat = entry.latitude, let lon = entry.longitude {
+                    let spot = CLLocationCoordinate2D(latitude: lat, longitude: lon)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Map(initialPosition: .region(MKCoordinateRegion(center: spot, latitudinalMeters: 600, longitudinalMeters: 600))) {
+                            Marker(entry.station.isEmpty ? "Fill-up" : entry.station, systemImage: "fuelpump.fill", coordinate: spot)
+                                .tint(Spend.Category.fuel.color)
+                        }
+                        .frame(height: 180)
+                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .allowsHitTesting(false)
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(entry.station.isEmpty ? "Where you filled up" : entry.station).font(.rounded(17, .bold))
+                                if !entry.address.isEmpty { Text(entry.address).font(.rounded(13)).foregroundStyle(.secondary) }
+                            }
+                            Spacer()
+                            Button {
+                                let item = MKMapItem(placemark: MKPlacemark(coordinate: spot))
+                                item.name = entry.station.isEmpty ? "Fill-up" : entry.station
+                                item.openInMaps()
+                            } label: { Image(systemName: "arrow.triangle.turn.up.right.circle.fill").font(.title) }
+                            .accessibilityLabel("Open in Maps")
+                        }
+                    }
+                    .card()
+                } else if !entry.station.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(entry.station).font(.rounded(17, .bold))
+                        if !entry.address.isEmpty { Text(entry.address).font(.rounded(13)).foregroundStyle(.secondary) }
+                    }
+                    .card()
+                }
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                    GarageTile(title: Units.gallons ? "Gallons" : "Litres", value: Units.number(Units.displayVolume(liters: entry.liters), digits: 2), detail: entry.grade, symbol: "drop.fill", color: Spend.Category.fuel.color)
+                    GarageTile(title: "Price", value: entry.pricePerLiter.map(Units.unitPrice(perLiter:)) ?? "-", detail: "per \(Units.volumeUnit)", symbol: "dollarsign.circle.fill", color: .yellow)
+                    GarageTile(title: "Odometer", value: entry.odometerKm.map { Units.number(Units.displayDistance(km: $0)) } ?? "-", detail: Units.distanceUnit, symbol: "gauge.with.dots.needle.33percent", color: .teal)
+                    GarageTile(title: Units.miles ? "MPG" : "Economy", value: entry.car?.economy(of: entry).map { Units.number(Units.gallons ? 235.214583 / $0 : Units.miles ? 282.480936 / $0 : $0, digits: 1) } ?? "-",
+                               detail: entry.fullTank ? "since last full tank" : "fill up fully to see", symbol: "leaf.fill", color: .green)
+                }
+                if !entry.notes.isEmpty { Text(entry.notes).font(.rounded(16)).card() }
+                if let data = entry.receipt, let image = UIImage(data: data) {
+                    Button { showReceipt = true } label: {
+                        HStack(spacing: 14) {
+                            Image(uiImage: image).resizable().scaledToFill().frame(width: 56, height: 72).clipShape(RoundedRectangle(cornerRadius: 8))
+                            Text("Receipt photo").font(.rounded(17, .bold))
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                        }
+                        .card(padding: 12)
+                    }
+                    .buttonStyle(.plain)
+                    .sheet(isPresented: $showReceipt) { ScrollView { Image(uiImage: image).resizable().scaledToFit().padding() } }
+                }
+                Button("Delete this fill-up", role: .destructive) { confirmDelete = true }
+                    .font(.rounded(16, .semibold)).frame(maxWidth: .infinity).padding(.top, 6)
+            }
+            .padding(20)
+        }
+        .background(
+            LinearGradient(colors: [Spend.Category.fuel.color.opacity(0.22), Color.hubBackground], startPoint: .top, endPoint: .center)
+                .ignoresSafeArea()
+        )
+        .navigationTitle(entry.car?.title ?? "Fill-up")
+        .navigationBarTitleDisplayMode(.inline)
+        .fontDesign(.rounded)
+        .toolbar { Button("Edit") { editing = true } }
+        .sheet(isPresented: $editing) {
+            if let car = entry.car { FuelEditView(car: car, entry: entry) }
+        }
+        .confirmationDialog("Delete this fill-up?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                GarageSync.forget(entry)
+                context.delete(entry)
+                try? context.save()
+                dismiss()
+            }
+        }
     }
 }
