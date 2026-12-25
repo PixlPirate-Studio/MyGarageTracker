@@ -24,11 +24,11 @@ struct PersonDetailView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 10) {
                     header
                     actions
                     if let note {
-                        Text(note).font(.rounded(14)).foregroundStyle(.secondary)
+                        Text(note).font(.rounded(11)).foregroundStyle(.secondary)
                     }
                     todayCard
                     if let report {
@@ -36,7 +36,7 @@ struct PersonDetailView: View {
                             .buttonStyle(.plain)
                     }
                 }
-                .padding(20)
+                .padding(16)
             }
             .background(Color.hubBackground)
             .navigationBarTitleDisplayMode(.inline)
@@ -65,7 +65,7 @@ struct PersonDetailView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 12) {
             ZStack(alignment: .bottom) {
                 DriverMapIcon(driver: person.driver, size: 76)
                 if let battery = person.batteryPct {
@@ -75,12 +75,12 @@ struct PersonDetailView: View {
             .padding(.bottom, person.batteryPct == nil ? 0 : 10)
             VStack(alignment: .leading, spacing: 4) {
                 Text(person.driver.name).font(.hubTitle).lineLimit(1).minimumScaleFactor(0.7)
-                Text(status).font(.rounded(16, .semibold)).foregroundStyle(Color.brand)
+                Text(status).font(.rounded(13, .semibold)).foregroundStyle(Color.brand)
                 if let address {
                     Text(person.privacyNote == nil ? address : "Near \(address)")
-                        .font(.rounded(14)).foregroundStyle(.secondary).lineLimit(2)
+                        .font(.rounded(11)).foregroundStyle(.secondary).lineLimit(2)
                 }
-                Text("Updated \(Format.ago(person.timestamp))").font(.rounded(13)).foregroundStyle(.tertiary)
+                Text("Updated \(Format.ago(person.timestamp))").font(.rounded(11)).foregroundStyle(.tertiary)
             }
         }
     }
@@ -122,11 +122,11 @@ struct PersonDetailView: View {
     private func actionButton(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 6) {
-                Image(systemName: symbol).font(.system(size: 20, weight: .semibold))
-                Text(title).font(.rounded(13, .bold)).lineLimit(1).minimumScaleFactor(0.8)
+                Image(systemName: symbol).font(.system(size: 16, weight: .semibold))
+                Text(title).font(.rounded(11, .bold)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
+            .padding(.vertical, 11)
             .foregroundStyle(Color.brand)
             .background(Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
@@ -136,7 +136,7 @@ struct PersonDetailView: View {
 
     private var todayCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Today").font(.rounded(20, .heavy))
+            Text("Today").font(.rounded(16, .bold))
             Map(initialPosition: .automatic) {
                 if route.count >= 2 {
                     MapPolyline(coordinates: route).stroke(Color.brand, lineWidth: 4)
@@ -145,12 +145,12 @@ struct PersonDetailView: View {
                     DriverMapIcon(driver: person.driver, size: 30)
                 }
             }
-            .frame(height: 200)
+            .frame(height: 164)
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .allowsHitTesting(false)
             if person.isPaused {
                 Text("\(person.driver.firstName) paused sharing, so the day's history is hidden.")
-                    .font(.rounded(14)).foregroundStyle(.secondary)
+                    .font(.rounded(11)).foregroundStyle(.secondary)
             } else if showTimeline && !stops.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     TimelineMarker(title: "Started the day", detail: stops.first.map { $0.startedAt.formatted(date: .omitted, time: .shortened) } ?? "", symbol: "sunrise.fill", isLast: false)
@@ -161,7 +161,7 @@ struct PersonDetailView: View {
                     TimelineMarker(title: "Now", detail: person.atPlace.map { "At \($0)" } ?? (address ?? ""), symbol: "location.fill", isLast: true)
                 }
             } else if route.count < 2 {
-                Text("No trips today yet.").font(.rounded(14)).foregroundStyle(.secondary)
+                Text("No trips today yet.").font(.rounded(11)).foregroundStyle(.secondary)
             }
         }
         .card()
@@ -170,7 +170,7 @@ struct PersonDetailView: View {
     private func drivingCard(_ report: DrivingReport) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Driving this week").font(.rounded(20, .heavy))
+                Text("Driving this week").font(.rounded(16, .bold))
                 Spacer()
                 Image(systemName: "chevron.right").foregroundStyle(.tertiary)
             }
@@ -182,7 +182,7 @@ struct PersonDetailView: View {
             let risky = report.hardBrakes + report.rapidAccels + report.speedingSeconds / 60 + report.phoneSeconds / 60
             Label(risky == 0 ? "No risky moments" : "\(risky) risky \(risky == 1 ? "moment" : "moments")",
                   systemImage: risky == 0 ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
-                .font(.rounded(15, .semibold))
+                .font(.rounded(12, .semibold))
                 .foregroundStyle(risky == 0 ? Color.brand : Color.brandDeep)
         }
         .card()
@@ -190,11 +190,11 @@ struct PersonDetailView: View {
 
     private func statBox(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(.rounded(19, .heavy)).lineLimit(1).minimumScaleFactor(0.7)
-            Text(label).font(.rounded(13)).foregroundStyle(.secondary)
+            Text(value).font(.rounded(16, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(label).font(.rounded(11)).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
+        .padding(10)
         .background(Color.chip, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
@@ -241,7 +241,7 @@ struct DrivingReportSection: View {
                         .rotationEffect(.degrees(-90))
                     Text(report.score.map(String.init) ?? "-").font(.title2.bold())
                 }
-                .frame(width: 70, height: 70)
+                .frame(width: 57, height: 57)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(report.drives) \(report.drives == 1 ? "drive" : "drives") · \(Format.distance(km: report.distanceKm))")
                         .font(.subheadline.weight(.semibold))
@@ -319,15 +319,15 @@ struct TimelineMarker: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol)
-                .font(.system(size: 11, weight: .bold))
+                .font(.system(size: 9, weight: .bold))
                 .foregroundStyle(.white)
                 .frame(width: 22, height: 22)
                 .background(Color.brand, in: Circle())
                 .padding(.leading, -6)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.rounded(15, .bold))
+                Text(title).font(.rounded(12, .bold))
                 if !detail.isEmpty {
-                    Text(detail).font(.rounded(13)).foregroundStyle(.secondary)
+                    Text(detail).font(.rounded(11)).foregroundStyle(.secondary)
                 }
             }
             Spacer()

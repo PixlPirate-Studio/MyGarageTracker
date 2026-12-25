@@ -278,7 +278,7 @@ struct DrivePlaybackView: View {
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text(Format.speed(kmh: speed)).font(.rounded(26, .heavy)).contentTransition(.numericText())
+                    Text(Format.speed(kmh: speed)).font(.rounded(26, .bold)).contentTransition(.numericText())
                     Text(speed > limit ? "Over limit (\(Format.speed(kmh: limit)))" : "Under limit (\(Format.speed(kmh: limit)))")
                         .font(.rounded(10, .semibold))
                         .foregroundStyle(speed > limit ? Color.red : Color.brandDeep)
@@ -296,7 +296,7 @@ struct DrivePlaybackView: View {
             }
             .font(.rounded(10)).foregroundStyle(.secondary)
 
-            HStack(spacing: 16) {
+            HStack(spacing: 12) {
                 Button { progress = max(0, progress - 60 / duration) } label: {
                     Image(systemName: "gobackward.10").font(.system(size: 20, weight: .semibold)).foregroundStyle(.primary)
                 }
@@ -385,7 +385,7 @@ struct DrivePlaybackView: View {
     }
 
     private func timelineRow<Icon: View>(icon: Icon, name: String, time: Date) -> some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 10) {
             icon
             Text(name).font(.rounded(15)).lineLimit(1)
             Spacer()

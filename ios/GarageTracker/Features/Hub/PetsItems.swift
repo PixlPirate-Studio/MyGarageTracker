@@ -35,10 +35,10 @@ struct AddPetFlow: View {
             SheetHeader(title: "Add a pet") { dismiss() }
             ProgressView(value: Double(step + 1), total: 5)
                 .tint(Color.brand)
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 16)
                 .padding(.top, 12)
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 12) {
                     switch step {
                     case 0: kindStep
                     case 1: nameStep
@@ -48,7 +48,7 @@ struct AddPetFlow: View {
                     }
                     if let error { Text(error).foregroundStyle(.red).font(.footnote) }
                 }
-                .padding(20)
+                .padding(16)
             }
             if step > 0 {
                 HStack(spacing: 12) {
@@ -61,7 +61,7 @@ struct AddPetFlow: View {
                     .buttonStyle(.pill(.strong))
                     .disabled((step == 1 && pet.name.trimmingCharacters(in: .whitespaces).isEmpty) || working)
                 }
-                .padding(20)
+                .padding(16)
             }
         }
         .background(Color.hubBackground)
@@ -71,7 +71,7 @@ struct AddPetFlow: View {
     }
 
     private var kindStep: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             Text("What kind of pet?").font(.hubTitle)
             ForEach([("dog", "Dog", "🐶"), ("cat", "Cat", "🐱"), ("other", "Something else", "🐾")], id: \.0) { kind, title, emoji in
                 Button {
@@ -79,11 +79,11 @@ struct AddPetFlow: View {
                     routines = Self.suggestions(for: kind)
                     withAnimation { step = 1 }
                 } label: {
-                    HStack(spacing: 14) {
-                        Text(emoji).font(.system(size: 34))
-                            .frame(width: 56, height: 56)
+                    HStack(spacing: 10) {
+                        Text(emoji).font(.system(size: 28))
+                            .frame(width: 46, height: 46)
                             .background(Color.chip, in: Circle())
-                        Text(title).font(.rounded(19, .bold))
+                        Text(title).font(.rounded(16, .bold))
                         Spacer()
                         Image(systemName: "chevron.right").foregroundStyle(.tertiary)
                     }
@@ -95,11 +95,11 @@ struct AddPetFlow: View {
     }
 
     private var nameStep: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             Text("What's their name?").font(.hubTitle)
             TextField("Name", text: $pet.name)
-                .font(.rounded(22, .semibold))
-                .padding(16)
+                .font(.rounded(18, .semibold))
+                .padding(13)
                 .background(Color.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .submitLabel(.next)
                 .onSubmit(next)
@@ -107,9 +107,9 @@ struct AddPetFlow: View {
     }
 
     private var photoStep: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 14) {
             Text("Add a photo of \(pet.name)").font(.hubTitle).frame(maxWidth: .infinity, alignment: .leading)
-            Text("It helps if they ever go missing.").font(.rounded(16)).foregroundStyle(.secondary)
+            Text("It helps if they ever go missing.").font(.rounded(13)).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             PhotosPicker(selection: $photoItem, matching: .images) {
                 Group {
@@ -119,33 +119,33 @@ struct AddPetFlow: View {
                         ZStack {
                             Circle().fill(Color.chip)
                             VStack(spacing: 8) {
-                                Image(systemName: "camera.fill").font(.system(size: 34))
-                                Text("Choose a photo").font(.rounded(15, .semibold))
+                                Image(systemName: "camera.fill").font(.system(size: 28))
+                                Text("Choose a photo").font(.rounded(12, .semibold))
                             }
                             .foregroundStyle(Color.brand)
                         }
                     }
                 }
-                .frame(width: 200, height: 200)
+                .frame(width: 164, height: 164)
                 .clipShape(Circle())
             }
             if !(app.isConnected || app.isDemo) {
                 Text("Photos stay on this phone.")
-                    .font(.rounded(13)).foregroundStyle(.secondary)
+                    .font(.rounded(11)).foregroundStyle(.secondary)
             }
         }
     }
 
     private var detailsStep: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             Text("A few details").font(.hubTitle)
-            Text("All optional.").font(.rounded(16)).foregroundStyle(.secondary)
+            Text("All optional.").font(.rounded(13)).foregroundStyle(.secondary)
             field("Breed", text: $pet.breed, prompt: pet.kind == "cat" ? "Like Tabby" : "Like Golden Retriever")
             field("Color and markings", text: $pet.color, prompt: "Like brown with a white chest")
             field("Collar or tag", text: $pet.description, prompt: "Like red collar, bone-shaped tag")
             field(Format.usesMiles ? "Weight (lb)" : "Weight (kg)", text: $weight, prompt: "", keyboard: .decimalPad)
             VStack(alignment: .leading, spacing: 6) {
-                Text("Boy or girl").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
+                Text("Boy or girl").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
                 Picker("Boy or girl", selection: $pet.sex) {
                     Text("Not set").tag("")
                     Text("Boy").tag("male")
@@ -154,7 +154,7 @@ struct AddPetFlow: View {
                 .pickerStyle(.segmented)
             }
             Toggle("Birthday", isOn: $hasBirthday.animation())
-                .font(.rounded(16, .semibold))
+                .font(.rounded(13, .semibold))
             if hasBirthday {
                 DatePicker("Birthday", selection: $birthday, in: ...Date(), displayedComponents: .date)
                     .datePickerStyle(.compact)
@@ -163,15 +163,15 @@ struct AddPetFlow: View {
     }
 
     private var routinesStep: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             Text("Daily routines").font(.hubTitle)
             Text("Get a reminder for walks and meals. Turn off any you don't want, and change times later.")
-                .font(.rounded(16)).foregroundStyle(.secondary)
+                .font(.rounded(13)).foregroundStyle(.secondary)
             ForEach($routines) { $routine in
                 HStack(spacing: 12) {
                     Toggle(isOn: $routine.on) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(routine.title).font(.rounded(17, .bold))
+                            Text(routine.title).font(.rounded(14, .bold))
                             DatePicker("Time", selection: Binding(
                                 get: { Weekdays.date(routine.minute) },
                                 set: { routine.minute = Weekdays.minute($0) }
@@ -187,11 +187,11 @@ struct AddPetFlow: View {
 
     private func field(_ label: String, text: Binding<String>, prompt: String, keyboard: UIKeyboardType = .default) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.rounded(14, .semibold)).foregroundStyle(.secondary)
+            Text(label).font(.rounded(11, .semibold)).foregroundStyle(.secondary)
             TextField(prompt, text: text)
-                .font(.rounded(17))
+                .font(.rounded(14))
                 .keyboardType(keyboard)
-                .padding(14)
+                .padding(11)
                 .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
     }
@@ -305,22 +305,22 @@ struct PetDetailView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 14) {
+                VStack(spacing: 10) {
                     VStack(spacing: 10) {
                         PetAvatar(pet: pet, size: 120)
                         Text(pet.name).font(.hubTitle)
                         Text([pet.breed, pet.color].filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(.rounded(16)).foregroundStyle(.secondary)
+                            .font(.rounded(13)).foregroundStyle(.secondary)
                     }
                     .padding(.top, 8)
 
                     if let since = pet.lostSince {
                         VStack(alignment: .leading, spacing: 10) {
                             Label("Missing since \(since.formatted(date: .abbreviated, time: .shortened))", systemImage: "exclamationmark.triangle.fill")
-                                .font(.rounded(17, .bold))
+                                .font(.rounded(14, .bold))
                                 .foregroundStyle(.red)
                             Text("Your family was told. Check the spots \(pet.name) likes, and ask neighbors.")
-                                .font(.rounded(15)).foregroundStyle(.secondary)
+                                .font(.rounded(12)).foregroundStyle(.secondary)
                             Button("\(pet.name) is home safe") { setLost(false) }
                                 .buttonStyle(.pill(.brand))
                         }
@@ -335,7 +335,7 @@ struct PetDetailView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Details").font(.rounded(20, .heavy))
+                        Text("Details").font(.rounded(16, .bold))
                         detail("Kind", pet.kind.capitalized)
                         if !pet.description.isEmpty { detail("Collar or tag", pet.description) }
                         if let kg = pet.weightKg {
@@ -348,17 +348,17 @@ struct PetDetailView: View {
 
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
-                            Text("Routines").font(.rounded(20, .heavy))
+                            Text("Routines").font(.rounded(16, .bold))
                             Spacer()
                             Button {
                                 newRoutine = true
                             } label: {
-                                Label("Add", systemImage: "plus").font(.rounded(15, .bold))
+                                Label("Add", systemImage: "plus").font(.rounded(12, .bold))
                             }
                         }
                         if routines.isEmpty {
                             Text("No routines yet. Add walks or meals to get a reminder.")
-                                .font(.rounded(15)).foregroundStyle(.secondary)
+                                .font(.rounded(12)).foregroundStyle(.secondary)
                         }
                         ForEach(routines) { routine in
                             Button {
@@ -366,9 +366,9 @@ struct PetDetailView: View {
                             } label: {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(routine.title).font(.rounded(17, .bold))
+                                        Text(routine.title).font(.rounded(14, .bold))
                                         Text("\(Weekdays.clock(routine.minute)) · \(Weekdays.describe(routine.days))")
-                                            .font(.rounded(14)).foregroundStyle(.secondary)
+                                            .font(.rounded(11)).foregroundStyle(.secondary)
                                     }
                                     Spacer()
                                     Image(systemName: routine.enabled ? "bell.fill" : "bell.slash")
@@ -384,10 +384,10 @@ struct PetDetailView: View {
 
                     if let error { Text(error).foregroundStyle(.red).font(.footnote) }
                     Button("Remove \(pet.name)", role: .destructive) { confirmDelete = true }
-                        .font(.rounded(16, .semibold))
+                        .font(.rounded(13, .semibold))
                         .padding(.top, 6)
                 }
-                .padding(20)
+                .padding(16)
             }
             .background(Color.hubBackground)
             .navigationBarTitleDisplayMode(.inline)
@@ -421,9 +421,9 @@ struct PetDetailView: View {
 
     private func detail(_ label: String, _ value: String) -> some View {
         HStack {
-            Text(label).font(.rounded(15)).foregroundStyle(.secondary)
+            Text(label).font(.rounded(12)).foregroundStyle(.secondary)
             Spacer()
-            Text(value).font(.rounded(15, .semibold))
+            Text(value).font(.rounded(12, .semibold))
         }
     }
 
@@ -513,7 +513,7 @@ struct AddItemFlow: View {
         VStack(spacing: 0) {
             SheetHeader(title: "Add an item") { dismiss() }
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 12) {
                     if let saved {
                         TrackItemChooser(item: saved) { dismiss() }
                     } else {
@@ -528,21 +528,21 @@ struct AddItemFlow: View {
                                 } label: {
                                     VStack(spacing: 6) {
                                         Image(systemName: TrackedItem.symbol(for: option))
-                                            .font(.system(size: 24, weight: .semibold))
-                                            .frame(width: 58, height: 58)
+                                            .font(.system(size: 20, weight: .semibold))
+                                            .frame(width: 48, height: 48)
                                             .foregroundStyle(icon == option ? .white : Color.brandDeep)
                                             .background(icon == option ? Color.brandDeep : Color.brandDeep.opacity(0.14), in: Circle())
-                                        Text(TrackedItem.label(for: option)).font(.rounded(13, .semibold))
+                                        Text(TrackedItem.label(for: option)).font(.rounded(11, .semibold))
                                     }
                                 }
                                 .buttonStyle(.plain)
                             }
                         }
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("Name").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
+                            Text("Name").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
                             TextField("Like Truck keys", text: $name)
-                                .font(.rounded(20, .semibold))
-                                .padding(16)
+                                .font(.rounded(16, .semibold))
+                                .padding(13)
                                 .background(Color.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                         }
                         if let error { Text(error).foregroundStyle(.red).font(.footnote) }
@@ -554,7 +554,7 @@ struct AddItemFlow: View {
                         AirTagNote()
                     }
                 }
-                .padding(20)
+                .padding(16)
             }
         }
         .background(Color.hubBackground)
@@ -575,9 +575,9 @@ struct AddItemFlow: View {
 struct AirTagNote: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label("What about AirTag or Tile?", systemImage: "questionmark.circle.fill").font(.rounded(16, .bold))
+            Label("What about AirTag or Tile?", systemImage: "questionmark.circle.fill").font(.rounded(13, .bold))
             Text("Apple and Tile keep those to their own apps, so no other app can see them. GarageTracker works with GPS trackers (any that speak the Traccar/OsmAnd format) and with cheap Bluetooth key finders, often sold as \"iTag\".")
-                .font(.rounded(14))
+                .font(.rounded(11))
                 .foregroundStyle(.secondary)
         }
         .card()
@@ -598,7 +598,7 @@ struct TrackItemChooser: View {
     enum Mode { case gps, tag }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             switch mode {
             case .gps?: gps
             case .tag?: TagPairing(item: item) { done() }
@@ -609,7 +609,7 @@ struct TrackItemChooser: View {
     }
 
     private var choices: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             Text("How will you keep track of it?").font(.hubTitle)
             if app.isConnected || app.isDemo {
                 option("GPS tracker", "A small tracker with its own SIM. Its spot updates by itself, anywhere.", "antenna.radiowaves.left.and.right") {
@@ -641,15 +641,15 @@ struct TrackItemChooser: View {
     }
 
     private var gps: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             Text("Set up the tracker").font(.hubTitle)
             if let setup {
                 Text("In the tracker's app or setup text messages, set it to send to this server, with this ID:")
-                    .font(.rounded(16)).foregroundStyle(.secondary)
+                    .font(.rounded(13)).foregroundStyle(.secondary)
                 copyRow("Server", setup.serverUrl)
                 copyRow("Device ID", setup.identifier)
                 Text("Most trackers call this \"OsmAnd\" or \"Traccar\" mode. Once it reports, \(item.name) shows on the map.")
-                    .font(.rounded(14)).foregroundStyle(.secondary)
+                    .font(.rounded(11)).foregroundStyle(.secondary)
             } else {
                 ProgressView()
             }
@@ -659,7 +659,7 @@ struct TrackItemChooser: View {
 
     private func copyRow(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.rounded(13, .semibold)).foregroundStyle(.secondary)
+            Text(label).font(.rounded(11, .semibold)).foregroundStyle(.secondary)
             HStack {
                 Text(value).font(.system(.body, design: .monospaced)).textSelection(.enabled).lineLimit(2)
                 Spacer()
@@ -676,15 +676,15 @@ struct TrackItemChooser: View {
 
     private func option(_ title: String, _ detail: String, _ symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 14) {
+            HStack(spacing: 10) {
                 Image(systemName: symbol)
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(Color.brand)
-                    .frame(width: 50, height: 50)
+                    .frame(width: 41, height: 41)
                     .background(Color.brand.opacity(0.14), in: Circle())
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.rounded(17, .bold))
-                    Text(detail).font(.rounded(14)).foregroundStyle(.secondary)
+                    Text(title).font(.rounded(14, .bold))
+                    Text(detail).font(.rounded(11)).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").foregroundStyle(.tertiary)
@@ -702,10 +702,10 @@ struct TagPairing: View {
     private var tags: TagManager { TagManager.shared }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             Text("Find your key finder").font(.hubTitle)
             Text("Press the button on the tag so it wakes up, and hold it near your phone. The closest ones are at the top.")
-                .font(.rounded(16)).foregroundStyle(.secondary)
+                .font(.rounded(13)).foregroundStyle(.secondary)
             switch tags.state {
             case .off: Label("Bluetooth is off. Turn it on in Control Center.", systemImage: "exclamationmark.triangle").foregroundStyle(Color.brandDeep)
             case .unauthorized: Label("Bluetooth isn't allowed for GarageTracker. Turn it on in iPhone Settings.", systemImage: "exclamationmark.triangle").foregroundStyle(Color.brandDeep)
@@ -714,19 +714,19 @@ struct TagPairing: View {
             if tags.found.isEmpty {
                 HStack(spacing: 10) {
                     ProgressView()
-                    Text("Looking…").font(.rounded(15)).foregroundStyle(.secondary)
+                    Text("Looking…").font(.rounded(12)).foregroundStyle(.secondary)
                 }
             }
             ForEach(tags.found) { tag in
                 HStack(spacing: 12) {
                     Image(systemName: "dot.radiowaves.left.and.right")
                         .foregroundStyle(Color.brand)
-                        .frame(width: 40, height: 40)
+                        .frame(width: 33, height: 33)
                         .background(Color.brand.opacity(0.14), in: Circle())
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(tag.name).font(.rounded(16, .bold))
+                        Text(tag.name).font(.rounded(13, .bold))
                         Text(tag.rssi > -60 ? "Very close" : tag.rssi > -75 ? "Close" : "Further away")
-                            .font(.rounded(13)).foregroundStyle(.secondary)
+                            .font(.rounded(11)).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button("Beep") { tags.ring(tag.id) }
@@ -764,31 +764,31 @@ struct ItemDetailView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 14) {
+                VStack(spacing: 10) {
                     if let spot = current.coordinate {
                         Map(initialPosition: .region(MKCoordinateRegion(center: spot, latitudinalMeters: 500, longitudinalMeters: 500))) {
                             Annotation(current.name, coordinate: spot) {
                                 Image(systemName: current.symbol)
                                     .foregroundStyle(.white)
-                                    .frame(width: 40, height: 40)
+                                    .frame(width: 33, height: 33)
                                     .background(Color.brandDeep, in: Circle())
                                     .overlay(Circle().stroke(.white, lineWidth: 3))
                             }
                         }
-                        .frame(height: 220)
+                        .frame(height: 180)
                         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         Text(current.name).font(.hubTitle)
                         Text(current.seenAt.map { "Last seen \(Format.ago($0))" } ?? "No location yet")
-                            .font(.rounded(16)).foregroundStyle(.secondary)
+                            .font(.rounded(13)).foregroundStyle(.secondary)
                         if let battery = current.batteryPct {
                             Label("Tracker battery \(Int(battery))%", systemImage: "battery.50percent")
-                                .font(.rounded(15)).foregroundStyle(.secondary)
+                                .font(.rounded(12)).foregroundStyle(.secondary)
                         }
                         if current.hasTracker {
                             Label("GPS tracker", systemImage: "antenna.radiowaves.left.and.right")
-                                .font(.rounded(15)).foregroundStyle(.secondary)
+                                .font(.rounded(12)).foregroundStyle(.secondary)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -803,7 +803,7 @@ struct ItemDetailView: View {
                             }
                             .buttonStyle(.pill(.brand))
                             Text(tags.inRange.contains(tag) ? "In range" : "Out of range")
-                                .font(.rounded(14, .semibold))
+                                .font(.rounded(11, .semibold))
                                 .foregroundStyle(tags.inRange.contains(tag) ? Color.brand : .secondary)
                                 .frame(width: 110)
                         }
@@ -832,17 +832,17 @@ struct ItemDetailView: View {
                     }
 
                     Button("Change how it's tracked") { showTracking = true }
-                        .font(.rounded(16, .semibold))
+                        .font(.rounded(13, .semibold))
                     if tags.tag(for: item.id) != nil {
                         Button("Unlink the Bluetooth tag") { tags.unlink(itemId: item.id) }
-                            .font(.rounded(15))
+                            .font(.rounded(12))
                     }
                     if let error { Text(error).foregroundStyle(.red).font(.footnote) }
                     Button("Remove \(current.name)", role: .destructive) { confirmDelete = true }
-                        .font(.rounded(16, .semibold))
+                        .font(.rounded(13, .semibold))
                         .padding(.top, 8)
                 }
-                .padding(20)
+                .padding(16)
             }
             .background(Color.hubBackground)
             .navigationBarTitleDisplayMode(.inline)
@@ -851,7 +851,7 @@ struct ItemDetailView: View {
             }
             .sheet(isPresented: $showTracking) {
                 ScrollView {
-                    TrackItemChooser(item: current) { showTracking = false }.padding(20)
+                    TrackItemChooser(item: current) { showTracking = false }.padding(16)
                 }
                 .background(Color.hubBackground)
             }

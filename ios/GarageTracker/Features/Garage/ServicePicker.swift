@@ -31,10 +31,10 @@ struct LogServiceSheet: View {
 
     private var picker: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
                     VehicleGlyph(type: car.vehicleType).frame(width: 24, height: 18).foregroundStyle(Color.brand)
-                    Text(car.title).font(.rounded(15, .bold)).foregroundStyle(.secondary)
+                    Text(car.title).font(.rounded(12, .bold)).foregroundStyle(.secondary)
                 }
                 .padding(.top, 18)
                 Text("What did you do?").font(.hubTitle)
@@ -43,7 +43,7 @@ struct LogServiceSheet: View {
                     TextField("Search, like brakes or wipers", text: $search)
                         .onTapGesture { withAnimation { detent = .large } }
                 }
-                .padding(12)
+                .padding(10)
                 .background(Color.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
@@ -64,7 +64,7 @@ struct LogServiceSheet: View {
                     }
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 16)
             .padding(.bottom, 30)
         }
         .background(Color.hubBackground)
@@ -77,16 +77,16 @@ struct LogServiceSheet: View {
                 // Just the icon, big, on the tile (no circle behind it).
                 GTIcon(name: custom, symbol: symbol, size: 40)
                     .foregroundStyle(color)
-                    .frame(width: 58, height: 58)
+                    .frame(width: 48, height: 48)
                 Text(name)
-                    .font(.rounded(13, .bold))
+                    .font(.rounded(11, .bold))
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .minimumScaleFactor(0.85)
                     .frame(height: 34, alignment: .top)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
+            .padding(.vertical, 11)
             .padding(.horizontal, 6)
             .background(Color.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .shadow(color: .black.opacity(0.05), radius: 5, y: 2)

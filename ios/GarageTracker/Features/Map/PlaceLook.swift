@@ -152,26 +152,26 @@ struct PlaceLookPicker: View {
                     .allowsHitTesting(false)
                 preview.scaleEffect(1)
             }
-            .frame(height: 210)
+            .frame(height: 172)
             .overlay(alignment: .topLeading) {
                 Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.system(size: 16, weight: .bold))
-                        .frame(width: 40, height: 40).background(.regularMaterial, in: Circle())
+                    Image(systemName: "xmark").font(.system(size: 13, weight: .bold))
+                        .frame(width: 33, height: 33).background(.regularMaterial, in: Circle())
                 }
                 .buttonStyle(.plain)
-                .padding(14)
+                .padding(11)
             }
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("Choose how \(place.name) looks").font(.sentient(28, .bold))
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Choose how \(place.name) looks").font(.sentient(23, .bold))
                     let options = PlaceLook.groups.first { $0.id == group }?.options ?? []
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
                         if group == "Mine" {
                             PhotosPicker(selection: $pickedPhoto, matching: .images) {
                                 VStack(spacing: 8) {
-                                    Image(systemName: "photo.on.rectangle.angled").font(.system(size: 30))
-                                    Text("Your photo").font(.rounded(13, .bold))
+                                    Image(systemName: "photo.on.rectangle.angled").font(.system(size: 25))
+                                    Text("Your photo").font(.rounded(11, .bold))
                                 }
                                 .frame(maxWidth: .infinity, minHeight: 96)
                                 .background(Color.chip, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -205,7 +205,7 @@ struct PlaceLookPicker: View {
                     .buttonStyle(.pill(.strong))
                     .disabled(choice.isEmpty)
                 }
-                .padding(20)
+                .padding(16)
             }
         }
         .background(Color.hubBackground)
@@ -237,11 +237,11 @@ struct PlaceLookPicker: View {
     @ViewBuilder private var preview: some View {
         if choice == "photo", let photo {
             Image(uiImage: photo).resizable().scaledToFill()
-                .frame(width: 96, height: 96).clipShape(Circle())
+                .frame(width: 79, height: 79).clipShape(Circle())
                 .overlay(Circle().stroke(.white, lineWidth: 4))
                 .shadow(radius: 6)
         } else if choice.hasPrefix("placeart-") {
-            Image(choice).resizable().scaledToFit().frame(width: 150, height: 150).shadow(radius: 6)
+            Image(choice).resizable().scaledToFit().frame(width: 123, height: 123).shadow(radius: 6)
         } else if let option = PlaceLook.allOptions.first(where: { $0.id == choice }) {
             PlaceIconBadge(option: option, size: 96).shadow(radius: 6)
         }
@@ -250,7 +250,7 @@ struct PlaceLookPicker: View {
     private func groupButton(_ id: String, _ symbol: String) -> some View {
         Button { withAnimation(.snappy) { group = id } } label: {
             Image(systemName: symbol)
-                .font(.system(size: 18, weight: .semibold))
+                .font(.system(size: 15, weight: .semibold))
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .foregroundStyle(group == id ? Color.onStrong : .primary)
                 .background(group == id ? Color.strong : Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))

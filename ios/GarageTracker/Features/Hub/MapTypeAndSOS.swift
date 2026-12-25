@@ -40,8 +40,8 @@ struct MapTypeSheet: View {
         VStack(spacing: 0) {
             SheetHeader(title: "Map") { dismiss() }
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("Map type").font(.rounded(20, .heavy))
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Map type").font(.rounded(16, .bold))
                     HStack(spacing: 12) {
                         ForEach(MapLook.allCases) { option in
                             Button {
@@ -50,14 +50,14 @@ struct MapTypeSheet: View {
                                 VStack(spacing: 8) {
                                     preview(option)
                                         .allowsHitTesting(false)
-                                        .frame(height: 92)
+                                        .frame(height: 75)
                                         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                                         .overlay(
                                             RoundedRectangle(cornerRadius: 18, style: .continuous)
                                                 .stroke(look == option.rawValue ? Color.brand : .clear, lineWidth: 3)
                                         )
                                     Text(option.title)
-                                        .font(.rounded(15, look == option.rawValue ? .bold : .medium))
+                                        .font(.rounded(12, look == option.rawValue ? .bold : .medium))
                                         .foregroundStyle(look == option.rawValue ? Color.brand : .primary)
                                 }
                                 .contentShape(Rectangle())
@@ -66,7 +66,7 @@ struct MapTypeSheet: View {
                             .accessibilityAddTraits(look == option.rawValue ? .isSelected : [])
                         }
                     }
-                    Text("On the map").font(.rounded(20, .heavy)).padding(.top, 6)
+                    Text("On the map").font(.rounded(16, .bold)).padding(.top, 6)
                     VStack(spacing: 0) {
                         toggle("Places", "mappin.circle.fill", $showPlaces)
                         Divider().padding(.leading, 54)
@@ -78,7 +78,7 @@ struct MapTypeSheet: View {
                     }
                     .background(Color.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 }
-                .padding(20)
+                .padding(16)
             }
         }
         .background(Color.hubBackground)
@@ -93,15 +93,15 @@ struct MapTypeSheet: View {
 
     private func toggle(_ title: String, _ symbol: String, _ value: Binding<Bool>) -> some View {
         Toggle(isOn: value) {
-            HStack(spacing: 14) {
+            HStack(spacing: 10) {
                 Image(systemName: symbol)
                     .foregroundStyle(Color.brand)
                     .frame(width: 26)
-                Text(title).font(.rounded(17, .semibold))
+                Text(title).font(.rounded(14, .semibold))
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 13)
+        .padding(.vertical, 10)
     }
 }
 
@@ -132,21 +132,21 @@ struct SOSIntroView: View {
             } else {
                 TabView(selection: $page) {
                     ForEach(pages.indices, id: \.self) { i in
-                        VStack(spacing: 22) {
+                        VStack(spacing: 16) {
                             Spacer()
                             ZStack {
-                                Circle().fill(Color.red.opacity(0.12)).frame(width: 190, height: 190)
-                                Circle().fill(Color.red.gradient).frame(width: 120, height: 120)
+                                Circle().fill(Color.red.opacity(0.12)).frame(width: 156, height: 156)
+                                Circle().fill(Color.red.gradient).frame(width: 98, height: 98)
                                 Image(systemName: pages[i].0)
-                                    .font(.system(size: 50, weight: .bold))
+                                    .font(.system(size: 41, weight: .bold))
                                     .foregroundStyle(.white)
                             }
                             Text(pages[i].1).font(.hubTitle).multilineTextAlignment(.center)
                             Text(pages[i].2)
-                                .font(.rounded(17))
+                                .font(.rounded(14))
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
-                                .padding(.horizontal, 28)
+                                .padding(.horizontal, 23)
                             Spacer()
                         }
                         .tag(i)
@@ -165,26 +165,26 @@ struct SOSIntroView: View {
                         introSeen = true
                         dismiss()
                     }
-                    .font(.rounded(16, .semibold))
+                    .font(.rounded(13, .semibold))
                 }
-                .padding(20)
+                .padding(16)
             }
         }
         .background(Color.hubBackground)
     }
 
     private var practice: some View {
-        VStack(spacing: 22) {
+        VStack(spacing: 16) {
             Spacer()
             Text(practiceDone ? "That's it!" : "Practice")
                 .font(.hubTitle)
             Text(practiceDone
                 ? "In a real emergency your family would get an alert with your location now. Nothing was sent: this was only practice."
                 : "Tap the button. This is only practice: nothing is sent.")
-                .font(.rounded(17))
+                .font(.rounded(14))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 28)
+                .padding(.horizontal, 23)
             SOSButton(sending: false) {
                 withAnimation { practiceDone = true }
             }
@@ -195,7 +195,7 @@ struct SOSIntroView: View {
                 dismiss()
             }
             .buttonStyle(.pill(.strong))
-            .padding(20)
+            .padding(16)
         }
     }
 }

@@ -85,7 +85,7 @@ struct StatusTag: View {
 
     var body: some View {
         Text(status.label.uppercased())
-            .font(.rounded(11, .heavy))
+            .font(.rounded(9, .bold))
             .tracking(0.6)
             .foregroundStyle(status == .good ? Color.brand : .white)
             .padding(.horizontal, 9)
@@ -105,7 +105,7 @@ struct InfoChip: View {
             if let symbol { Image(systemName: symbol) }
             Text(text)
         }
-        .font(.rounded(12, .bold))
+        .font(.rounded(10, .bold))
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .foregroundStyle(onDark ? Color.white : .primary)
@@ -125,18 +125,18 @@ struct GarageTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(title).font(.rounded(15, .semibold)).foregroundStyle(.secondary)
+                Text(title).font(.rounded(12, .semibold)).foregroundStyle(.secondary)
                 Spacer()
                 GTIcon(name: "tile-\(title.lowercased().replacingOccurrences(of: " ", with: "_"))", symbol: symbol, size: 17).foregroundStyle(color)
             }
-            Text(value).font(.rounded(26, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
-            Text(detail).font(.rounded(13)).foregroundStyle(.secondary).lineLimit(1)
+            Text(value).font(.rounded(21, .bold)).lineLimit(1).minimumScaleFactor(0.6)
+            Text(detail).font(.rounded(11)).foregroundStyle(.secondary).lineLimit(1)
         }
         .card(padding: 14, radius: 22)
         .overlay(alignment: .bottomTrailing) {
             if badge > 0 {
                 Text("\(badge)")
-                    .font(.rounded(13, .heavy))
+                    .font(.rounded(11, .bold))
                     .foregroundStyle(.white)
                     .frame(minWidth: 26, minHeight: 26)
                     .background(Color.red, in: Circle())
@@ -154,10 +154,10 @@ struct CardHeader: View {
 
     var body: some View {
         HStack {
-            Text(title).font(.rounded(20, .heavy))
+            Text(title).font(.rounded(16, .bold))
             Spacer()
             if let action, let tap {
-                Button(action, action: tap).font(.rounded(15, .bold))
+                Button(action, action: tap).font(.rounded(12, .bold))
             }
         }
         .padding(.top, 6)
@@ -168,11 +168,11 @@ struct CardHeader: View {
 struct BigNumber: View {
     let value: String
     let unit: String
-    var size: CGFloat = 32
+    var size: CGFloat = 26
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(value).font(.rounded(size, .heavy)).monospacedDigit()
+            Text(value).font(.rounded(size, .semibold)).monospacedDigit()
             Text(unit).font(.rounded(size * 0.5, .semibold)).foregroundStyle(.secondary)
         }
     }
@@ -273,12 +273,12 @@ struct OdometerField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.rounded(14, .semibold)).foregroundStyle(.secondary)
+            Text(label).font(.rounded(11, .semibold)).foregroundStyle(.secondary)
             HStack(spacing: 10) {
                 TextField("0", text: $text)
-                    .font(.rounded(20, .semibold))
+                    .font(.rounded(16, .semibold))
                     .keyboardType(.decimalPad)
-                Text(Units.distanceUnit).font(.rounded(15, .semibold)).foregroundStyle(.secondary)
+                Text(Units.distanceUnit).font(.rounded(12, .semibold)).foregroundStyle(.secondary)
                 if CameraPicker.isAvailable {
                     Button {
                         camera = true
@@ -288,12 +288,12 @@ struct OdometerField: View {
                     .accessibilityLabel("Read the odometer from a photo")
                 }
             }
-            .padding(14)
+            .padding(11)
             .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             if let note {
-                Text(note).font(.rounded(13)).foregroundStyle(.secondary)
+                Text(note).font(.rounded(11)).foregroundStyle(.secondary)
             } else if let latest, latest > 0 {
-                Text("Latest reading: \(Units.number(latest)) \(Units.distanceUnit)").font(.rounded(13)).foregroundStyle(.secondary)
+                Text("Latest reading: \(Units.number(latest)) \(Units.distanceUnit)").font(.rounded(11)).foregroundStyle(.secondary)
             }
         }
         .fullScreenCover(isPresented: $camera) {
@@ -327,14 +327,14 @@ struct CardField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.rounded(14, .semibold)).foregroundStyle(.secondary)
+            Text(label).font(.rounded(11, .semibold)).foregroundStyle(.secondary)
             HStack {
                 TextField(prompt, text: $text, axis: keyboard == .default ? .vertical : .horizontal)
-                    .font(.rounded(17))
+                    .font(.rounded(14))
                     .keyboardType(keyboard)
-                if let unit { Text(unit).font(.rounded(15, .semibold)).foregroundStyle(.secondary) }
+                if let unit { Text(unit).font(.rounded(12, .semibold)).foregroundStyle(.secondary) }
             }
-            .padding(14)
+            .padding(11)
             .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
     }

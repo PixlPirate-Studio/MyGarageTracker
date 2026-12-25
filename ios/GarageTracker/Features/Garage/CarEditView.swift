@@ -115,7 +115,7 @@ struct CarEditView: View {
                         if let photo, let image = UIImage(data: photo) {
                             Color.clear
                                 .frame(maxWidth: .infinity)
-                                .frame(height: 160)
+                                .frame(height: 131)
                                 .overlay { Image(uiImage: image).resizable().scaledToFill() }
                                 .clipShape(RoundedRectangle(cornerRadius: 12))
                         } else {

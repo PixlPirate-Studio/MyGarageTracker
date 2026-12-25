@@ -266,25 +266,25 @@ struct SOSButton: View {
         ZStack {
             Circle()
                 .fill(Color.red.gradient)
-                .frame(width: 150, height: 150)
+                .frame(width: 123, height: 123)
                 .shadow(color: .red.opacity(0.4), radius: holding ? 24 : 8)
             Circle()
                 .trim(from: 0, to: holding ? 1 : 0)
                 .stroke(.white, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-                .frame(width: 138, height: 138)
+                .frame(width: 113, height: 113)
                 .animation(holding ? .linear(duration: 3) : .easeOut(duration: 0.2), value: holding)
             if sending {
                 ProgressView().tint(.white).controlSize(.large)
             } else {
                 VStack(spacing: 2) {
-                    Text("SOS").font(.system(size: 40, weight: .heavy))
+                    Text("SOS").font(.system(size: 33, weight: .bold))
                     Text("Tap").font(.caption.weight(.semibold))
                 }
                 .foregroundStyle(.white)
             }
         }
-        .padding(.vertical, 12)
+        .padding(.vertical, 10)
         .onTapGesture { action() }
         .accessibilityElement()
         .accessibilityLabel("SOS")
@@ -302,10 +302,10 @@ struct CrashAlertView: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let started = app.safety.crashAt ?? context.date
             let left = max(0, Int(SafetyCenter.crashWait - context.date.timeIntervalSince(started)))
-            VStack(spacing: 24) {
+            VStack(spacing: 18) {
                 Spacer()
                 Image(systemName: "car.side.rear.and.collision.and.car.side.front")
-                    .font(.system(size: 64))
+                    .font(.system(size: 52))
                     .foregroundStyle(.white)
                 Text("Were you in a crash?")
                     .font(.largeTitle.bold())
@@ -336,7 +336,7 @@ struct CrashAlertView: View {
                 }
                 .padding(.bottom, 24)
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 20)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.red.gradient)
         }

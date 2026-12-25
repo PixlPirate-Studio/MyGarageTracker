@@ -19,17 +19,17 @@ struct ExportSheet: View {
     private var modCount: Int { car.sortedServices.filter { $0.catalog.category == "mod" }.count }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            HStack(spacing: 14) {
+        VStack(alignment: .leading, spacing: 15) {
+            HStack(spacing: 10) {
                 Image(systemName: format == .pdf ? "doc.richtext.fill" : "tablecells.fill")
-                    .font(.system(size: 26, weight: .semibold))
+                    .font(.system(size: 21, weight: .semibold))
                     .foregroundStyle(accent)
-                    .frame(width: 58, height: 58)
+                    .frame(width: 48, height: 48)
                     .background(accent.opacity(0.18), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .contentTransition(.symbolEffect(.replace))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Export records").font(.sentient(28, .bold))
-                    Text(car.subtitle ?? car.title).font(.rounded(16)).foregroundStyle(.secondary)
+                    Text("Export records").font(.sentient(23, .bold))
+                    Text(car.subtitle ?? car.title).font(.rounded(13)).foregroundStyle(.secondary)
                 }
             }
             .padding(.top, 26)
@@ -40,7 +40,7 @@ struct ExportSheet: View {
                         withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { format = option }
                     } label: {
                         Text(option.rawValue)
-                            .font(.rounded(17, .bold))
+                            .font(.rounded(14, .bold))
                             .foregroundStyle(format == option ? Color.white : .primary)
                             .frame(maxWidth: .infinity, minHeight: 48)
                             .background {
@@ -58,7 +58,7 @@ struct ExportSheet: View {
             if let file {
                 ShareLink(item: file) {
                     Label(format == .pdf ? "Export PDF" : "Export CSV", systemImage: "square.and.arrow.up")
-                        .font(.rounded(18, .bold))
+                        .font(.rounded(15, .bold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, minHeight: 58)
                         .background(accent, in: Capsule())
@@ -67,7 +67,7 @@ struct ExportSheet: View {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 58)
             }
         }
-        .padding(.horizontal, 22)
+        .padding(.horizontal, 18)
         .padding(.bottom, 12)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
@@ -79,14 +79,14 @@ struct ExportSheet: View {
     }
 
     private var pdfOptions: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text("INCLUDE").font(.rounded(13, .heavy)).tracking(1.2).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 14) {
+            Text("INCLUDE").font(.rounded(11, .bold)).tracking(1.2).foregroundStyle(.secondary)
             HStack(spacing: 10) {
                 includeTile(.services, "Services", "wrench.adjustable.fill", serviceCount)
                 includeTile(.mods, "Mods", "wand.and.stars", modCount)
                 includeTile(.both, "Both", "square.stack.3d.up.fill", serviceCount + modCount)
             }
-            Text("CONTENT").font(.rounded(13, .heavy)).tracking(1.2).foregroundStyle(.secondary)
+            Text("CONTENT").font(.rounded(11, .bold)).tracking(1.2).foregroundStyle(.secondary)
             VStack(spacing: 0) {
                 toggle("Show prices", "Costs, part prices and totals", "dollarsign.circle", $options.prices)
                 Divider().padding(.leading, 56)
@@ -105,13 +105,13 @@ struct ExportSheet: View {
     private var csvInfo: some View {
         let count = car.sortedFuelings.count
         return VStack(alignment: .leading, spacing: 12) {
-            Text("WHAT'S IN IT").font(.rounded(13, .heavy)).tracking(1.2).foregroundStyle(.secondary)
+            Text("WHAT'S IN IT").font(.rounded(11, .bold)).tracking(1.2).foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 10) {
-                Label("\(count) fill-up\(count == 1 ? "" : "s")", systemImage: "fuelpump.fill").font(.rounded(18, .bold))
+                Label("\(count) fill-up\(count == 1 ? "" : "s")", systemImage: "fuelpump.fill").font(.rounded(15, .bold))
                 Text("Date, odometer, amount, price, total, grade, full or partial, station, address and notes. Opens in Numbers, Excel or Google Sheets.")
-                    .font(.rounded(15)).foregroundStyle(.secondary)
+                    .font(.rounded(12)).foregroundStyle(.secondary)
             }
-            .padding(18)
+            .padding(15)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
@@ -123,12 +123,12 @@ struct ExportSheet: View {
             withAnimation(.snappy) { options.include = value }
         } label: {
             VStack(spacing: 8) {
-                Image(systemName: symbol).font(.system(size: 24, weight: .semibold)).foregroundStyle(on ? accent : .secondary)
-                Text(title).font(.rounded(16, .bold))
-                Text("\(count) entr\(count == 1 ? "y" : "ies")").font(.rounded(13)).foregroundStyle(.secondary)
+                Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).foregroundStyle(on ? accent : .secondary)
+                Text(title).font(.rounded(13, .bold))
+                Text("\(count) entr\(count == 1 ? "y" : "ies")").font(.rounded(11)).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
+            .padding(.vertical, 13)
             .background(on ? accent.opacity(0.15) : Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(on ? accent : .clear, lineWidth: 1.5))
         }
@@ -137,17 +137,17 @@ struct ExportSheet: View {
 
     private func toggle(_ title: String, _ detail: String, _ symbol: String, _ value: Binding<Bool>) -> some View {
         Toggle(isOn: value) {
-            HStack(spacing: 14) {
-                Image(systemName: symbol).font(.system(size: 20)).foregroundStyle(accent).frame(width: 28)
+            HStack(spacing: 10) {
+                Image(systemName: symbol).font(.system(size: 16)).foregroundStyle(accent).frame(width: 28)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.rounded(17, .semibold))
-                    Text(detail).font(.rounded(13)).foregroundStyle(.secondary)
+                    Text(title).font(.rounded(14, .semibold))
+                    Text(detail).font(.rounded(11)).foregroundStyle(.secondary)
                 }
             }
         }
         .tint(accent)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 11)
+        .padding(.vertical, 10)
     }
 
     static func fuelCSV(_ car: Car) -> URL? {

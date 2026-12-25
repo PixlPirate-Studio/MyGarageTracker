@@ -6,17 +6,17 @@ struct TileLabelStyle: LabelStyle {
     var tint: Color = .brand
 
     func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 10) {
             configuration.icon
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.white)
-                .frame(width: 32, height: 32)
+                .frame(width: 26, height: 26)
                 .background(
                     LinearGradient(colors: [tint.opacity(0.85), tint], startPoint: .top, endPoint: .bottom),
                     in: RoundedRectangle(cornerRadius: 9, style: .continuous)
                 )
             configuration.title
-                .font(.rounded(17, .medium))
+                .font(.rounded(14, .medium))
         }
     }
 }
@@ -44,21 +44,21 @@ struct SettingSwitchRow: View {
 
     var body: some View {
         Toggle(isOn: $isOn) {
-            HStack(alignment: .center, spacing: 14) {
+            HStack(alignment: .center, spacing: 10) {
                 Image(systemName: symbol)
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(tint)
-                    .frame(width: 44, height: 44)
+                    .frame(width: 36, height: 36)
                     .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.rounded(17, .bold))
-                    Text(detail).font(.rounded(14)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(title).font(.rounded(14, .bold))
+                    Text(detail).font(.rounded(11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
         .tint(.brand)
-        .padding(.vertical, 12)
-        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .padding(.horizontal, 13)
     }
 }
 
@@ -69,7 +69,7 @@ struct SettingsCard<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.sentient(22, .bold)).padding(.leading, 6)
+            Text(title).font(.sentient(18, .bold)).padding(.leading, 6)
             VStack(spacing: 0) {
                 content()
             }

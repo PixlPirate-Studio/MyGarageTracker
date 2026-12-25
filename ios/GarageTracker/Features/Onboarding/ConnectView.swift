@@ -179,9 +179,9 @@ struct PairConfirmView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 20) {
+            VStack(spacing: 15) {
                 Image(systemName: "qrcode")
-                    .font(.system(size: 56))
+                    .font(.system(size: 46))
                     .foregroundStyle(Color.brand)
                     .padding(.top, 32)
                 Text("Sign in to your server?")
@@ -217,7 +217,7 @@ struct PairConfirmView: View {
                 Button("Cancel") { dismiss() }
                     .padding(.bottom)
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 20)
         }
         .presentationDetents([.medium])
     }

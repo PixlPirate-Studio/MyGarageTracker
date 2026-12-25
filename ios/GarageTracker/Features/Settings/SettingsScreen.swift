@@ -105,7 +105,7 @@ struct SettingsScreen: View {
                             } label: {
                                 HStack(spacing: 4) {
                                     Text(current?.name ?? "Your family").font(.rounded(15, .bold))
-                                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .heavy))
+                                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
                                 }
                                 .foregroundStyle(.primary)
                             }
@@ -174,7 +174,7 @@ struct SettingsRow: View {
     var chevron = true
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 10) {
             Image(systemName: symbol)
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(tint)
@@ -203,21 +203,21 @@ struct AccountSettingsView: View {
     var body: some View {
         Form {
             Section {
-                HStack(spacing: 14) {
+                HStack(spacing: 10) {
                     if let profile = app.profile {
                         PersonAvatar(
                             driver: Driver(userId: profile.userId, name: profile.name, avatarUrl: profile.avatarUrl, markerColor: nil, seenAt: nil),
                             size: 58
                         )
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(profile.name).font(.rounded(16, .heavy))
+                            Text(profile.name).font(.rounded(16, .bold))
                             if app.isDemo {
                                 Text("Demo: made-up people and places").font(.subheadline).foregroundStyle(.secondary)
                             }
                         }
                     } else {
                         Image(systemName: "person.crop.circle.fill").font(.system(size: 34)).foregroundStyle(Color.brand)
-                        Text("You").font(.rounded(16, .heavy))
+                        Text("You").font(.rounded(16, .bold))
                     }
                 }
                 .padding(.vertical, 4)

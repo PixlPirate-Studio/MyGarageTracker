@@ -430,7 +430,7 @@ struct InviteCodeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 18) {
+                VStack(spacing: 14) {
                     Text("Invite \(invite.name)")
                         .font(.title2.bold())
                     if let link = app.inviteLink(invite), let qr = QRCode.image(for: link.absoluteString) {
@@ -438,8 +438,8 @@ struct InviteCodeView: View {
                             .interpolation(.none)
                             .resizable()
                             .scaledToFit()
-                            .frame(width: 240, height: 240)
-                            .padding(14)
+                            .frame(width: 197, height: 197)
+                            .padding(11)
                             .background(.white, in: RoundedRectangle(cornerRadius: 18))
                             .accessibilityLabel("QR code to join")
                         VStack(alignment: .leading, spacing: 10) {
@@ -617,7 +617,7 @@ struct PlaceEditView: View {
                         .offset(y: -14)
                         .allowsHitTesting(false)
                 }
-                .frame(height: 300)
+                .frame(height: 246)
                 .listRowInsets(EdgeInsets())
                 Picker("Size", selection: $place.radiusM) {
                     ForEach(Self.sizes, id: \.self) { meters in
@@ -756,7 +756,7 @@ struct DaysPicker: View {
                 } label: {
                     Text(Weekdays.short[index])
                         .font(.subheadline.weight(.semibold))
-                        .frame(width: 34, height: 34)
+                        .frame(width: 28, height: 28)
                         .background(Circle().fill(on ? Color.accentColor : Color.secondary.opacity(0.15)))
                         .foregroundStyle(on ? .white : .primary)
                 }

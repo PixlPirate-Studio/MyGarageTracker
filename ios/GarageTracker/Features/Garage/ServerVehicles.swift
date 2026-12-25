@@ -13,7 +13,7 @@ struct VehicleCard: View {
             ZStack(alignment: .bottomLeading) {
                 Color.clear
                     .frame(maxWidth: .infinity)
-                    .frame(height: 170)
+                    .frame(height: 139)
                     .overlay {
                 ServerImage(path: vehicle.mainPhotoUrl) {
                     LinearGradient(
@@ -23,7 +23,7 @@ struct VehicleCard: View {
                     )
                     .overlay(
                         VehicleGlyph(type: vehicle.vehicleType)
-                            .frame(width: 110, height: 85)
+                            .frame(width: 90, height: 70)
                             .foregroundStyle(.white.opacity(0.85))
                     )
                 }
@@ -31,7 +31,7 @@ struct VehicleCard: View {
                     .clipped()
 
                 LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
-                    .frame(height: 170)
+                    .frame(height: 139)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(vehicle.title).font(.title3.bold()).foregroundStyle(.white)
@@ -39,7 +39,7 @@ struct VehicleCard: View {
                         Text(subtitle).font(.subheadline).foregroundStyle(.white.opacity(0.85))
                     }
                 }
-                .padding(14)
+                .padding(11)
             }
             .overlay(alignment: .bottomTrailing) {
                 if let driver = app.driver(for: vehicle.vin) {
@@ -71,7 +71,7 @@ struct VehicleCard: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 11)
             .padding(.top, 34)
             .padding(.bottom, 14)
         }
@@ -109,7 +109,7 @@ struct VehicleDetailView: View {
                         ))) {
                             Marker(vehicle.title, image: vehicleAsset(vehicle.vehicleType), coordinate: position.coordinate)
                         }
-                        .frame(height: 200)
+                        .frame(height: 164)
                         .listRowInsets(EdgeInsets())
                         LabeledContent("Status", value: MapLabel.vehicleStatus(position))
                         LabeledContent("Updated", value: Format.ago(position.timestamp))

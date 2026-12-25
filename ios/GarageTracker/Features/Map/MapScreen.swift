@@ -379,7 +379,7 @@ struct MapScreen: View {
                 if sosIntroSeen { sosOpen = true } else { present(.sosIntro) }
             } label: {
                 Text("SOS")
-                    .font(.system(size: 9, weight: .black))
+                    .font(.system(size: 9, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 28, height: 28)
                     .background(Color.red, in: Circle())
@@ -764,7 +764,7 @@ struct PersonMarker: View {
                 }
             } else if inTrouble {
                 Label("SOS", systemImage: "exclamationmark.triangle.fill")
-                    .font(.rounded(11, .heavy)).foregroundStyle(.white)
+                    .font(.rounded(11, .bold)).foregroundStyle(.white)
                     .padding(.horizontal, 10).padding(.vertical, 6)
                     .background(Color.red, in: Capsule())
             }
@@ -801,7 +801,7 @@ struct DroppedPinCard: View {
     @State private var distance: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(title ?? "Dropped pin")

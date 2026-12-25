@@ -47,7 +47,7 @@ struct ServiceEditView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 14) {
                     if jobChosen { chosenHeader } else { whatCard }
                     whenCard
                     detailsCard
@@ -56,8 +56,8 @@ struct ServiceEditView: View {
                     if entry == nil && kind.hasSchedule {
                         Toggle(isOn: $remindNext) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Remind me next time").font(.rounded(17, .bold))
-                                Text(scheduleText).font(.rounded(14)).foregroundStyle(.secondary)
+                                Text("Remind me next time").font(.rounded(14, .bold))
+                                Text(scheduleText).font(.rounded(11)).foregroundStyle(.secondary)
                             }
                         }
                         .card()
@@ -67,7 +67,7 @@ struct ServiceEditView: View {
                         .disabled(needsName && customName.trimmingCharacters(in: .whitespaces).isEmpty)
                         .padding(.top, 4)
                 }
-                .padding(20)
+                .padding(16)
             }
             .background(Color.hubBackground)
             .navigationTitle(entry == nil ? "Log a service" : "Edit service")
@@ -78,7 +78,7 @@ struct ServiceEditView: View {
                 ToolbarItem(placement: .principal) {
                     HStack(spacing: 6) {
                         VehicleGlyph(type: car.vehicleType).frame(width: 22, height: 16)
-                        Text(car.title).font(.rounded(16, .bold)).lineLimit(1)
+                        Text(car.title).font(.rounded(13, .bold)).lineLimit(1)
                     }
                 }
             }
@@ -108,13 +108,13 @@ struct ServiceEditView: View {
 
     private var whatCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("WHAT").font(.rounded(12, .heavy)).tracking(1).foregroundStyle(.secondary)
+            Text("WHAT").font(.rounded(10, .bold)).tracking(1).foregroundStyle(.secondary)
             if showAll {
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                     TextField("Search, like brakes or wipers", text: $search)
                 }
-                .padding(12)
+                .padding(10)
                 .background(Color.chip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                     ForEach(ServiceCatalog.search(search)) { option in
@@ -124,7 +124,7 @@ struct ServiceEditView: View {
                         } label: {
                             VStack(spacing: 8) {
                                 KindIcon(kind: option, size: 40)
-                                Text(option.name).font(.rounded(13, .semibold)).multilineTextAlignment(.center).lineLimit(2)
+                                Text(option.name).font(.rounded(11, .semibold)).multilineTextAlignment(.center).lineLimit(2)
                             }
                             .frame(maxWidth: .infinity, minHeight: 92)
                             .padding(6)
@@ -140,8 +140,8 @@ struct ServiceEditView: View {
                             kind = option
                         } label: {
                             Label(option.name, systemImage: option.symbol)
-                                .font(.rounded(15, .semibold))
-                                .padding(.horizontal, 14)
+                                .font(.rounded(12, .semibold))
+                                .padding(.horizontal, 11)
                                 .padding(.vertical, 10)
                                 .foregroundStyle(kind == option ? Color.onStrong : .primary)
                                 .background(kind == option ? Color.strong : Color.chip, in: Capsule())
@@ -152,8 +152,8 @@ struct ServiceEditView: View {
                         withAnimation { showAll = true }
                     } label: {
                         Label("More", systemImage: "square.grid.2x2")
-                            .font(.rounded(15, .semibold))
-                            .padding(.horizontal, 14)
+                            .font(.rounded(12, .semibold))
+                            .padding(.horizontal, 11)
                             .padding(.vertical, 10)
                             .background(Color.chip, in: Capsule())
                     }
@@ -162,8 +162,8 @@ struct ServiceEditView: View {
             }
             if needsName {
                 TextField(kind.code == "modification" ? "What did you add? Like a lift kit" : "What was done?", text: $customName)
-                    .font(.rounded(17))
-                    .padding(12)
+                    .font(.rounded(14))
+                    .padding(10)
                     .background(Color.chip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
         }
@@ -172,18 +172,18 @@ struct ServiceEditView: View {
 
     private var chosenHeader: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 14) {
+            HStack(spacing: 10) {
                 GTIcon(name: "svc-\(kind.code)", symbol: kind.symbol, size: 34)
                     .foregroundStyle(kind.color)
                 Text(kind.name)
-                    .font(.sentient(30, .bold))
+                    .font(.sentient(25, .bold))
                     .lineLimit(2)
                     .minimumScaleFactor(0.7)
             }
             if needsName {
                 TextField(kind.code == "modification" ? "What did you add? Like a lift kit" : "What was done?", text: $customName)
-                    .font(.rounded(17))
-                    .padding(14)
+                    .font(.rounded(14))
+                    .padding(11)
                     .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
         }
@@ -198,7 +198,7 @@ struct ServiceEditView: View {
 
     private var whenCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("WHEN").font(.rounded(12, .heavy)).tracking(1).foregroundStyle(.secondary)
+            Text("WHEN").font(.rounded(10, .bold)).tracking(1).foregroundStyle(.secondary)
             HStack(spacing: 8) {
                 ForEach(When.allCases, id: \.self) { option in
                     ChipButton(selected: when == option) {
@@ -219,16 +219,16 @@ struct ServiceEditView: View {
     }
 
     private var detailsCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("DETAILS (OPTIONAL)").font(.rounded(12, .heavy)).tracking(1).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 10) {
+            Text("DETAILS (OPTIONAL)").font(.rounded(10, .bold)).tracking(1).foregroundStyle(.secondary)
             OdometerField(label: "Odometer", text: $odometer, latest: car.odometerKm > 0 ? Units.displayDistance(km: car.odometerKm) : nil)
             if itemized {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Parts and labor").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
+                    Text("Parts and labor").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
                     ForEach($items) { $item in
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(spacing: 8) {
-                                TextField("Item, like Oil filter", text: $item.name).font(.rounded(16))
+                                TextField("Item, like Oil filter", text: $item.name).font(.rounded(13))
                                 TextField("Qty", value: $item.quantity, format: .number).keyboardType(.decimalPad).frame(width: 44)
                                 TextField("Price", value: $item.unitPrice, format: .number.precision(.fractionLength(2))).keyboardType(.decimalPad).frame(width: 76)
                                 Button {
@@ -237,7 +237,7 @@ struct ServiceEditView: View {
                                 .buttonStyle(.plain)
                             }
                             TextField("Part number (optional)", text: Binding(get: { $item.wrappedValue.partNumber ?? "" }, set: { $item.wrappedValue.partNumber = $0.isEmpty ? nil : $0 }))
-                                .font(.rounded(13)).foregroundStyle(.secondary)
+                                .font(.rounded(11)).foregroundStyle(.secondary)
                                 .textInputAutocapitalization(.characters).autocorrectionDisabled()
                         }
                         .padding(10)
@@ -246,11 +246,11 @@ struct ServiceEditView: View {
                     Button {
                         items.append(.init(name: ""))
                     } label: { Label("Add a line", systemImage: "plus") }
-                    .font(.rounded(15, .bold))
+                    .font(.rounded(12, .bold))
                     HStack {
-                        Text("Total").font(.rounded(16, .bold))
+                        Text("Total").font(.rounded(13, .bold))
                         Spacer()
-                        Text(Units.money(items.reduce(0) { $0 + $1.total })).font(.rounded(17, .heavy))
+                        Text(Units.money(items.reduce(0) { $0 + $1.total })).font(.rounded(14, .bold))
                     }
                 }
             } else {
@@ -261,7 +261,7 @@ struct ServiceEditView: View {
                         items = [.init(name: kind.name, quantity: 1, unitPrice: parseNumber(cost) ?? 0)]
                     }
                 } label: { Label("Break it down: parts and labor", systemImage: "list.bullet.rectangle") }
-                .font(.rounded(15, .bold))
+                .font(.rounded(12, .bold))
             }
             CardField(label: "Notes", prompt: "Like 0W-20 full synthetic", text: $notes)
         }
@@ -270,15 +270,15 @@ struct ServiceEditView: View {
 
     private var whoCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("WHO DID IT").font(.rounded(12, .heavy)).tracking(1).foregroundStyle(.secondary)
+            Text("WHO DID IT").font(.rounded(10, .bold)).tracking(1).foregroundStyle(.secondary)
             HStack(spacing: 8) {
                 ChipButton(selected: !diy) { diy = false } label: { Label("A shop", systemImage: "building.2") }
                 ChipButton(selected: diy) { diy = true; shop = "" } label: { Label("I did it", systemImage: "person.fill") }
             }
             if !diy {
                 TextField("Shop name", text: $shop)
-                    .font(.rounded(17))
-                    .padding(12)
+                    .font(.rounded(14))
+                    .padding(10)
                     .background(Color.chip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 if !shops.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -288,8 +288,8 @@ struct ServiceEditView: View {
                                     shop = saved.name
                                 } label: {
                                     Label(saved.name, systemImage: saved.favorite ? "star.fill" : Shop.symbol(saved.kind))
-                                        .font(.rounded(14, .semibold))
-                                        .padding(.horizontal, 12)
+                                        .font(.rounded(11, .semibold))
+                                        .padding(.horizontal, 10)
                                         .padding(.vertical, 8)
                                         .background(shop == saved.name ? Color.brand.opacity(0.2) : Color.chip, in: Capsule())
                                 }
@@ -305,17 +305,17 @@ struct ServiceEditView: View {
 
     private var receiptCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("RECEIPT").font(.rounded(12, .heavy)).tracking(1).foregroundStyle(.secondary)
+            Text("RECEIPT").font(.rounded(10, .bold)).tracking(1).foregroundStyle(.secondary)
             if let receipt, let image = UIImage(data: receipt) {
-                HStack(spacing: 14) {
-                    Image(uiImage: image).resizable().scaledToFill().frame(width: 64, height: 84).clipShape(RoundedRectangle(cornerRadius: 10))
+                HStack(spacing: 10) {
+                    Image(uiImage: image).resizable().scaledToFill().frame(width: 52, height: 69).clipShape(RoundedRectangle(cornerRadius: 10))
                     VStack(alignment: .leading, spacing: 8) {
-                        if let scanNote { Text(scanNote).font(.rounded(13)).foregroundStyle(Color.brand) }
+                        if let scanNote { Text(scanNote).font(.rounded(11)).foregroundStyle(Color.brand) }
                         HStack {
                             Button("Scan again") { scanning = true }
                             Button("Remove", role: .destructive) { self.receipt = nil }
                         }
-                        .font(.rounded(15, .bold))
+                        .font(.rounded(12, .bold))
                     }
                 }
             } else {
@@ -330,8 +330,8 @@ struct ServiceEditView: View {
                 PhotosPicker(selection: $pickedPhoto, matching: .images) {
                     Label("Add a photo instead", systemImage: "photo.badge.plus")
                 }
-                .font(.rounded(15, .bold))
-                Text("Read on your phone: nothing leaves it.").font(.rounded(13)).foregroundStyle(.secondary)
+                .font(.rounded(12, .bold))
+                Text("Read on your phone: nothing leaves it.").font(.rounded(11)).foregroundStyle(.secondary)
             }
         }
         .card()
@@ -433,7 +433,7 @@ struct ServiceDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 14) {
+            VStack(spacing: 10) {
                 gauge
                 HStack(spacing: 12) {
                     GarageTile(title: "Cost", value: entry.total.map(moneyShort) ?? "-", detail: entry.diy ? "Did it yourself" : "", symbol: "dollarsign.circle.fill", color: Color.brandSky)
@@ -451,7 +451,7 @@ struct ServiceDetailView: View {
                         Marker(entry.shop.isEmpty ? entry.kind : entry.shop, systemImage: entry.catalog.symbol, coordinate: spot)
                             .tint(entry.catalog.color)
                     }
-                    .frame(height: 170)
+                    .frame(height: 139)
                     .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                     .allowsHitTesting(false)
                 }
@@ -460,16 +460,16 @@ struct ServiceDetailView: View {
                 }
                 if !entry.notes.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Notes").font(.rounded(15, .semibold)).foregroundStyle(.secondary)
-                        Text(entry.notes).font(.rounded(16))
+                        Text("Notes").font(.rounded(12, .semibold)).foregroundStyle(.secondary)
+                        Text(entry.notes).font(.rounded(13))
                     }
                     .card()
                 }
                 if let data = entry.receipt, let image = UIImage(data: data) {
                     Button { showReceipt = true } label: {
-                        HStack(spacing: 14) {
-                            Image(uiImage: image).resizable().scaledToFill().frame(width: 56, height: 72).clipShape(RoundedRectangle(cornerRadius: 8))
-                            Text("Receipt photo").font(.rounded(17, .bold))
+                        HStack(spacing: 10) {
+                            Image(uiImage: image).resizable().scaledToFill().frame(width: 46, height: 59).clipShape(RoundedRectangle(cornerRadius: 8))
+                            Text("Receipt photo").font(.rounded(14, .bold))
                             Spacer()
                             Image(systemName: "chevron.right").foregroundStyle(.tertiary)
                         }
@@ -481,10 +481,10 @@ struct ServiceDetailView: View {
                     }
                 }
                 Button("Delete this record", role: .destructive) { confirmDelete = true }
-                    .font(.rounded(16, .semibold))
+                    .font(.rounded(13, .semibold))
                     .padding(.top, 8)
             }
-            .padding(20)
+            .padding(16)
         }
         .background(
             LinearGradient(colors: [entry.catalog.color.opacity(0.22), Color.hubBackground], startPoint: .top, endPoint: .center)
@@ -528,13 +528,13 @@ struct ServiceDetailView: View {
                         )
                         .rotationEffect(.degrees(135))
                     VStack(spacing: 2) {
-                        Image(systemName: kind.symbol).font(.system(size: 34, weight: .semibold)).foregroundStyle(kind.color)
-                        Text(life.map { "\(Int(($0 * 100).rounded()))%" } ?? "-").font(.rounded(36, .heavy))
-                        Text("life left").font(.rounded(14)).foregroundStyle(.secondary)
+                        Image(systemName: kind.symbol).font(.system(size: 28, weight: .semibold)).foregroundStyle(kind.color)
+                        Text(life.map { "\(Int(($0 * 100).rounded()))%" } ?? "-").font(.rounded(30, .bold))
+                        Text("life left").font(.rounded(11)).foregroundStyle(.secondary)
                     }
                 }
-                .frame(width: 210, height: 210)
-                HStack(spacing: 18) {
+                .frame(width: 172, height: 172)
+                HStack(spacing: 14) {
                     if let km = reminder.kmLeft(odometerKm: odo) {
                         BigNumber(value: Units.number(Units.displayDistance(km: max(0, km))), unit: Units.distanceUnit, size: 24)
                     }
@@ -542,7 +542,7 @@ struct ServiceDetailView: View {
                         BigNumber(value: ReminderItem.span(days: max(0, days)).components(separatedBy: " ").first ?? "", unit: ReminderItem.span(days: max(0, days)).components(separatedBy: " ").dropFirst().joined(separator: " "), size: 24)
                     }
                 }
-                Text(reminder.nextText(odometerKm: odo)).font(.rounded(15, .semibold)).foregroundStyle(reminder.status(odometerKm: odo).color)
+                Text(reminder.nextText(odometerKm: odo)).font(.rounded(12, .semibold)).foregroundStyle(reminder.status(odometerKm: odo).color)
             }
             .padding(.vertical, 6)
         } else {
@@ -557,8 +557,8 @@ struct ServiceDetailView: View {
     private func infoRow(_ title: String, _ value: String, _ symbol: String, _ color: Color) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.rounded(15, .semibold)).foregroundStyle(.secondary)
-                Text(value).font(.rounded(20, .bold))
+                Text(title).font(.rounded(12, .semibold)).foregroundStyle(.secondary)
+                Text(value).font(.rounded(16, .bold))
             }
             Spacer()
             Image(systemName: symbol).foregroundStyle(color).font(.title3)
@@ -571,8 +571,8 @@ struct ServiceDetailView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Cost breakdown").font(.rounded(18, .bold))
-                    Text(entry.date.formatted(date: .abbreviated, time: .omitted)).font(.rounded(13)).foregroundStyle(.secondary)
+                    Text("Cost breakdown").font(.rounded(15, .bold))
+                    Text(entry.date.formatted(date: .abbreviated, time: .omitted)).font(.rounded(11)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Image(systemName: "receipt").foregroundStyle(Color.brandDeep)
@@ -580,27 +580,27 @@ struct ServiceDetailView: View {
             ForEach(entry.lineItems.isEmpty ? [ServiceEntry.LineItem(name: entry.kind, unitPrice: entry.cost ?? 0)] : entry.lineItems) { item in
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(item.name).font(.rounded(15, .semibold))
+                        Text(item.name).font(.rounded(12, .semibold))
                         if item.quantity != 1 {
                             Text("Qty \(Units.number(item.quantity, digits: item.quantity.rounded() == item.quantity ? 0 : 2)) · \(Units.money(item.unitPrice)) each")
-                                .font(.rounded(13)).foregroundStyle(.secondary)
+                                .font(.rounded(11)).foregroundStyle(.secondary)
                         }
                         if let number = item.partNumber, !number.isEmpty {
-                            Text("Part # \(number)").font(.rounded(12).monospaced()).foregroundStyle(.secondary)
+                            Text("Part # \(number)").font(.rounded(10).monospaced()).foregroundStyle(.secondary)
                         }
                     }
                     Spacer()
-                    Text(Units.money(item.total)).font(.rounded(15, .semibold))
+                    Text(Units.money(item.total)).font(.rounded(12, .semibold))
                 }
             }
             Line().stroke(style: StrokeStyle(lineWidth: 1, dash: [5, 4])).foregroundStyle(.secondary.opacity(0.5)).frame(height: 1)
             HStack {
-                Text("Total").font(.rounded(16)).foregroundStyle(.secondary)
+                Text("Total").font(.rounded(13)).foregroundStyle(.secondary)
                 Spacer()
-                Text(Units.money(entry.total ?? 0)).font(.rounded(26, .heavy))
+                Text(Units.money(entry.total ?? 0)).font(.rounded(21, .bold))
             }
         }
-        .padding(18)
+        .padding(15)
         .foregroundStyle(Color.black)
         .background(Color(white: 0.93), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .environment(\.colorScheme, .light)
@@ -648,15 +648,15 @@ struct ServiceTimelineView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Spent on upkeep").font(.rounded(15, .semibold)).foregroundStyle(.secondary)
+                    Text("Spent on upkeep").font(.rounded(12, .semibold)).foregroundStyle(.secondary)
                     HStack(alignment: .firstTextBaseline) {
-                        Text(Units.money(spent)).font(.rounded(32, .heavy))
+                        Text(Units.money(spent)).font(.rounded(26, .bold))
                         Spacer()
                         if car.odometerKm > 0 {
                             Label(Format.distance(km: car.odometerKm), systemImage: "gauge.with.dots.needle.33percent")
-                                .font(.rounded(15, .semibold)).foregroundStyle(.secondary)
+                                .font(.rounded(12, .semibold)).foregroundStyle(.secondary)
                         }
                     }
                     Divider()
@@ -665,7 +665,7 @@ struct ServiceTimelineView: View {
                         Spacer()
                         Text("\(car.sortedServices.count) records").foregroundStyle(.secondary)
                     }
-                    .font(.rounded(15))
+                    .font(.rounded(12))
                 }
                 .card()
 
@@ -673,7 +673,7 @@ struct ServiceTimelineView: View {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                     TextField("Search jobs, parts, shops or notes", text: $search)
                 }
-                .padding(12)
+                .padding(10)
                 .background(Color.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 
                 HStack(spacing: 8) {
@@ -690,7 +690,7 @@ struct ServiceTimelineView: View {
 
                 if entries.isEmpty {
                     Text(car.sortedServices.isEmpty ? "Nothing logged yet. Tap + to log your first job." : "Nothing matches.")
-                        .font(.rounded(15)).foregroundStyle(.secondary)
+                        .font(.rounded(12)).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity).padding(.top, 30)
                 }
                 ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
@@ -702,7 +702,7 @@ struct ServiceTimelineView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(20)
+            .padding(16)
         }
         .background(Color.hubBackground)
         .navigationTitle("History")
@@ -731,28 +731,28 @@ private struct TimelineCard: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text(([entry.date.formatted(date: .abbreviated, time: .omitted)] + (entry.odometerKm.map { [Format.distance(km: $0)] } ?? [])).joined(separator: " · ").uppercased())
-                    .font(.rounded(12, .heavy)).foregroundStyle(.secondary)
+                    .font(.rounded(10, .bold)).foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 10) {
                         KindIcon(kind: kind, size: 34)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(entry.kind).font(.rounded(17, .bold)).lineLimit(1)
+                            Text(entry.kind).font(.rounded(14, .bold)).lineLimit(1)
                             if !entry.shop.isEmpty || entry.diy {
-                                Text(entry.diy ? "Did it yourself" : entry.shop).font(.rounded(13)).foregroundStyle(.secondary).lineLimit(1)
+                                Text(entry.diy ? "Did it yourself" : entry.shop).font(.rounded(11)).foregroundStyle(.secondary).lineLimit(1)
                             }
                         }
                         Spacer()
-                        if let total = entry.total { Text(Units.money(total)).font(.rounded(16, .bold)) }
+                        if let total = entry.total { Text(Units.money(total)).font(.rounded(13, .bold)) }
                     }
                     if !entry.lineItems.isEmpty {
-                        Text(entry.lineItems.map(\.name).joined(separator: " · ")).font(.rounded(13)).foregroundStyle(.secondary).lineLimit(2)
+                        Text(entry.lineItems.map(\.name).joined(separator: " · ")).font(.rounded(11)).foregroundStyle(.secondary).lineLimit(2)
                     }
                     if let reminder = currentReminder {
                         let life = reminder.lifeLeft(odometerKm: car.odometerKm) ?? 0
                         HStack {
-                            Text(reminder.nextText(odometerKm: car.odometerKm).replacingOccurrences(of: "Next in about ", with: "")).font(.rounded(13)).foregroundStyle(.secondary)
+                            Text(reminder.nextText(odometerKm: car.odometerKm).replacingOccurrences(of: "Next in about ", with: "")).font(.rounded(11)).foregroundStyle(.secondary)
                             Spacer()
-                            if let due = reminder.dueDate { Text("~" + due.formatted(.dateTime.month(.abbreviated).year())).font(.rounded(13)).foregroundStyle(.secondary) }
+                            if let due = reminder.dueDate { Text("~" + due.formatted(.dateTime.month(.abbreviated).year())).font(.rounded(11)).foregroundStyle(.secondary) }
                         }
                         GeometryReader { geo in
                             ZStack(alignment: .leading) {

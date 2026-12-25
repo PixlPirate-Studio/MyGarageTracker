@@ -25,22 +25,22 @@ struct SOSIncomingView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 18) {
+            VStack(spacing: 14) {
                 VStack(spacing: 10) {
                     if preview {
                         Text("PREVIEW · this is what your family would see")
-                            .font(.rounded(12, .heavy)).tracking(0.5)
-                            .padding(.horizontal, 12).padding(.vertical, 6)
+                            .font(.rounded(10, .bold)).tracking(0.5)
+                            .padding(.horizontal, 10).padding(.vertical, 6)
                             .background(.white.opacity(0.25), in: Capsule())
                             .padding(.top, 20)
                     }
                     PersonAvatar(driver: Driver(userId: event.userId, name: event.name, avatarUrl: event.avatarUrl, markerColor: nil, seenAt: nil), size: 96, ring: .white)
                     Text(isCrash ? "\(first) may have been in a crash" : "\(first) needs help")
-                        .font(.sentient(32, .bold))
+                        .font(.sentient(26, .bold))
                         .multilineTextAlignment(.center)
                     TimelineView(.periodic(from: .now, by: 30)) { _ in
                         Text("\(isCrash ? "Possible crash" : "SOS") sent \(Format.ago(event.createdAt))")
-                            .font(.rounded(16, .semibold)).opacity(0.85)
+                            .font(.rounded(13, .semibold)).opacity(0.85)
                     }
                 }
                 .foregroundStyle(.white)
@@ -49,29 +49,29 @@ struct SOSIncomingView: View {
                 .padding(.bottom, 26)
                 .background(Color.red.gradient)
 
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 10) {
                     if let spot {
                         Map(initialPosition: .region(MKCoordinateRegion(center: spot, latitudinalMeters: 700, longitudinalMeters: 700))) {
                             Annotation(first, coordinate: spot) {
                                 ZStack {
-                                    Circle().fill(Color.red.opacity(0.25)).frame(width: 60, height: 60)
+                                    Circle().fill(Color.red.opacity(0.25)).frame(width: 49, height: 49)
                                     PersonAvatar(driver: Driver(userId: event.userId, name: event.name, avatarUrl: event.avatarUrl, markerColor: nil, seenAt: nil), size: 40, ring: .red)
                                 }
                                 .environment(app)
                             }
                         }
-                        .frame(height: 220)
+                        .frame(height: 180)
                         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                         .allowsHitTesting(false)
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         if let address {
-                            Label(address, systemImage: "mappin.and.ellipse").font(.rounded(17, .bold))
+                            Label(address, systemImage: "mappin.and.ellipse").font(.rounded(14, .bold))
                         } else if spot == nil {
-                            Label("Their location didn't come through", systemImage: "location.slash").font(.rounded(16, .bold)).foregroundStyle(Color.important)
+                            Label("Their location didn't come through", systemImage: "location.slash").font(.rounded(13, .bold)).foregroundStyle(Color.important)
                         }
                         if !event.message.isEmpty {
-                            Text(event.message).font(.rounded(15)).foregroundStyle(.secondary)
+                            Text(event.message).font(.rounded(12)).foregroundStyle(.secondary)
                         }
                     }
 
@@ -87,21 +87,21 @@ struct SOSIncomingView: View {
                         bigButton("Call 911", "phone.fill", fill: Color.red, text: .white)
                     }
                     Text("Can't reach \(first)? Call 911 and tell them the address above.")
-                        .font(.rounded(13)).foregroundStyle(.secondary)
+                        .font(.rounded(11)).foregroundStyle(.secondary)
                     if let problem {
-                        Text(problem).font(.rounded(14, .semibold)).foregroundStyle(Color.important)
+                        Text(problem).font(.rounded(11, .semibold)).foregroundStyle(Color.important)
                     }
                     Button {
                         if preview { dismiss() } else { app.safety.closeIncoming() }
                     } label: {
-                        Text("Close").font(.rounded(17, .bold)).foregroundStyle(.primary)
+                        Text("Close").font(.rounded(14, .bold)).foregroundStyle(.primary)
                             .frame(maxWidth: .infinity, minHeight: 54)
                             .background(Color.chip, in: Capsule())
                     }
                     Text("The red alert stays on the map until \(first) says they're safe.")
-                        .font(.rounded(13)).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                        .font(.rounded(11)).foregroundStyle(.secondary).frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 16)
                 .padding(.bottom, 30)
             }
         }
@@ -121,7 +121,7 @@ struct SOSIncomingView: View {
 
     private func bigButton(_ title: String, _ symbol: String, fill: Color, text: Color) -> some View {
         Label(title, systemImage: symbol)
-            .font(.rounded(18, .bold))
+            .font(.rounded(15, .bold))
             .foregroundStyle(text)
             .frame(maxWidth: .infinity, minHeight: 58)
             .background(fill, in: Capsule())

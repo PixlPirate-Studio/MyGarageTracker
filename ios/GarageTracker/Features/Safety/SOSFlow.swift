@@ -30,17 +30,17 @@ struct SOSFlowView: View {
         VStack(spacing: 0) {
             HStack {
                 if stage != .counting {
-                    Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 20, weight: .semibold)) }
+                    Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 16, weight: .semibold)) }
                         .accessibilityLabel("Close")
                 } else { Color.clear.frame(width: 24) }
                 Spacer()
-                Text("SOS").font(.rounded(19, .semibold))
+                Text("SOS").font(.rounded(16, .semibold))
                 Spacer()
-                Button { showInfo = true } label: { Image(systemName: "info.circle").font(.system(size: 22)) }
+                Button { showInfo = true } label: { Image(systemName: "info.circle").font(.system(size: 18)) }
                     .accessibilityLabel("How SOS works")
             }
             .foregroundStyle(.primary)
-            .padding(.horizontal, 22)
+            .padding(.horizontal, 18)
             .padding(.top, 20)
 
             switch stage {
@@ -79,13 +79,13 @@ struct SOSFlowView: View {
                 start()
             } label: {
                 ZStack {
-                    Circle().fill(Color.red.opacity(0.12)).frame(width: 290, height: 290)
+                    Circle().fill(Color.red.opacity(0.12)).frame(width: 238, height: 238)
                         .scaleEffect(pulse ? 1.04 : 0.96)
-                    Circle().fill(Color.red.gradient).frame(width: 220, height: 220)
+                    Circle().fill(Color.red.gradient).frame(width: 180, height: 180)
                         .shadow(color: .red.opacity(0.35), radius: 16, y: 6)
                     VStack(spacing: 6) {
-                        Text("Tap to\nsend SOS").font(.sentient(34, .bold)).multilineTextAlignment(.center)
-                        Text("(or press and hold)").font(.rounded(15))
+                        Text("Tap to\nsend SOS").font(.sentient(28, .bold)).multilineTextAlignment(.center)
+                        Text("(or press and hold)").font(.rounded(12))
                     }
                     .foregroundStyle(.white)
                 }
@@ -102,20 +102,20 @@ struct SOSFlowView: View {
                 Text(reach == 0
                      ? "Invite your family or add emergency contacts so your SOS reaches someone. You can always call 911."
                      : "Your SOS will go to \(reach) \(reach == 1 ? "person" : "people")")
-                    .font(.rounded(16)).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    .padding(.horizontal, 30)
+                    .font(.rounded(13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .padding(.horizontal, 25)
             }
             .padding(.bottom, 20)
             Button {
                 if let url = URL(string: "tel://911") { openURL(url) }
             } label: {
                 Label("Call 911 now", systemImage: "phone.fill")
-                    .font(.rounded(18, .bold))
+                    .font(.rounded(15, .bold))
                     .foregroundStyle(Color.important)
                     .frame(maxWidth: .infinity, minHeight: 58)
                     .background(Color.red.opacity(0.12), in: Capsule())
             }
-            .padding(.horizontal, 22)
+            .padding(.horizontal, 18)
             .padding(.bottom, 16)
         }
     }
@@ -129,18 +129,18 @@ struct SOSFlowView: View {
     // MARK: Countdown
 
     private var countdownView: some View {
-        VStack(spacing: 24) {
+        VStack(spacing: 18) {
             VStack(spacing: 10) {
-                Text("Slide to cancel").font(.sentient(30, .bold))
+                Text("Slide to cancel").font(.sentient(25, .bold))
                 Text("In \(left) seconds your SOS and location go to your family\(safety.contacts.isEmpty ? "" : ", and you can text your emergency contacts").")
-                    .font(.rounded(17)).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    .padding(.horizontal, 26)
+                    .font(.rounded(14)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .padding(.horizontal, 21)
             }
             .padding(.top, 30)
             ZStack {
-                Circle().fill(Color.red.opacity(0.15)).frame(width: 190, height: 190)
+                Circle().fill(Color.red.opacity(0.15)).frame(width: 156, height: 156)
                     .scaleEffect(left.isMultiple(of: 2) ? 1.06 : 0.94)
-                Circle().fill(Color.red.gradient).frame(width: 150, height: 150)
+                Circle().fill(Color.red.gradient).frame(width: 123, height: 123)
                 Text("\(left)")
                     .font(.figure(72))
                     .foregroundStyle(.white)
@@ -153,15 +153,15 @@ struct SOSFlowView: View {
                 if let url = URL(string: "tel://911") { openURL(url) }
             } label: {
                 Label("Call 911 now", systemImage: "phone.fill")
-                    .font(.rounded(19, .bold)).foregroundStyle(.white)
+                    .font(.rounded(16, .bold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 60)
                     .background(Color.red, in: Capsule())
             }
-            .padding(.horizontal, 22)
+            .padding(.horizontal, 18)
             SlideToCancel {
                 withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { stage = .ready }
             }
-            .padding(.horizontal, 22)
+            .padding(.horizontal, 18)
             .padding(.bottom, 24)
         }
     }
@@ -188,16 +188,16 @@ struct SOSFlowView: View {
     // MARK: Sent
 
     private var sentView: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 12) {
             Image(systemName: problem == nil ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                .font(.system(size: 64))
+                .font(.system(size: 52))
                 .foregroundStyle(problem == nil ? Color.brand : Color.important)
                 .padding(.top, 30)
             Text(practice ? "Practice done: nothing was sent" : problem == nil ? "Your family has been alerted" : "Your family alert didn't send")
-                .font(.sentient(28, .bold)).multilineTextAlignment(.center)
+                .font(.sentient(23, .bold)).multilineTextAlignment(.center)
             Text(practice ? "For real, your family would get an alert now, and your emergency contacts' text would be ready to send." : problem ?? "They can see where you are. Stay where you are if it's safe.")
-                .font(.rounded(16)).foregroundStyle(problem == nil ? Color.secondary : Color.important)
-                .multilineTextAlignment(.center).padding(.horizontal, 26)
+                .font(.rounded(13)).foregroundStyle(problem == nil ? Color.secondary : Color.important)
+                .multilineTextAlignment(.center).padding(.horizontal, 21)
             Spacer()
             VStack(spacing: 12) {
                 Button {
@@ -205,14 +205,14 @@ struct SOSFlowView: View {
                     if let url = URL(string: "tel://911") { openURL(url) }
                 } label: {
                     Label("Call 911", systemImage: "phone.fill")
-                        .font(.rounded(22, .heavy)).foregroundStyle(.white)
+                        .font(.rounded(18, .bold)).foregroundStyle(.white)
                         .frame(maxWidth: .infinity, minHeight: 72)
                         .background(Color.red, in: Capsule())
                 }
                 if !safety.contacts.isEmpty {
                     Button { texting = true } label: {
                         Label("Text my emergency contacts", systemImage: "message.fill")
-                            .font(.rounded(17, .bold)).foregroundStyle(.white)
+                            .font(.rounded(14, .bold)).foregroundStyle(.white)
                             .frame(maxWidth: .infinity, minHeight: 56)
                             .background(Color.brand, in: Capsule())
                     }
@@ -225,12 +225,12 @@ struct SOSFlowView: View {
                     }
                 } label: {
                     Text("I'm safe: cancel my SOS")
-                        .font(.rounded(17, .bold)).foregroundStyle(.primary)
+                        .font(.rounded(14, .bold)).foregroundStyle(.primary)
                         .frame(maxWidth: .infinity, minHeight: 56)
                         .background(Color.chip, in: Capsule())
                 }
             }
-            .padding(.horizontal, 22)
+            .padding(.horizontal, 18)
             .padding(.bottom, 20)
         }
     }
@@ -248,14 +248,14 @@ struct SlideToCancel: View {
             ZStack(alignment: .trailing) {
                 Capsule().fill(Color.strong)
                 Text("Slide to cancel SOS")
-                    .font(.rounded(19, .bold))
+                    .font(.rounded(16, .bold))
                     .foregroundStyle(Color.red.opacity(0.9))
                     .frame(maxWidth: .infinity)
                     .opacity(1 - Double(-offset / track))
                 Circle()
                     .fill(Color.red)
                     .frame(width: knob, height: knob)
-                    .overlay(Image(systemName: "arrow.left").font(.system(size: 24, weight: .bold)).foregroundStyle(.white))
+                    .overlay(Image(systemName: "arrow.left").font(.system(size: 20, weight: .bold)).foregroundStyle(.white))
                     .padding(4)
                     .offset(x: offset)
                     .gesture(
@@ -271,7 +271,7 @@ struct SlideToCancel: View {
                     )
             }
         }
-        .frame(height: 72)
+        .frame(height: 59)
         .accessibilityElement()
         .accessibilityLabel("Cancel SOS")
         .accessibilityAddTraits(.isButton)

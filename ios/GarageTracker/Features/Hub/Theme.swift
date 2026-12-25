@@ -10,13 +10,13 @@ extension Font {
     }
 
     /// Big bold screen titles ("Weekly driving report"), in Sentient Bold.
-    static var hubTitle: Font { .sentient(31, .bold, relativeTo: .largeTitle) }
+    static var hubTitle: Font { .system(size: 24, weight: .bold) }
     /// Card titles and names.
-    static let hubHeadline = Font.system(size: 19, weight: .bold)
+    static let hubHeadline = Font.system(size: 16, weight: .semibold)
     /// Section headings ("Upcoming service"), in Sentient Medium.
-    static var hubSection: Font { .sentient(22, .medium, relativeTo: .title2) }
+    static var hubSection: Font { .system(size: 17, weight: .semibold) }
     /// Big money and mileage figures, in Sentient Medium.
-    static func figure(_ size: CGFloat) -> Font { .sentient(size, .medium, relativeTo: .largeTitle) }
+    static func figure(_ size: CGFloat) -> Font { .system(size: size * 0.78, weight: .semibold) }
 }
 
 extension Color {
@@ -40,20 +40,21 @@ extension Color {
 }
 
 struct CardModifier: ViewModifier {
-    var padding: CGFloat = 16
-    var radius: CGFloat = 24
+    var padding: CGFloat = 14
+    var radius: CGFloat = 14
 
     func body(content: Content) -> some View {
         content
-            .padding(padding)
+            .padding(min(padding, 14))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.card, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .shadow(color: .black.opacity(0.06), radius: 10, y: 3)
+            .background(Color.card, in: RoundedRectangle(cornerRadius: min(radius, 16), style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: min(radius, 16), style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+            .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
     }
 }
 
 extension View {
-    func card(padding: CGFloat = 16, radius: CGFloat = 24) -> some View {
+    func card(padding: CGFloat = 14, radius: CGFloat = 14) -> some View {
         modifier(CardModifier(padding: padding, radius: radius))
     }
 }
@@ -65,9 +66,9 @@ struct PillButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.rounded(17, .bold))
+            .font(.rounded(15, .semibold))
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
+            .padding(.vertical, 13)
             .foregroundStyle(foreground)
             .background(background, in: Capsule())
             .opacity(configuration.isPressed ? 0.75 : 1)

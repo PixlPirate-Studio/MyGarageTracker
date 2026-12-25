@@ -34,7 +34,7 @@ struct PersonPanelContent: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             statusCard
             if !person.isPaused && showTimeline { todaySection }
             if let report, report.drives > 0 {
@@ -70,7 +70,7 @@ struct PersonPanelContent: View {
                         .frame(width: 9, height: 9)
                     Text("Current activity").font(.rounded(12, .medium)).foregroundStyle(.secondary)
                 }
-                Text(headline).font(.rounded(21, .heavy)).lineLimit(2)
+                Text(headline).font(.rounded(21, .bold)).lineLimit(2)
                 if let since = currentStop?.startedAt, !isDriving {
                     Text("Since \(since.formatted(.dateTime.weekday(.abbreviated).hour().minute()))")
                         .font(.rounded(13)).foregroundStyle(.secondary)
@@ -203,7 +203,7 @@ struct PersonPanelContent: View {
     }
 
     private func drivingCard(_ report: DrivingReport) -> some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 10) {
             if let score = report.score { ScoreRing(score: score, size: 43) }
             VStack(alignment: .leading, spacing: 3) {
                 Text("Driving this week").font(.rounded(15, .bold))
@@ -246,8 +246,8 @@ struct StopCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("At \(stop.placeName ?? name ?? "…")").font(.sentient(18, .bold)).lineLimit(2)
                     Text(times).font(.rounded(12)).foregroundStyle(.secondary)

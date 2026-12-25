@@ -98,10 +98,10 @@ struct DriveEventExplainer: View {
                 }
                 .accessibilityLabel("Close")
             }
-            Text(kind.title).font(.rounded(25, .heavy)).padding(.top, 18)
+            Text(kind.title).font(.rounded(25, .bold)).padding(.top, 18)
             (Text("\(count)").bold() + Text(count == 1 ? " time \(period)" : " times \(period)"))
                 .font(.rounded(16)).padding(.top, 6)
-            Text("What is \(kind.title.lowercased())?").font(.rounded(17, .heavy)).padding(.top, 26)
+            Text("What is \(kind.title.lowercased())?").font(.rounded(17, .bold)).padding(.top, 26)
             Text(kind.explanation).font(.rounded(14)).foregroundStyle(.secondary).padding(.top, 8)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 20)

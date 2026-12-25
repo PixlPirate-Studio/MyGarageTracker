@@ -37,7 +37,7 @@ struct AddPersonFlow: View {
         VStack(spacing: 0) {
             SheetHeader(title: invite == nil ? "Add to Group" : "Invite") { dismiss() }
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 14) {
                     if let invite {
                         codeStep(invite)
                     } else if let role {
@@ -55,7 +55,7 @@ struct AddPersonFlow: View {
     }
 
     private var roleStep: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             Text("Who are you adding?").font(.rounded(26, .bold))
             Text("Pick a role to help label them in your group. You can change it any time in settings.")
                 .font(.rounded(14))
@@ -66,7 +66,7 @@ struct AddPersonFlow: View {
                     role = option
                     nameFocused = true
                 } label: {
-                    HStack(spacing: 16) {
+                    HStack(spacing: 12) {
                         Text(option.emoji).font(.system(size: 28))
                             .frame(width: 51, height: 51)
                             .background(Color(hex: option.tint), in: Circle())
@@ -93,7 +93,7 @@ struct AddPersonFlow: View {
     }
 
     private func nameStep(_ role: Role) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             Text("What's their name?").font(.hubTitle)
             VStack(alignment: .leading, spacing: 6) {
                 Text("Name").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
@@ -131,7 +131,7 @@ struct AddPersonFlow: View {
     /// iCloud: one link they tap to join.
     private func linkStep(_ invite: Invite, _ link: URL) -> some View {
         let first = invite.name.split(separator: " ").first.map(String.init) ?? invite.name
-        return VStack(spacing: 18) {
+        return VStack(spacing: 14) {
             Text("Send \(first) your invite")
                 .font(.hubTitle)
                 .multilineTextAlignment(.center)
@@ -160,12 +160,12 @@ struct AddPersonFlow: View {
     }
 
     private func serverCodeStep(_ invite: Invite) -> some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 14) {
             Text("Share this code with \(invite.name.split(separator: " ").first.map(String.init) ?? invite.name)")
                 .font(.hubTitle)
                 .multilineTextAlignment(.center)
             Text(Self.pretty(invite.code))
-                .font(.system(size: 33, weight: .heavy))
+                .font(.system(size: 33, weight: .bold))
                 .tracking(4)
                 .monospaced()
                 .padding(.vertical, 18)
@@ -239,7 +239,7 @@ struct NewGroupFlow: View {
         VStack(spacing: 0) {
             SheetHeader(title: "New group") { dismiss() }
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 12) {
                     Text("Name your group").font(.hubTitle)
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Group name").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
@@ -250,7 +250,7 @@ struct NewGroupFlow: View {
                     }
                     FlowChips(options: suggestions, selected: name) { name = $0 }
 
-                    Text("What do they see?").font(.rounded(16, .heavy)).padding(.top, 8)
+                    Text("What do they see?").font(.rounded(16, .bold)).padding(.top, 8)
                     sharingOption("full", "Everything", "Live location, the day's history and driving reports.", "person.2.wave.2.fill")
                     sharingOption("light", "Live location only", "Where you are now. No history, no driving.", "location.fill")
 
@@ -288,7 +288,7 @@ struct NewGroupFlow: View {
         Button {
             sharing = id
         } label: {
-            HStack(spacing: 14) {
+            HStack(spacing: 10) {
                 Image(systemName: symbol)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Color.brand)
@@ -405,7 +405,7 @@ struct FamilySettingsSections: View {
                     HStack(spacing: 12) {
                         AvatarStack(drivers: members.map(\.asDriver), size: 31)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(group?.name ?? "Everyone").font(.rounded(16, .heavy))
+                            Text(group?.name ?? "Everyone").font(.rounded(16, .bold))
                             Text(group.map { $0.isLight ? "Live location only" : "Everything shared" } ?? "Your whole family")
                                 .font(.rounded(11)).foregroundStyle(.secondary)
                         }
@@ -509,7 +509,7 @@ struct NotificationsSettingsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 18) {
                 if alerts != nil {
                     SettingsCard(title: "Places") {
                         row(\.notifyPlaceAlerts, "Arriving and leaving", "When someone gets to or leaves a saved place", "mappin.and.ellipse")

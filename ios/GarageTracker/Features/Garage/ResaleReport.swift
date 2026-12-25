@@ -34,7 +34,7 @@ struct ResaleReportView: View {
                         .buttonStyle(.pill(.soft))
                 }
                 Text("Made on your phone from your own records. Not an inspection or a dealer warranty record.")
-                    .font(.rounded(12)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .font(.rounded(10)).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             .padding()
             .background(.bar)

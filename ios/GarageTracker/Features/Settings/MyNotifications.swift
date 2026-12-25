@@ -160,14 +160,14 @@ struct MyNotificationsView: View {
     }
 
     private func row(_ symbol: String, _ title: String, _ detail: String) -> some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 10) {
             Image(systemName: symbol)
-                .font(.system(size: 18, weight: .semibold))
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Color.brand)
                 .frame(width: 30)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.rounded(17, .bold))
-                Text(detail).font(.rounded(14)).foregroundStyle(.secondary)
+                Text(title).font(.rounded(14, .bold))
+                Text(detail).font(.rounded(11)).foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 4)
@@ -191,12 +191,12 @@ struct NotifyCategoryView: View {
             Section {
                 VStack(alignment: .leading, spacing: 12) {
                     Image(systemName: category.symbol)
-                        .font(.system(size: 26, weight: .semibold))
+                        .font(.system(size: 21, weight: .semibold))
                         .foregroundStyle(Color.brand)
-                        .frame(width: 58, height: 58)
+                        .frame(width: 48, height: 48)
                         .background(Color.chip, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    Text(category.title).font(.rounded(24, .heavy))
-                    Text(category.detail).font(.rounded(16)).foregroundStyle(.secondary)
+                    Text(category.title).font(.rounded(20, .bold))
+                    Text(category.detail).font(.rounded(13)).foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 8)
             }
@@ -208,7 +208,7 @@ struct NotifyCategoryView: View {
                         Text("|").foregroundStyle(.secondary)
                         Button("All on") { setAll(true) }.buttonStyle(.borderless)
                     }
-                    .font(.rounded(16, .bold))
+                    .font(.rounded(13, .bold))
                 }
                 ForEach(shown) { member in
                     Toggle(isOn: Binding(
@@ -217,7 +217,7 @@ struct NotifyCategoryView: View {
                     )) {
                         HStack(spacing: 12) {
                             PersonAvatar(driver: member.asDriver, size: 44)
-                            Text(member.isYou ? "You" : member.name).font(.rounded(17, .bold))
+                            Text(member.isYou ? "You" : member.name).font(.rounded(14, .bold))
                         }
                     }
                 }
@@ -251,13 +251,13 @@ struct RingPermissionView: View {
             Section {
                 VStack(alignment: .leading, spacing: 12) {
                     Image(systemName: "speaker.wave.3.fill")
-                        .font(.system(size: 26, weight: .semibold))
+                        .font(.system(size: 21, weight: .semibold))
                         .foregroundStyle(Color.brand)
-                        .frame(width: 58, height: 58)
+                        .frame(width: 48, height: 48)
                         .background(Color.chip, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    Text("Ring my phone").font(.rounded(24, .heavy))
+                    Text("Ring my phone").font(.rounded(20, .bold))
                     Text("Let these people make your phone play a loud sound for 30 seconds, to help you find it.")
-                        .font(.rounded(16)).foregroundStyle(.secondary)
+                        .font(.rounded(13)).foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 8)
             }
@@ -269,7 +269,7 @@ struct RingPermissionView: View {
                     )) {
                         HStack(spacing: 12) {
                             PersonAvatar(driver: member.asDriver, size: 44)
-                            Text(member.name).font(.rounded(17, .bold))
+                            Text(member.name).font(.rounded(14, .bold))
                         }
                     }
                 }
@@ -302,7 +302,7 @@ struct WhoGetsMineSection: View {
                 } label: {
                     HStack(spacing: 12) {
                         PersonAvatar(driver: member.asDriver, size: 36)
-                        Text(member.name).font(.rounded(17, .semibold)).foregroundStyle(.primary)
+                        Text(member.name).font(.rounded(14, .semibold)).foregroundStyle(.primary)
                         Spacer()
                         Image(systemName: picked.isEmpty || picked.contains(member.userId) ? "checkmark.circle.fill" : "circle")
                             .font(.title3)

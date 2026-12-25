@@ -90,7 +90,7 @@ struct HubTopBar: View {
                             .font(.rounded(14, .bold))
                             .lineLimit(1)
                         Image(systemName: "chevron.down")
-                            .font(.system(size: 11, weight: .heavy))
+                            .font(.system(size: 11, weight: .bold))
                             .rotationEffect(.degrees(switcherOpen ? 180 : 0))
                     }
                     if let subtitle {
@@ -264,7 +264,7 @@ struct HubPanel<Accessory: View>: View {
                         Color.clear.frame(height: 36)
                         VStack(spacing: 8) {
                             Text(person.driver.name)
-                                .font(.rounded(23, .heavy))
+                                .font(.rounded(23, .bold))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.6)
                             HStack(spacing: 8) {
@@ -290,7 +290,7 @@ struct HubPanel<Accessory: View>: View {
                             .frame(maxWidth: .infinity)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(tab == .people ? title : tab.title)
-                                .font(.rounded(23, .heavy))
+                                .font(.rounded(23, .bold))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
                                 .contentTransition(.opacity)
@@ -439,14 +439,14 @@ struct HubRow<Icon: View>: View {
     @ViewBuilder var icon: () -> Icon
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 10) {
             icon()
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(title).font(.rounded(14, .bold)).lineLimit(1)
                     if let badge {
                         Text(badge)
-                            .font(.rounded(9, .heavy))
+                            .font(.rounded(9, .bold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 3)
@@ -473,7 +473,7 @@ struct HubAddRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 14) {
+            HStack(spacing: 10) {
                 Image(systemName: symbol)
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(Color.brand)
@@ -629,7 +629,7 @@ private struct PlacesTab: View {
                 .padding(.horizontal, 6)
             if showSuggestions && !suggestions.isEmpty {
                 Text("Suggested places")
-                    .font(.rounded(16, .heavy))
+                    .font(.rounded(16, .bold))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 8)
                 ForEach(suggestions) { suggestion in
@@ -696,7 +696,7 @@ struct PersonListRow: View {
     private var driving: Bool { live && (person.speedKmh ?? 0) >= 5 }
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 10) {
             PersonAvatar(driver: person.driver, size: 41)
                 .padding(4)
                 .overlay(Circle().stroke(ringColor, lineWidth: 3))

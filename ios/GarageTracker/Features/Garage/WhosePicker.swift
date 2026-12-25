@@ -25,8 +25,8 @@ struct WhosePicker: View {
                 name = ""
             } icon: {
                 Image(systemName: "person.2.slash")
-                    .font(.system(size: 22, weight: .semibold))
-                    .frame(width: 58, height: 58)
+                    .font(.system(size: 18, weight: .semibold))
+                    .frame(width: 48, height: 48)
                     .background((onDark ? Color.white.opacity(0.12) : Color.chip), in: Circle())
             }
         }
@@ -38,7 +38,7 @@ struct WhosePicker: View {
             VStack(spacing: 8) {
                 icon()
                     .overlay(Circle().stroke(Color.brandDeep, lineWidth: selected ? 4 : 0).padding(-5))
-                Text(title).font(.rounded(15, selected ? .bold : .semibold)).lineLimit(1)
+                Text(title).font(.rounded(12, selected ? .bold : .semibold)).lineLimit(1)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 10)

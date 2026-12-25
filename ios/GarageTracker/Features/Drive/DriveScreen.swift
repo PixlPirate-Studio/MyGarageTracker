@@ -366,7 +366,7 @@ struct TripDetailView: View {
                     if let first = points.first { Marker("Start", systemImage: "flag", coordinate: first).tint(Color.brand) }
                     if let last = points.last { Marker("End", systemImage: "flag.checkered", coordinate: last).tint(.red) }
                 }
-                .frame(height: 300)
+                .frame(height: 246)
                 .listRowInsets(EdgeInsets())
             }
             Section {

@@ -237,7 +237,7 @@ struct AddVehicleFlow: View {
 
     private var typePage: some View {
         ScrollView {
-            VStack(spacing: 14) {
+            VStack(spacing: 10) {
                 VStack(spacing: 8) {
                     ProgressRing(progress: 0.3, symbol: "car.fill", tint: Color.brand)
                         .frame(width: 57, height: 57)
@@ -279,7 +279,7 @@ struct AddVehicleFlow: View {
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         let sections = LetterSection.make(shown, name: \.name)
         return ScrollView {
-            VStack(spacing: 18) {
+            VStack(spacing: 14) {
                 VStack(spacing: 8) {
                     Text("Who makes your \(type.title.lowercased())?").font(.rounded(25, .bold))
                     Text("Choose your vehicle's maker to load its service schedules.").font(.rounded(14)).opacity(0.65)
@@ -356,8 +356,8 @@ struct AddVehicleFlow: View {
     private var modelPage: some View {
         let models = VehicleCatalog.models(make: make, group: type.group)
         let shown = modelSearch.isEmpty ? models : models.filter { $0.localizedCaseInsensitiveContains(modelSearch) }
-        return VStack(spacing: 16) {
-            HStack(spacing: 14) {
+        return VStack(spacing: 12) {
+            HStack(spacing: 10) {
                 if let brand = VehicleCatalog.brands(for: type).first(where: { $0.name == make }) {
                     BrandBadge(brand: brand, size: 43)
                 }
@@ -365,7 +365,7 @@ struct AddVehicleFlow: View {
             }
             .padding(.top, 18)
             if models.isEmpty {
-                VStack(spacing: 14) {
+                VStack(spacing: 10) {
                     TextField("Model, like \(type.group == "moto" ? "Road King" : "Camry")", text: $model)
                         .font(.sentient(21))
                         .multilineTextAlignment(.center)
@@ -426,7 +426,7 @@ struct AddVehicleFlow: View {
 
     private var yearPage: some View {
         let thisYear = Calendar.current.component(.year, from: Date())
-        return VStack(spacing: 20) {
+        return VStack(spacing: 15) {
             question(Text("What year is your ") + bold(shortName) + Text("?"))
                 .padding(.top, 18)
             Picker("Year", selection: $year) {
@@ -482,7 +482,7 @@ struct AddVehicleFlow: View {
     }
 
     private func choicePage<T: Hashable>(question text: Text, hint: String?, options: [(T, String, String?)], selection: Binding<T?>, next: Step) -> some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 10) {
             Spacer()
             question(text, hint: hint).padding(.bottom, 16)
             ForEach(options.indices, id: \.self) { index in
@@ -524,7 +524,7 @@ struct AddVehicleFlow: View {
     }
 
     private var nicknamePage: some View {
-        VStack(spacing: 22) {
+        VStack(spacing: 16) {
             Spacer()
             question(Text("Give it a nickname?"), hint: "Optional. It's how it shows up in your garage.")
             TextField(model.isEmpty ? "Like The Truck" : "Like \(model)", text: $nickname)
@@ -552,7 +552,7 @@ struct AddVehicleFlow: View {
     private var hasFamily: Bool { app.hasFamily }
 
     private var whosePage: some View {
-        VStack(spacing: 22) {
+        VStack(spacing: 16) {
             Spacer()
             question(Text("Whose ") + bold(shortName) + Text(" is it?"),
                      hint: "It shows up with them on the family map. You can change it later.")
@@ -567,7 +567,7 @@ struct AddVehicleFlow: View {
     }
 
     private var photoPage: some View {
-        VStack(spacing: 22) {
+        VStack(spacing: 16) {
             Spacer()
             question(Text("Add a photo of your ") + bold(shortName) + Text("?"), hint: "It goes on its card in your garage.")
             ZStack {
@@ -600,7 +600,7 @@ struct AddVehicleFlow: View {
     }
 
     private var donePage: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 15) {
             Spacer()
             ZStack(alignment: .bottomLeading) {
                 RoundedRectangle(cornerRadius: 30, style: .continuous)
@@ -843,7 +843,7 @@ private struct VINLookupSheet: View {
     @State private var scanning = false
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 12) {
             Text("Fill in from the VIN").font(.sentient(21, .bold)).padding(.top, 24)
             Text("It's on the driver's side of the dashboard, the door frame, your registration or insurance card.")
                 .font(.rounded(11)).foregroundStyle(.secondary).multilineTextAlignment(.center)

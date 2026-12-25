@@ -37,7 +37,7 @@ struct DrivingStatChip: View {
                 .foregroundStyle(.white)
                 .frame(width: 32, height: 32)
                 .background(color, in: Circle())
-            Text(value).font(.rounded(20, .heavy)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(value).font(.rounded(20, .bold)).lineLimit(1).minimumScaleFactor(0.7)
             Text(label).font(.rounded(12, .semibold)).foregroundStyle(.secondary).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -72,7 +72,7 @@ struct FamilyDrivingView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 12) {
                 header
                 weekChips
                 if let w = shown {
@@ -182,7 +182,7 @@ struct FamilyDrivingView: View {
     private func overview(_ w: FamilyWeek) -> some View {
         let score = familyScore(w)
         let active = w.people.filter { $0.drives > 0 }.count
-        return HStack(spacing: 14) {
+        return HStack(spacing: 10) {
             ZStack {
                 Circle().stroke(Color.primary.opacity(0.08), lineWidth: 6)
                 Circle()
@@ -420,7 +420,7 @@ struct ScoreRing: View {
                 .trim(from: 0, to: Double(score) / 100)
                 .stroke(color, style: StrokeStyle(lineWidth: size * 0.11, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-            Text("\(score)").font(.rounded(size * 0.34, .heavy))
+            Text("\(score)").font(.rounded(size * 0.34, .bold))
         }
         .frame(width: size, height: size)
         .accessibilityLabel("Score \(score) out of 100")
@@ -433,7 +433,7 @@ struct TopSpeedExplainer: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             SheetHeader(title: "") { dismiss() }.padding(.horizontal, -16)
             Image(systemName: "gauge.with.dots.needle.100percent")
                 .font(.system(size: 40, weight: .bold))
@@ -543,12 +543,12 @@ struct PersonDrivingView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 18) {
+            VStack(spacing: 14) {
                 header
                 weekPicker
                 metricTiles
                 chart
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 10) {
                     if loadingDays {
                         ProgressView().frame(maxWidth: .infinity).padding(30)
                     } else if days.allSatisfy({ $0.drives.isEmpty }) {
@@ -698,7 +698,7 @@ struct PersonDrivingView: View {
     }
 
     private var weekSheet: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             Text("Pick a week").font(.sentient(28, .bold)).padding(.top, 24)
             ForEach(0..<4, id: \.self) { n in
                 Button {
@@ -759,7 +759,7 @@ struct DriveSummaryCard: View {
                 Spacer()
                 ScoreRing(score: drive.score, size: 40)
             }
-            HStack(spacing: 14) {
+            HStack(spacing: 10) {
                 Label(Format.distance(km: drive.distanceKm), systemImage: "road.lanes")
                 Label(Format.speed(kmh: drive.maxSpeedKmh), systemImage: "speedometer")
                 if drive.events > 0 {

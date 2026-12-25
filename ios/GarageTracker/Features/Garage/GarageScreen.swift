@@ -34,7 +34,7 @@ struct GarageScreen: View {
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 12) {
                     header
                     if cars.isEmpty && (!app.isConnected || app.vehicles.isEmpty) {
                         emptyState
@@ -57,7 +57,7 @@ struct GarageScreen: View {
 
                     if app.isConnected && !serverOnly.isEmpty {
                         Text(cars.isEmpty ? "Your family's vehicles" : "Shared with your family")
-                            .font(.rounded(16, .heavy))
+                            .font(.rounded(16, .bold))
                             .padding(.top, cars.isEmpty ? 0 : 8)
                         ForEach(serverOnly) { vehicle in
                             NavigationLink(value: vehicle.vin) {
@@ -147,7 +147,7 @@ struct GarageScreen: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(app.isDemo ? "Family Garage" : "Garage").font(.rounded(25, .heavy))
+                Text(app.isDemo ? "Family Garage" : "Garage").font(.rounded(25, .bold))
                 let count = cars.count + (app.isConnected ? serverOnly.count : 0)
                 Text("\(count) \(count == 1 ? "vehicle" : "vehicles")").font(.rounded(12)).foregroundStyle(.secondary)
             }
@@ -161,7 +161,7 @@ struct GarageScreen: View {
                     .shadow(color: .black.opacity(0.08), radius: 5, y: 2)
                     .overlay(alignment: .topTrailing) {
                         if overdue > 0 {
-                            Text("\(overdue)").font(.rounded(9, .heavy)).foregroundStyle(.white)
+                            Text("\(overdue)").font(.rounded(9, .bold)).foregroundStyle(.white)
                                 .frame(minWidth: 18, minHeight: 18).background(Color.red, in: Circle())
                                 .offset(x: 3, y: -3)
                         }
@@ -184,9 +184,9 @@ struct GarageScreen: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 10) {
             Image(systemName: "car.side.fill").font(.system(size: 36)).foregroundStyle(Color.brand)
-            Text("Add your first vehicle").font(.rounded(18, .heavy))
+            Text("Add your first vehicle").font(.rounded(18, .bold))
             Text("Type or scan the VIN and GarageTracker fills in the rest. Then log fill-ups and services and it keeps track of what's due.")
                 .font(.rounded(12)).foregroundStyle(.secondary).multilineTextAlignment(.center)
             Button("Add a vehicle") { adding = true }.buttonStyle(.pill(.strong))
@@ -211,11 +211,11 @@ struct GarageScreen: View {
         }
         let top = max(bars.max() ?? 1, 1)
         return Button { path.append(Page.costs) } label: {
-            HStack(alignment: .center, spacing: 14) {
+            HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 6) {
                     Label("Spent this year", systemImage: "dollarsign.circle")
                         .font(.rounded(13, .semibold))
-                    Text(moneyShort(spent)).font(.rounded(30, .heavy))
+                    Text(moneyShort(spent)).font(.rounded(30, .bold))
                     Text("Avg. \(moneyShort(spent / months)) / month • \(cars.count) \(cars.count == 1 ? "vehicle" : "vehicles")")
                         .font(.rounded(11)).foregroundStyle(.secondary)
                 }
@@ -361,7 +361,7 @@ struct CarCard: View {
         let urgent = car.mostUrgent
         let status = urgent?.status(odometerKm: car.odometerKm) ?? .good
         let live = app.drive.activeCarID == car.id && app.drive.obd.state == .connected
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             Button { path.append(car.id) } label: {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 6) {
@@ -379,7 +379,7 @@ struct CarCard: View {
                     }
                     HStack(alignment: .center, spacing: 10) {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(car.title).font(.rounded(21, .heavy)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
+                            Text(car.title).font(.rounded(21, .bold)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
                             if let subtitle = car.subtitle {
                                 Text(subtitle).font(.rounded(12)).foregroundStyle(.secondary).lineLimit(1)
                             }

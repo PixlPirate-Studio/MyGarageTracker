@@ -8,12 +8,12 @@ struct WelcomeView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 28) {
+            VStack(spacing: 21) {
                 Spacer()
                 Image("AppIconImage")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 112, height: 112)
+                    .frame(width: 92, height: 92)
                     .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
                     .shadow(color: .black.opacity(0.2), radius: 12, y: 6)
                     .accessibilityHidden(true)
@@ -26,14 +26,14 @@ struct WelcomeView: View {
                         .multilineTextAlignment(.center)
                         .padding(.horizontal)
                 }
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 10) {
                     Feature(symbol: "wrench.and.screwdriver.fill", text: "Service, fuel and reminders for each vehicle")
                     Feature(symbol: "gauge.with.dots.needle.67percent", text: "Live engine data and check-engine codes with an OBD2 dongle")
                     Feature(symbol: "point.topleft.down.to.point.bottomright.curvepath.fill", text: "Every drive recorded, and where you parked")
                     Feature(symbol: "person.3.fill", text: "See your family on one map, with arrival alerts and SOS")
                     Feature(symbol: "lock.shield.fill", text: "No ads, no tracking. Your data is never sold or shared.")
                 }
-                .padding(.horizontal, 32)
+                .padding(.horizontal, 26)
                 Spacer()
                 VStack(spacing: 12) {
                     Button {
@@ -56,7 +56,7 @@ struct WelcomeView: View {
                     Button("Use my own server") { showConnect = true }
                         .font(.footnote)
                 }
-                .padding(.horizontal, 24)
+                .padding(.horizontal, 20)
                 .padding(.bottom, 12)
             }
             .navigationDestination(isPresented: $showConnect) { ConnectView() }
@@ -70,7 +70,7 @@ private struct Feature: View {
     let text: String
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 10) {
             Image(systemName: symbol)
                 .font(.title3)
                 .foregroundStyle(Color.brand)

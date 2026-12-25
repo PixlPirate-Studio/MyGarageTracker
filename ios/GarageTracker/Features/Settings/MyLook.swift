@@ -172,7 +172,7 @@ struct MakeBadge: View {
                 .overlay(Circle().stroke(color, lineWidth: max(2.5, size * 0.08)))
         } else {
             Text(make.uppercased())
-                .font(.system(size: size * 0.32, weight: .heavy))
+                .font(.system(size: size * 0.32, weight: .bold))
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
@@ -230,12 +230,12 @@ struct MyLookSection: View {
 
     var body: some View {
         Section {
-            HStack(spacing: 16) {
-                MyMapMarker(app: app, cars: cars, size: 58).frame(width: 78, height: 70)
+            HStack(spacing: 12) {
+                MyMapMarker(app: app, cars: cars, size: 58).frame(width: 64, height: 57)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(app.profile?.name ?? "You").font(.rounded(18, .bold))
+                    Text(app.profile?.name ?? "You").font(.rounded(15, .bold))
                     Text(MyLook.styles.first { $0.id == style }?.title ?? "")
-                        .font(.rounded(14)).foregroundStyle(.secondary)
+                        .font(.rounded(11)).foregroundStyle(.secondary)
                 }
             }
             .padding(.vertical, 4)
@@ -260,8 +260,8 @@ struct MyLookSection: View {
                         sync()
                     } label: {
                         VStack(spacing: 6) {
-                            Image(systemName: option.symbol).font(.system(size: 20, weight: .semibold))
-                            Text(option.title).font(.rounded(12, .bold)).multilineTextAlignment(.center).lineLimit(2)
+                            Image(systemName: option.symbol).font(.system(size: 16, weight: .semibold))
+                            Text(option.title).font(.rounded(10, .bold)).multilineTextAlignment(.center).lineLimit(2)
                         }
                         .frame(maxWidth: .infinity, minHeight: 64)
                         .foregroundStyle(style == option.id ? Color.onStrong : .primary)
@@ -306,14 +306,14 @@ struct MyLookSection: View {
 
             if needsColor {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Color").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
+                    Text("Color").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 8), spacing: 10) {
                         ForEach(MyLook.colors, id: \.id) { swatch in
                             Button {
                                 color = swatch.id
                                 sync()
                             } label: {
-                                Circle().fill(swatch.color).frame(height: 30)
+                                Circle().fill(swatch.color).frame(height: 25)
                                     .overlay(Circle().stroke(Color.primary, lineWidth: color == swatch.id ? 3 : 0).padding(-4))
                             }
                             .buttonStyle(.plain)
@@ -325,7 +325,7 @@ struct MyLookSection: View {
                         color = new.hexString
                         sync()
                     }), supportsOpacity: false) {
-                        Label("Any color", systemImage: "paintpalette.fill").font(.rounded(15, .semibold))
+                        Label("Any color", systemImage: "paintpalette.fill").font(.rounded(12, .semibold))
                     }
                 }
                 .padding(.vertical, 4)

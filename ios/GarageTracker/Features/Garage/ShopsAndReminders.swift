@@ -95,8 +95,8 @@ struct ShopEditView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 10) {
                         CardField(label: "Name", prompt: "Like Joe's Auto", text: $name)
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Kind").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
@@ -219,7 +219,7 @@ struct RemindersHubView: View {
                 group("Turned off", off, .secondary)
                 if let first = shown.first {
                     Button { adding = first } label: {
-                        HStack(spacing: 14) {
+                        HStack(spacing: 10) {
                             Image(systemName: "bell.badge")
                                 .font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(Color.brand)

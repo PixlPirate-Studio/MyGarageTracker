@@ -81,14 +81,14 @@ struct CardColorPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Card color").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
+            Text("Card color").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 8), spacing: 10) {
                 ForEach(CardPalette.swatches) { swatch in
                     let picked = choice == swatch.id || (choice.isEmpty && swatch.id == CardPalette.standard(kind))
                     Button { choice = swatch.id } label: {
                         Circle()
                             .fill(LinearGradient(colors: [swatch.top, swatch.bottom], startPoint: .topLeading, endPoint: .bottomTrailing))
-                            .frame(height: 34)
+                            .frame(height: 28)
                             .overlay(Circle().stroke(Color.primary, lineWidth: picked ? 3 : 0).padding(-4))
                     }
                     .buttonStyle(.plain)
@@ -100,7 +100,7 @@ struct CardColorPicker: View {
                 custom = new
                 choice = new.hexString
             }), supportsOpacity: false) {
-                Label("Any color", systemImage: "paintpalette.fill").font(.rounded(16, .semibold))
+                Label("Any color", systemImage: "paintpalette.fill").font(.rounded(13, .semibold))
             }
         }
         .onAppear { if choice.hasPrefix("#"), let c = Color(hex: choice) { custom = c } }
@@ -128,7 +128,7 @@ struct DocumentCard: View {
         VStack(alignment: .leading, spacing: compact ? 6 : 12) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(document.title.uppercased()).font(.rounded(11, .heavy)).tracking(1).opacity(0.8)
+                    Text(document.title.uppercased()).font(.rounded(9, .bold)).tracking(1).opacity(0.8)
                     Text(document.provider.isEmpty ? document.title : document.provider)
                         .font(.rounded(compact ? 17 : 22, .bold)).lineLimit(1)
                 }
@@ -136,17 +136,17 @@ struct DocumentCard: View {
                 GTIcon(name: "doc-\(document.kind)", symbol: CarDocument.symbol(document.kind), size: 22, template: true).opacity(0.9)
             }
             if !compact {
-                HStack(alignment: .top, spacing: 24) {
+                HStack(alignment: .top, spacing: 18) {
                     if !document.number.isEmpty {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("NUMBER").font(.rounded(10, .heavy)).tracking(1).opacity(0.75)
+                            Text("NUMBER").font(.rounded(8, .bold)).tracking(1).opacity(0.75)
                             Text(document.number).font(.system(.body, design: .monospaced).weight(.semibold)).textSelection(.enabled)
                         }
                     }
                     if let car = document.car {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("VEHICLE").font(.rounded(10, .heavy)).tracking(1).opacity(0.75)
-                            Text(car.title).font(.rounded(15, .semibold)).lineLimit(1)
+                            Text("VEHICLE").font(.rounded(8, .bold)).tracking(1).opacity(0.75)
+                            Text(car.title).font(.rounded(12, .semibold)).lineLimit(1)
                         }
                     }
                 }
@@ -155,14 +155,14 @@ struct DocumentCard: View {
             HStack {
                 if let start = document.startDate, let end = document.endDate {
                     Text("VALID \(start.formatted(.dateTime.month(.twoDigits).year(.twoDigits))) – \(end.formatted(.dateTime.month(.twoDigits).year(.twoDigits)))")
-                        .font(.rounded(11, .heavy)).tracking(0.8).opacity(0.85)
+                        .font(.rounded(9, .bold)).tracking(0.8).opacity(0.85)
                 } else if let end = document.endDate {
-                    Text("UNTIL \(end.formatted(date: .abbreviated, time: .omitted).uppercased())").font(.rounded(11, .heavy)).tracking(0.8).opacity(0.85)
+                    Text("UNTIL \(end.formatted(date: .abbreviated, time: .omitted).uppercased())").font(.rounded(9, .bold)).tracking(0.8).opacity(0.85)
                 }
                 Spacer()
                 if let days = document.daysLeft {
                     Text(days < 0 ? "Ran out \(-days) days ago" : days == 0 ? "Runs out today" : "\(days) days left")
-                        .font(.rounded(13, .bold))
+                        .font(.rounded(11, .bold))
                         .padding(.horizontal, days <= 30 ? 8 : 0)
                         .padding(.vertical, days <= 30 ? 3 : 0)
                         .background(days <= 30 ? Color.red.opacity(0.85) : .clear, in: Capsule())
@@ -193,13 +193,13 @@ struct DocumentsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
                 if car.currentDocuments.isEmpty {
                     VStack(spacing: 10) {
-                        Image(systemName: "doc.text.magnifyingglass").font(.system(size: 40)).foregroundStyle(Color.brand)
-                        Text("Keep your insurance and registration here").font(.rounded(18, .bold)).multilineTextAlignment(.center)
+                        Image(systemName: "doc.text.magnifyingglass").font(.system(size: 33)).foregroundStyle(Color.brand)
+                        Text("Keep your insurance and registration here").font(.rounded(15, .bold)).multilineTextAlignment(.center)
                         Text("You'll get a reminder 30 days and 7 days before one runs out, and they show on your resale report.")
-                            .font(.rounded(15)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                            .font(.rounded(12)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity)
                     .card()
@@ -208,13 +208,13 @@ struct DocumentsView: View {
                     NavigationLink { DocumentDetailView(document: document) } label: { DocumentCard(document: document) }
                         .buttonStyle(.plain)
                 }
-                Text("Add").font(.rounded(20, .heavy)).padding(.top, 6)
+                Text("Add").font(.rounded(16, .bold)).padding(.top, 6)
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                     ForEach(CarDocument.kinds, id: \.self) { kind in
                         Button { adding = kind } label: {
                             HStack {
                                 Image(systemName: CarDocument.symbol(kind)).foregroundStyle(Color.brand)
-                                Text(CarDocument.label(kind)).font(.rounded(15, .semibold))
+                                Text(CarDocument.label(kind)).font(.rounded(12, .semibold))
                                 Spacer()
                             }
                             .card(padding: 14, radius: 18)
@@ -223,7 +223,7 @@ struct DocumentsView: View {
                     }
                 }
             }
-            .padding(20)
+            .padding(16)
         }
         .background(Color.hubBackground)
         .navigationTitle("Documents")
@@ -255,7 +255,7 @@ struct DocumentDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
                 DocumentCard(document: document)
                 HStack(spacing: 12) {
                     GarageTile(title: "Cost", value: document.cost.map(moneyShort) ?? "-", detail: "", symbol: "dollarsign.circle.fill", color: .yellow)
@@ -263,13 +263,13 @@ struct DocumentDetailView: View {
                 }
                 GarageTile(title: "Runs out", value: document.endDate?.formatted(.dateTime.month(.abbreviated).day()) ?? "-", detail: document.endDate?.formatted(.dateTime.year()) ?? "", symbol: "calendar.badge.exclamationmark", color: .orange)
                 if !document.notes.isEmpty {
-                    Text(document.notes).font(.rounded(16)).card()
+                    Text(document.notes).font(.rounded(13)).card()
                 }
                 if let data = document.photo, let image = UIImage(data: data) {
                     Button { showPhoto = true } label: {
                         HStack(spacing: 12) {
-                            Image(uiImage: image).resizable().scaledToFill().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 10))
-                            Text("Card or document photo").font(.rounded(16, .bold))
+                            Image(uiImage: image).resizable().scaledToFill().frame(width: 46, height: 46).clipShape(RoundedRectangle(cornerRadius: 10))
+                            Text("Card or document photo").font(.rounded(13, .bold))
                             Spacer()
                             Image(systemName: "chevron.right").foregroundStyle(.tertiary)
                         }
@@ -281,35 +281,35 @@ struct DocumentDetailView: View {
                 Button { renewing = true } label: { Label("Renewed: add the new term", systemImage: "arrow.clockwise") }
                     .buttonStyle(.pill(.strong))
                 if history.count > 1 {
-                    Text("History").font(.rounded(20, .heavy)).padding(.top, 6)
+                    Text("History").font(.rounded(16, .bold)).padding(.top, 6)
                     VStack(spacing: 0) {
                         ForEach(history) { past in
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack(spacing: 6) {
-                                        Text(past.startDate?.formatted(date: .abbreviated, time: .omitted) ?? "No start date").font(.rounded(16, .semibold))
+                                        Text(past.startDate?.formatted(date: .abbreviated, time: .omitted) ?? "No start date").font(.rounded(13, .semibold))
                                         if past == document {
-                                            Text("Viewing").font(.rounded(11, .bold)).padding(.horizontal, 6).padding(.vertical, 2)
+                                            Text("Viewing").font(.rounded(9, .bold)).padding(.horizontal, 6).padding(.vertical, 2)
                                                 .background(Color.brand.opacity(0.2), in: Capsule()).foregroundStyle(Color.brand)
                                         }
                                     }
                                     if let end = past.endDate {
-                                        Text("Valid until \(end.formatted(date: .abbreviated, time: .omitted))").font(.rounded(13)).foregroundStyle(.secondary)
+                                        Text("Valid until \(end.formatted(date: .abbreviated, time: .omitted))").font(.rounded(11)).foregroundStyle(.secondary)
                                     }
                                 }
                                 Spacer()
-                                if let cost = past.cost { Text(Units.money(cost)).font(.rounded(16, .bold)) }
+                                if let cost = past.cost { Text(Units.money(cost)).font(.rounded(13, .bold)) }
                             }
-                            .padding(14)
+                            .padding(11)
                             if past != history.last { Divider().padding(.leading, 14) }
                         }
                     }
                     .background(Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 }
                 Button("Delete", role: .destructive) { confirmDelete = true }
-                    .font(.rounded(16, .semibold)).frame(maxWidth: .infinity).padding(.top, 6)
+                    .font(.rounded(13, .semibold)).frame(maxWidth: .infinity).padding(.top, 6)
             }
-            .padding(20)
+            .padding(16)
         }
         .background(Color.hubBackground)
         .navigationTitle(document.title)
@@ -358,19 +358,19 @@ struct DocumentEditView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 10) {
                     DocumentCard(document: preview)
                     CardColorPicker(choice: $color, kind: kind).card()
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 10) {
                         CardField(label: kind == "insurance" ? "Insurance company" : kind == "registration" ? "State or office" : "Who it's with", prompt: "", text: $provider)
                         CardField(label: kind == "insurance" ? "Policy number" : kind == "registration" ? "Plate or registration number" : "Number", prompt: "Optional", text: $number)
                         CardField(label: "Cost", prompt: "0.00", text: $cost, keyboard: .decimalPad)
                     }
                     .card()
                     VStack(alignment: .leading, spacing: 12) {
-                        Toggle("Has a start date", isOn: $hasStart.animation()).font(.rounded(16, .semibold))
+                        Toggle("Has a start date", isOn: $hasStart.animation()).font(.rounded(13, .semibold))
                         if hasStart { DatePicker("Valid from", selection: $start, displayedComponents: .date) }
-                        Toggle("Runs out", isOn: $hasEnd.animation()).font(.rounded(16, .semibold))
+                        Toggle("Runs out", isOn: $hasEnd.animation()).font(.rounded(13, .semibold))
                         if hasEnd {
                             DatePicker("On", selection: $end, displayedComponents: .date)
                             HStack(spacing: 8) {
@@ -378,19 +378,19 @@ struct DocumentEditView: View {
                                     Button("\(months == 12 ? "1 year" : "6 months")") {
                                         end = Calendar.current.date(byAdding: .month, value: months, to: hasStart ? start : Date()) ?? end
                                     }
-                                    .font(.rounded(14, .semibold)).padding(.horizontal, 12).padding(.vertical, 7)
+                                    .font(.rounded(11, .semibold)).padding(.horizontal, 10).padding(.vertical, 7)
                                     .background(Color.chip, in: Capsule()).buttonStyle(.plain)
                                 }
                             }
-                            Text("You'll get a reminder 30 days and 7 days before.").font(.rounded(13)).foregroundStyle(.secondary)
+                            Text("You'll get a reminder 30 days and 7 days before.").font(.rounded(11)).foregroundStyle(.secondary)
                         }
                     }
                     .card()
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Photo of the card").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
+                        Text("Photo of the card").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
                         if let photo, let image = UIImage(data: photo) {
                             Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 180).clipShape(RoundedRectangle(cornerRadius: 12))
-                            Button("Remove photo", role: .destructive) { self.photo = nil }.font(.rounded(15, .semibold))
+                            Button("Remove photo", role: .destructive) { self.photo = nil }.font(.rounded(12, .semibold))
                         } else {
                             HStack(spacing: 10) {
                                 if CameraPicker.isAvailable {
@@ -405,7 +405,7 @@ struct DocumentEditView: View {
                     .card()
                     Button("Save", action: save).buttonStyle(.pill(.strong))
                 }
-                .padding(20)
+                .padding(16)
             }
             .background(Color.hubBackground)
             .navigationTitle(document == nil ? CarDocument.label(kind) : "Edit \(CarDocument.label(kind).lowercased())")

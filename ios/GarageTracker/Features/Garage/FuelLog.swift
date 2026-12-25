@@ -41,7 +41,7 @@ struct FuelLogView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
                 if cars.count > 1 { carPicker }
                 chartCard
                 statsRow
@@ -65,7 +65,7 @@ struct FuelLogView: View {
                 ForEach(months, id: \.self) { month in
                     let list = entries.filter { Calendar.current.isDate($0.date, equalTo: month, toGranularity: .month) }
                     HStack(alignment: .firstTextBaseline) {
-                        Text(month.formatted(.dateTime.month(.wide).year())).font(.rounded(16, .heavy))
+                        Text(month.formatted(.dateTime.month(.wide).year())).font(.rounded(16, .bold))
                         Spacer()
                         Text(Units.money(list.compactMap(\.totalCost).reduce(0, +))).font(.rounded(12, .semibold)).foregroundStyle(.secondary)
                     }
@@ -190,7 +190,7 @@ struct FuelLogView: View {
                 let avg = prices.reduce(0, +) / Double(prices.count)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Average price").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
-                    Text(Units.unitPrice(perLiter: avg)).font(.rounded(25, .heavy))
+                    Text(Units.unitPrice(perLiter: avg)).font(.rounded(25, .bold))
                     Text("Low \(Units.unitPrice(perLiter: prices.min()!)) · High \(Units.unitPrice(perLiter: prices.max()!))")
                         .font(.rounded(11)).foregroundStyle(.secondary)
                 }
@@ -199,7 +199,7 @@ struct FuelLogView: View {
             let total = inRange.compactMap(\.totalCost).reduce(0, +)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Fuel spend").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
-                Text(Units.money(total)).font(.rounded(25, .heavy))
+                Text(Units.money(total)).font(.rounded(25, .bold))
                 Text("About \(moneyShort(total / Double(max(1, min(range, monthsOfData))))) a month").font(.rounded(11)).foregroundStyle(.secondary)
             }
         default:
@@ -245,7 +245,7 @@ struct FuelLogView: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.brandDeep)
-                Text(value).font(.rounded(14, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
+                Text(value).font(.rounded(14, .bold)).lineLimit(1).minimumScaleFactor(0.6)
             }
             Text(label).font(.rounded(10)).foregroundStyle(.secondary).lineLimit(1)
         }
@@ -279,7 +279,7 @@ struct FuelCard: View {
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
-                    if let cost = entry.totalCost { Text(Units.money(cost)).font(.rounded(14, .heavy)) }
+                    if let cost = entry.totalCost { Text(Units.money(cost)).font(.rounded(14, .bold)) }
                     Text(entry.fullTank ? "Full tank" : "Partial").font(.rounded(10)).foregroundStyle(.secondary)
                 }
             }
@@ -367,7 +367,7 @@ struct FuelEditView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 12) {
                     if ReceiptScannerView.isAvailable && entry == nil {
                         VStack(alignment: .leading, spacing: 10) {
                             Label("Less typing", systemImage: "viewfinder").font(.rounded(15, .bold))
@@ -380,13 +380,13 @@ struct FuelEditView: View {
                         .background(Color.brand.opacity(0.08).clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous)))
                     }
 
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 10) {
                         DatePicker("Date", selection: $date).font(.rounded(13, .semibold))
                         OdometerField(label: "Odometer", text: $odometer, latest: car.odometerKm > 0 ? Units.displayDistance(km: car.odometerKm) : nil)
                     }
                     .card()
 
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 10) {
                         CardField(label: "Total paid", prompt: "0.00", text: $total, keyboard: .decimalPad)
                         HStack(spacing: 10) {
                             CardField(label: Units.gallons ? "Gallons" : "Liters", prompt: "0.000", text: $amount, keyboard: .decimalPad)
@@ -658,7 +658,7 @@ struct FuelDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 12) {
                 FuelReceipt(entry: entry)
                     .padding(.top, 4)
                 if let tank = TankRange(entry: entry) { TankRangeCard(range: tank) }
@@ -678,7 +678,7 @@ struct FuelDetailView: View {
                 if !entry.notes.isEmpty { Text(entry.notes).font(.rounded(13)).card() }
                 if let data = entry.receipt, let image = UIImage(data: data) {
                     Button { showReceipt = true } label: {
-                        HStack(spacing: 14) {
+                        HStack(spacing: 10) {
                             Image(uiImage: image).resizable().scaledToFill().frame(width: 46, height: 59).clipShape(RoundedRectangle(cornerRadius: 8))
                             Text("Receipt photo").font(.rounded(14, .bold))
                             Spacer()
@@ -920,7 +920,7 @@ struct TankRangeCard: View {
     private func d(_ km: Double) -> String { Units.number(Units.displayDistance(km: km)) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("This tank").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
                 Spacer()

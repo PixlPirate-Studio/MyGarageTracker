@@ -37,9 +37,9 @@ struct CarDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
                 hero
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 10) {
                     odometerCard
                     HStack(spacing: 12) {
                         economyCard
@@ -118,7 +118,7 @@ struct CarDetailView: View {
                         StatusTag(status: car.status)
                     }
                 }
-                Text(car.title).font(.rounded(26, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
+                Text(car.title).font(.rounded(26, .bold)).lineLimit(1).minimumScaleFactor(0.6)
                 if let subtitle = car.subtitle {
                     Text(subtitle).font(.rounded(13)).foregroundStyle(.secondary).lineLimit(2)
                 }
@@ -194,7 +194,7 @@ struct CarDetailView: View {
                             .font(.rounded(10, .bold)).foregroundStyle(better ? Color.brand : Color.brandDeep)
                     }
                 } else {
-                    Text("-").font(.rounded(20, .heavy))
+                    Text("-").font(.rounded(20, .bold))
                     Text("After 2 full fill-ups").font(.rounded(10)).foregroundStyle(.secondary)
                 }
             }
@@ -213,7 +213,7 @@ struct CarDetailView: View {
                     Spacer()
                     Image(systemName: "drop.fill").foregroundStyle(Color.brandDeep)
                 }
-                Text(life.map { "\(Int(($0 * 100).rounded()))%" } ?? "-").font(.rounded(20, .heavy))
+                Text(life.map { "\(Int(($0 * 100).rounded()))%" } ?? "-").font(.rounded(20, .bold))
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.chip)
@@ -254,7 +254,7 @@ struct CarDetailView: View {
         let list = starred.isEmpty ? Array(car.remindersByUrgency.filter(\.enabled).prefix(3)) : starred
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("What's due").font(.rounded(16, .heavy))
+                Text("What's due").font(.rounded(16, .bold))
                 Spacer()
                 NavigationLink("All reminders (\(car.remindersByUrgency.filter(\.enabled).count))") { RemindersHubView(carID: car.id) }
                     .font(.rounded(12, .bold))
@@ -289,7 +289,7 @@ struct CarDetailView: View {
         let docs = car.currentDocuments
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Documents").font(.rounded(16, .heavy))
+                Text("Documents").font(.rounded(16, .bold))
                 Spacer()
                 NavigationLink("See all (\(docs.count))") { DocumentsView(car: car) }.font(.rounded(12, .bold))
             }
@@ -363,7 +363,7 @@ struct CarDetailView: View {
         if live || car.fuelLevelPct != nil || car.batteryVolts != nil || !car.troubleCodes.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text("Health").font(.rounded(16, .heavy))
+                    Text("Health").font(.rounded(16, .bold))
                     Spacer()
                     if live { Label("Live", systemImage: "dot.radiowaves.left.and.right").font(.rounded(11, .bold)).foregroundStyle(Color.brand) }
                 }
@@ -409,7 +409,7 @@ struct CarDetailView: View {
             let spot = CLLocationCoordinate2D(latitude: lat, longitude: lon)
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text("Parked").font(.rounded(16, .heavy))
+                    Text("Parked").font(.rounded(16, .bold))
                     Spacer()
                     if let at = car.parkedAt { Text(Format.ago(at)).font(.rounded(11)).foregroundStyle(.secondary) }
                 }
@@ -459,7 +459,7 @@ struct CarDetailView: View {
         if !rows.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text("Vehicle details").font(.rounded(16, .heavy))
+                    Text("Vehicle details").font(.rounded(16, .bold))
                     Spacer()
                     Button { sheet = .edit } label: { Image(systemName: "pencil") }
                 }
@@ -485,7 +485,7 @@ struct OdometerUpdateView: View {
     @State private var text = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 12) {
             SheetHeader(title: "Odometer") { dismiss() }.padding(.horizontal, -16)
             OdometerField(label: "What does it say now?", text: $text, latest: car.odometerKm > 0 ? Units.displayDistance(km: car.odometerKm) : nil)
             Button("Save") {
@@ -559,7 +559,7 @@ struct OilLifeView: View {
             if let last {
                 ServiceDetailView(entry: last)
             } else {
-                VStack(spacing: 16) {
+                VStack(spacing: 12) {
                     KindIcon(kind: ServiceCatalog.kind("engine_oil_filter")!, size: 74)
                     Text("No oil change yet").font(.hubTitle)
                     Text("Log your last oil change and GarageTracker counts down the miles and months to the next one.")

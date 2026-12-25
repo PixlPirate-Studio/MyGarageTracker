@@ -239,9 +239,9 @@ private struct GuestLinkReadyView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 18) {
+            VStack(spacing: 14) {
                 Image(systemName: "link.circle.fill")
-                    .font(.system(size: 56))
+                    .font(.system(size: 46))
                     .foregroundStyle(.tint)
                 Text("Your guest link is ready")
                     .font(.title3.bold())
