@@ -145,6 +145,7 @@ struct MapScreen: View {
                         selected: $circleId,
                         newGroup: { present(.newGroup) },
                         addPerson: { present(.addPerson) },
+                        manage: { present(.manageGroup($0)) },
                         close: { withAnimation(.spring(duration: 0.3)) { switcherOpen = false } }
                     )
                     .transition(.move(edge: .top).combined(with: .opacity))
@@ -261,13 +262,14 @@ struct MapScreen: View {
                     }
                 }
             }
-            if showVehicles {
-                ForEach(app.live.positions) { position in
+            if showVehicles && AppMode.garageOn {
+                ForEach(app.vehiclesOnMap) { position in
                     Annotation(position.nickname, coordinate: position.coordinate, anchor: .leading) {
                         Button {
                             focus(on: position.coordinate)
                         } label: {
-                            VehicleMarker(position: position, driver: app.driver(for: position.vin))
+                            // Just the vehicle: its person has their own icon.
+                            VehicleMarker(position: position, driver: nil)
                         }
                         .buttonStyle(.plain)
                     }
@@ -396,6 +398,10 @@ struct MapScreen: View {
             AddPersonFlow()
         case .newGroup:
             NewGroupFlow { group in circleId = group.id }
+        case .manageGroup(let group):
+            NavigationStack {
+                GroupManageView(group: group) { await reloadAsync() }
+            }
         case .mapType:
             MapTypeSheet(center: CLLocationManager().location?.coordinate)
                 .presentationDetents([.medium, .large])

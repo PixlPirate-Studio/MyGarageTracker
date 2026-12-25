@@ -9,6 +9,7 @@ struct SettingsScreen: View {
     @State private var confirmSignOut = false
     @State private var confirmErase = false
     @AppStorage("appearance") private var appearance = "system"
+    @AppStorage(AppMode.garageKey) private var garageOn = true
 
     static let privacyURL = URL(string: "https://github.com/PixlPirate-Studio/MyGarageTracker/blob/main/docs/app-store/privacy-policy.md")!
     static let sourceURL = URL(string: "https://github.com/PixlPirate-Studio/MyGarageTracker")!
@@ -26,6 +27,19 @@ struct SettingsScreen: View {
                     .labelStyle(.titleOnly)
                 } header: {
                     Text("Appearance")
+                }
+                Section {
+                    Picker("Use it for", selection: $garageOn) {
+                        Text("Family and vehicles").tag(true)
+                        Text("Family locations only").tag(false)
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("What you use GarageTracker for")
+                } footer: {
+                    Text(garageOn
+                        ? "Everything: the family map and safety, plus your garage, fill-ups, service and drives."
+                        : "Just the family map and safety, like Life360. The Garage and Drive tabs and vehicles on the map are hidden. Nothing is deleted; switch back any time.")
                 }
                 if app.isConnected || app.isDemo {
                     accountSection
@@ -103,7 +117,7 @@ struct SettingsScreen: View {
 
     @ViewBuilder private var featuresSection: some View {
         Section {
-            ForEach(FeatureFlag.allCases) { flag in
+            ForEach(FeatureFlag.allCases.filter { garageOn || ![.mileageLog, .driveCost, .recalls].contains($0) }) { flag in
                 FeatureToggle(flag: flag)
             }
         } header: {

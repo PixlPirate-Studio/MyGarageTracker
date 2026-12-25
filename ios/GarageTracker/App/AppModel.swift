@@ -1006,12 +1006,18 @@ final class AppModel {
 
     func driver(for vin: String) -> Driver? { live.drivers[vin] ?? position(vin)?.driver }
 
-    /// People to draw on the map: riders in a vehicle that's on the map show as the vehicle.
-    var peopleOnMap: [LivePerson] {
-        live.people.filter { person in
-            guard let vin = person.inVin, let ride = position(vin) else { return true }
-            let a = CLLocationShim.distance(person.latitude, person.longitude, ride.latitude, ride.longitude)
-            return a > 150
+    /// People to draw on the map: always one icon per person, like Life360.
+    var peopleOnMap: [LivePerson] { live.people }
+
+    /// Vehicles to draw on their own: only ones away from their person (a car
+    /// parked at home while they're at work). A car that's with its driver is
+    /// just the person's icon.
+    var vehiclesOnMap: [LivePosition] {
+        live.positions.filter { ride in
+            !live.people.contains { person in
+                let together = CLLocationShim.distance(person.latitude, person.longitude, ride.latitude, ride.longitude) < 150
+                return person.inVin == ride.vin || (together && driver(for: ride.vin)?.userId == person.driver.userId)
+            }
         }
     }
 }

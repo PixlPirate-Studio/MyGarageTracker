@@ -202,6 +202,7 @@ struct MyLookSection: View {
     @AppStorage(MyLook.iconKey) private var icon = "car"
     @AppStorage(MyLook.colorKey) private var color = "ocean"
     @AppStorage(MyLook.vehicleKey) private var vehicleID = ""
+    @AppStorage(AppMode.garageKey) private var garageOn = true
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var pickedPicture: PhotosPickerItem?
     @State private var custom = Color.blue
@@ -236,7 +237,7 @@ struct MyLookSection: View {
             .buttonStyle(.borderless)
 
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-                ForEach(MyLook.styles) { option in
+                ForEach(MyLook.styles.filter { garageOn || !["vehicle_photo", "make"].contains($0.id) }) { option in
                     Button {
                         style = option.id
                         sync()

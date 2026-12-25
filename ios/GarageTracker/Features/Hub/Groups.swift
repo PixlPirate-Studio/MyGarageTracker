@@ -581,27 +581,38 @@ struct GroupManageView: View {
             } footer: {
                 Text("\"Everything\" includes the day's history and driving reports. If someone is in two groups, they see the most that either group allows.")
             }
-            Section("Who's in it") {
-                ForEach(members) { member in
-                    Toggle(isOn: Binding(
-                        get: { group.members.contains { $0.userId == member.userId } },
-                        set: { inGroup in
-                            Task {
-                                do {
-                                    group = try await app.setCircleMember(group, member: member, inCircle: inGroup)
-                                    await changed()
-                                } catch { self.error = errorText(error) }
-                            }
+            Section {
+                ForEach(members.filter { m in group.members.contains { $0.userId == m.userId } }) { member in
+                    HStack(spacing: 10) {
+                        memberLabel(member)
+                        Spacer()
+                        if !member.isYou {
+                            Button("Remove", role: .destructive) { setMember(member, in: false) }
+                                .buttonStyle(.borderless)
+                                .font(.rounded(15, .semibold))
                         }
-                    )) {
+                    }
+                    .swipeActions {
+                        if !member.isYou {
+                            Button("Remove", role: .destructive) { setMember(member, in: false) }
+                        }
+                    }
+                }
+            } header: {
+                Text("In this group")
+            } footer: {
+                Text("Removing someone only takes them out of this group. They stay in your family and in any other groups.")
+            }
+            let others = members.filter { m in !group.members.contains { $0.userId == m.userId } }
+            if !others.isEmpty {
+                Section("Add to this group") {
+                    ForEach(others) { member in
                         HStack(spacing: 10) {
-                            PersonAvatar(driver: member.asDriver, size: 34)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(member.isYou ? "\(member.name) (you)" : member.name)
-                                Text([member.role, member.isAdmin ? "Admin" : nil].compactMap { $0 }.joined(separator: " · "))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
+                            memberLabel(member)
+                            Spacer()
+                            Button("Add") { setMember(member, in: true) }
+                                .buttonStyle(.borderless)
+                                .font(.rounded(15, .semibold))
                         }
                     }
                 }
@@ -630,6 +641,28 @@ struct GroupManageView: View {
             }
         } message: {
             Text("You stay in the family. You just won't be in this group anymore.")
+        }
+    }
+
+    private func memberLabel(_ member: FamilyMember) -> some View {
+        HStack(spacing: 10) {
+            PersonAvatar(driver: member.asDriver, size: 34)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(member.isYou ? "\(member.name) (you)" : member.name)
+                let role = [member.role, member.isAdmin ? "Admin" : nil].compactMap { $0 }.joined(separator: " · ")
+                if !role.isEmpty {
+                    Text(role).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func setMember(_ member: FamilyMember, in inGroup: Bool) {
+        Task {
+            do {
+                group = try await app.setCircleMember(group, member: member, inCircle: inGroup)
+                await changed()
+            } catch { self.error = errorText(error) }
         }
     }
 

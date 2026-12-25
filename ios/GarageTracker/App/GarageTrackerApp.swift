@@ -157,6 +157,8 @@ extension AppModel.PairLink: Identifiable {
 
 struct MainTabs: View {
     @Environment(AppModel.self) private var app
+    /// Off: "family locations only" (like Life360), no Garage or Drive.
+    @AppStorage(AppMode.garageKey) private var garageOn = true
 
     var body: some View {
         @Bindable var app = app
@@ -164,12 +166,14 @@ struct MainTabs: View {
             MapScreen()
                 .tabItem { Label { Text("Map") } icon: { TabIcon(name: "tab-map", symbol: "map.fill") } }
                 .tag(AppModel.Tab.map)
-            GarageScreen()
-                .tabItem { Label { Text("Garage") } icon: { TabIcon(name: "tab-garage", symbol: "car.2.fill") } }
-                .tag(AppModel.Tab.garage)
-            DriveScreen()
-                .tabItem { Label { Text("Drive") } icon: { TabIcon(name: "tab-drive", symbol: "gauge.with.dots.needle.67percent") } }
-                .tag(AppModel.Tab.drive)
+            if garageOn {
+                GarageScreen()
+                    .tabItem { Label { Text("Garage") } icon: { TabIcon(name: "tab-garage", symbol: "car.2.fill") } }
+                    .tag(AppModel.Tab.garage)
+                DriveScreen()
+                    .tabItem { Label { Text("Drive") } icon: { TabIcon(name: "tab-drive", symbol: "gauge.with.dots.needle.67percent") } }
+                    .tag(AppModel.Tab.drive)
+            }
             SafetyScreen()
                 .tabItem { Label { Text("Safety") } icon: { TabIcon(name: "tab-safety", symbol: "shield.lefthalf.filled") } }
                 .tag(AppModel.Tab.safety)
@@ -178,6 +182,9 @@ struct MainTabs: View {
                 .tag(AppModel.Tab.settings)
         }
         .fontDesign(.rounded)
+        .onChange(of: garageOn, initial: true) { _, on in
+            if !on, app.selectedTab == .garage || app.selectedTab == .drive { app.selectedTab = .map }
+        }
         .task {
             // Bluetooth key finders: "left behind" alerts.
             TagManager.shared.onLeftBehind = { itemId in
@@ -195,6 +202,13 @@ struct MainTabs: View {
             TagManager.shared.start()
         }
     }
+}
+
+/// What the app is used for: family locations and vehicles, or only
+/// family locations (like Life360). Settings > What you use it for.
+enum AppMode {
+    static let garageKey = "mode.garage"
+    static var garageOn: Bool { UserDefaults.standard.object(forKey: garageKey) as? Bool ?? true }
 }
 
 /// A green "Connected" card that drops in at the top for a few seconds.

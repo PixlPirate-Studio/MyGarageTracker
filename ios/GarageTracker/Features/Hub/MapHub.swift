@@ -39,6 +39,7 @@ enum HubSheet: Identifiable {
     case addItem
     case item(TrackedItem)
     case sosIntro
+    case manageGroup(CircleInfo)
 
     var id: String {
         switch self {
@@ -54,6 +55,7 @@ enum HubSheet: Identifiable {
         case .addItem: return "addItem"
         case .item(let i): return "item-\(i.id)"
         case .sosIntro: return "sosIntro"
+        case .manageGroup(let g): return "group-\(g.id)"
         }
     }
 }
@@ -105,6 +107,8 @@ struct GroupSwitcher: View {
     @Binding var selected: Int
     var newGroup: () -> Void
     var addPerson: () -> Void
+    /// Add or remove people, rename, or leave.
+    var manage: (CircleInfo) -> Void = { _ in }
     var close: () -> Void
 
     var body: some View {
@@ -112,7 +116,22 @@ struct GroupSwitcher: View {
             row(id: 0, name: "Everyone", subtitle: "All your family on this server", members: app.peopleOnMap.map(\.driver))
             ForEach(groups) { group in
                 Divider().padding(.leading, 20)
-                row(id: group.id, name: group.name, subtitle: subtitle(group), members: drivers(group))
+                HStack(spacing: 0) {
+                    row(id: group.id, name: group.name, subtitle: subtitle(group), members: drivers(group))
+                    Button {
+                        close()
+                        manage(group)
+                    } label: {
+                        Image(systemName: "person.2.badge.gearshape.fill")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Color.brand)
+                            .frame(width: 44, height: 44)
+                            .background(Color.chip, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Manage \(group.name): add or remove people")
+                    .padding(.trailing, 14)
+                }
             }
             Divider()
             HStack(spacing: 10) {
