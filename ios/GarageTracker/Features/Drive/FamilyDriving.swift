@@ -48,21 +48,22 @@ struct DrivingStatChip: View {
     }
 }
 
+/// The Drive tab: the family's weekly report for a group, with a
+/// leaderboard. Tap a driver for their own Driving Insights.
 struct FamilyDrivingView: View {
     @Environment(AppModel.self) private var app
     @State private var weeksAgo = 0
     @State private var week: FamilyWeek?
-    @State private var lastWeek: FamilyWeek?
     @State private var loading = true
     @State private var explaining: DriveEventKind?
     @State private var groups: [CircleInfo] = []
     @AppStorage("drive.groupId") private var groupId = 0
-    @State private var settingsOpen = false
 
     private var group: CircleInfo? { groups.first { $0.id == groupId } }
+    private var groupName: String { group?.name ?? (app.isDemo ? "Rivera family" : "Everyone") }
 
     /// Only the people in the group you picked (everyone if none).
-    private func filtered(_ week: FamilyWeek?) -> FamilyWeek? {
+    private var shown: FamilyWeek? {
         guard let week else { return nil }
         guard let group else { return week }
         let ids = Set(group.members.map(\.userId))
@@ -71,90 +72,13 @@ struct FamilyDrivingView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 22) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
-                        ForEach(0..<6) { n in
-                            Button { weeksAgo = n } label: {
-                                Text(weekTitle(n))
-                                    .font(.rounded(17, .bold))
-                                    .foregroundStyle(weeksAgo == n ? Color.onStrong : .primary)
-                                    .padding(.horizontal, 18).frame(height: 46)
-                                    .background(weeksAgo == n ? Color.strong : Color.chip, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal, 16)
-                }
-
-                Text("Weekly Driving Report")
-                    .font(.rounded(30, .heavy))
-                    .multilineTextAlignment(.center)
-
-                if let week = filtered(week) {
-                    let before = filtered(lastWeek)
-                    HStack(spacing: 8) {
-                        ForEach(DriveEventKind.allCases) { kind in
-                            let now = count(kind, week)
-                            Button { explaining = kind } label: {
-                                HStack(spacing: 6) {
-                                    DriveEventBadge(symbol: kind.symbol, color: kind.color, size: 30)
-                                    Text("\(now)").font(.rounded(18, .heavy)).lineLimit(1).minimumScaleFactor(0.6)
-                                    trend(now, before.map { count(kind, $0) })
-                                }
-                                .padding(.horizontal, 8).frame(height: 50)
-                                .frame(maxWidth: .infinity)
-                                .background(Color.card, in: Capsule())
-                                .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("\(kind.title): \(now)")
-                        }
-                    }
-                    .padding(.horizontal, 16)
-
-                    HStack(spacing: 12) {
-                        HStack(spacing: 12) {
-                            if let who = week.people.first(where: { $0.userId == week.topSpeedUserId }) {
-                                PersonAvatar(driver: who.driver, size: 50)
-                            }
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("Top speed").font(.rounded(17))
-                                Text(week.topSpeedKmh > 0 ? Format.speed(kmh: week.topSpeedKmh) : "–").font(.rounded(19, .heavy))
-                            }
-                            Spacer(minLength: 0)
-                        }
-                        .padding(16)
-                        .frame(maxWidth: .infinity, minHeight: 100)
-                        .background(Color.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-                        .shadow(color: .black.opacity(0.06), radius: 8, y: 2)
-
-                        VStack(spacing: 12) {
-                            HStack { Text("Drives").font(.rounded(17)); Spacer(); Text("\(week.drives)").font(.rounded(18, .heavy)) }
-                            HStack { Text(Units.miles ? "Total mi" : "Total km").font(.rounded(17)); Spacer(); Text(totalDistance(week)).font(.rounded(18, .heavy)) }
-                        }
-                        .padding(16)
-                        .frame(maxWidth: .infinity, minHeight: 100)
-                        .background(Color.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-                        .shadow(color: .black.opacity(0.06), radius: 8, y: 2)
-                    }
-                    .padding(.horizontal, 16)
-
-                    VStack(spacing: 14) {
-                        if week.people.isEmpty {
-                            Text("No drives yet this week.").font(.rounded(16)).foregroundStyle(.secondary).padding(.top, 20)
-                        }
-                        ForEach(week.people) { person in
-                            NavigationLink {
-                                PersonDrivingView(driver: person.driver)
-                            } label: {
-                                personCard(person)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal, 16)
+            VStack(alignment: .leading, spacing: 20) {
+                header
+                weekChips
+                if let w = shown {
+                    overview(w)
+                    metrics(w)
+                    leaderboard(w)
                 } else if loading {
                     ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
                 } else {
@@ -162,93 +86,267 @@ struct FamilyDrivingView: View {
                         .font(.rounded(15)).foregroundStyle(.secondary)
                 }
             }
-            .padding(.top, 8)
+            .padding(.horizontal, 18)
             .padding(.bottom, 30)
         }
         .refreshable { await load() }
         .background(Color.hubBackground)
-        .safeAreaInset(edge: .top) { topBar }
         .toolbar(.hidden, for: .navigationBar)
         .task(id: weeksAgo) { await load() }
         .task { groups = await app.circles() }
         .sheet(item: $explaining) { kind in
-            DriveEventExplainer(kind: kind, count: filtered(week).map { count(kind, $0) } ?? 0, period: weeksAgo == 0 ? "this week" : weeksAgo == 1 ? "last week" : "that week")
-        }
-        .sheet(isPresented: $settingsOpen) {
-            SettingsScreen(group: group)
+            DriveEventExplainer(kind: kind, count: shown.map { count(kind, $0) } ?? 0, period: weeksAgo == 0 ? "this week" : "that week")
         }
     }
 
-    /// Settings, the group, and your own trips, like the map.
-    private var topBar: some View {
-        HStack(spacing: 10) {
-            FloatingCircleButton(symbol: "gearshape.fill", label: "Settings", custom: "map-settings") { settingsOpen = true }
-            Spacer(minLength: 0)
-            Menu {
-                Button("Everyone") { groupId = 0 }
-                ForEach(groups) { g in
-                    Button(g.name) { groupId = g.id }
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    Text(group?.name ?? "Everyone").font(.rounded(17, .bold)).lineLimit(1)
-                    Image(systemName: "chevron.down").font(.system(size: 13, weight: .heavy))
-                }
-                .foregroundStyle(.primary)
-                .padding(.horizontal, 18)
-                .frame(height: 50)
-                .background(.regularMaterial, in: Capsule())
-                .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
-            }
-            Spacer(minLength: 0)
-            NavigationLink {
-                MyTripsView()
-            } label: {
-                Image(systemName: "road.lanes")
-                    .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(.primary)
-                    .frame(width: 50, height: 50)
-                    .background(.regularMaterial, in: Circle())
-                    .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
-            }
-            .accessibilityLabel("My trips")
-        }
-        .padding(.horizontal)
-        .padding(.bottom, 6)
-    }
+    // MARK: - Header
 
-    private func personCard(_ person: FamilyWeek.Person) -> some View {
-        let kinds = DriveEventKind.allCases.filter { count($0, person) > 0 }
-        let risky = kinds.reduce(0) { $0 + count($1, person) }
-        return HStack(spacing: 18) {
-            PersonAvatar(driver: person.driver, size: 78)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(person.driver.firstName).font(.rounded(22, .heavy))
-                Text("\(person.drives) \(person.drives == 1 ? "drive" : "drives") • \(Format.distance(km: person.distanceKm))")
-                    .font(.rounded(17)).foregroundStyle(.secondary)
-                HStack(spacing: 8) {
-                    Text(risky == 0 ? "No risky events" : "\(risky) Risky \(risky == 1 ? "Event" : "Events")")
-                        .font(.rounded(15, .bold))
-                        .padding(.horizontal, 12).frame(height: 32)
-                        .background(Color.chip, in: Capsule())
-                    ForEach(kinds) { kind in
-                        DriveEventBadge(symbol: kind.symbol, color: kind.color, size: 30)
+    private var header: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 4) {
+                Menu {
+                    Button("Everyone") { groupId = 0 }
+                    ForEach(groups) { g in Button(g.name) { groupId = g.id } }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "person.2.fill").font(.system(size: 14))
+                        Text(groupName).font(.rounded(17, .semibold))
+                        Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
                     }
+                    .foregroundStyle(.primary)
+                }
+                Text("Family Weekly Report").font(.rounded(30, .heavy))
+            }
+            Spacer()
+            if let w = shown {
+                ShareLink(item: shareText(w)) { roundIcon("square.and.arrow.up") }
+                    .accessibilityLabel("Share the report")
+            }
+            NavigationLink {
+                DrivingInsightsView()
+            } label: {
+                roundIcon("person.crop.circle")
+            }
+            .accessibilityLabel("My driving insights")
+        }
+        .padding(.top, 6)
+    }
+
+    private func roundIcon(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 19, weight: .semibold))
+            .foregroundStyle(.primary)
+            .frame(width: 50, height: 50)
+            .background(Color.card, in: Circle())
+            .shadow(color: .black.opacity(0.1), radius: 6, y: 2)
+    }
+
+    private var weekChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(0..<6) { n in
+                    Button { weeksAgo = n } label: {
+                        Text(n == 0 ? "This Week" : n == 1 ? "Last Week" : weekTitle(n))
+                            .font(.rounded(17, weeksAgo == n ? .bold : .medium))
+                            .foregroundStyle(weeksAgo == n ? Color.white : .primary)
+                            .padding(.horizontal, 18).frame(height: 44)
+                            .background(weeksAgo == n ? Color.brandDeep : Color.chip, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
-            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, -18)
+        .contentMargins(.horizontal, 18, for: .scrollContent)
+    }
+
+    // MARK: - Overview
+
+    private func familyScore(_ w: FamilyWeek) -> Int? {
+        let scored = w.people.filter { $0.score != nil && $0.distanceKm > 0 }
+        guard !scored.isEmpty else { return nil }
+        let weight = scored.reduce(0) { $0 + $1.distanceKm }
+        return Int((scored.reduce(0) { $0 + Double($1.score!) * $1.distanceKm } / weight).rounded())
+    }
+
+    /// About how many drives had no phone use.
+    private func focusedPercent(_ w: FamilyWeek) -> Int {
+        guard w.drives > 0 else { return 100 }
+        let distracted = w.people.reduce(0) { $0 + min($1.drives, DriveEventKind.phone.count(hardBrakes: 0, rapidAccels: 0, speedingSeconds: 0, phoneSeconds: $1.phoneSeconds)) }
+        return max(0, Int((Double(w.drives - distracted) / Double(w.drives) * 100).rounded()))
+    }
+
+    private func overview(_ w: FamilyWeek) -> some View {
+        let score = familyScore(w)
+        let active = w.people.filter { $0.drives > 0 }.count
+        return HStack(spacing: 18) {
+            ZStack {
+                Circle().stroke(Color.chip, lineWidth: 12)
+                Circle()
+                    .trim(from: 0, to: Double(score ?? 0) / 100)
+                    .stroke(AngularGradient(colors: [Color.brandDeep, Color.brand, Color.brandDeep], center: .center),
+                            style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Text(score.map { "\($0)" } ?? "–").font(.rounded(40, .heavy))
+            }
+            .frame(width: 112, height: 112)
+            VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Family Driving Overview").font(.rounded(19, .bold))
+                    Text("Average family score • \(paceText(score))").font(.rounded(14)).foregroundStyle(.secondary)
+                }
+                Text("\(active) active \(active == 1 ? "driver" : "drivers") • \(w.drives) total \(w.drives == 1 ? "drive" : "drives") • \(Format.distance(km: w.distanceKm))")
+                    .font(.rounded(14, .medium))
+                    .lineLimit(2).minimumScaleFactor(0.8)
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(Color.card.opacity(0.7), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color.brand.opacity(0.25), lineWidth: 1))
+                Label("\(focusedPercent(w))% of family trips were fully focused", systemImage: "checkmark")
+                    .font(.rounded(14, .medium))
+                    .foregroundStyle(Color.brandDeep)
+                    .padding(.horizontal, 10).padding(.vertical, 7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
         }
         .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.card, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
-        .shadow(color: .black.opacity(0.08), radius: 10, y: 3)
+        .background(
+            LinearGradient(colors: [Color.brand.opacity(0.16), Color.brand.opacity(0.05)], startPoint: .topLeading, endPoint: .bottomTrailing),
+            in: RoundedRectangle(cornerRadius: 24, style: .continuous)
+        )
+        .background(Color.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(Color.brand.opacity(0.2), lineWidth: 1))
+        .shadow(color: .black.opacity(0.06), radius: 10, y: 3)
     }
 
-    @ViewBuilder private func trend(_ now: Int, _ before: Int?) -> some View {
-        let symbol = before.map { now < $0 ? "arrow.down.right" : now > $0 ? "arrow.up.right" : "arrow.right" } ?? "arrow.right"
-        let color: Color = before.map { now < $0 ? Color.green : now > $0 ? Color.red : Color.primary } ?? .primary
-        Image(systemName: symbol).font(.system(size: 13, weight: .bold)).foregroundStyle(color)
+    private func paceText(_ score: Int?) -> String {
+        guard let score else { return "No drives yet" }
+        return score >= 90 ? "Great pace" : score >= 80 ? "Good pace" : score >= 70 ? "Room to improve" : "Needs attention"
     }
+
+    // MARK: - Metrics
+
+    private enum Level { case good, okay, alert }
+
+    private func metrics(_ w: FamilyWeek) -> some View {
+        let drivers = w.people.filter { $0.drives > 0 }.count
+        let topName = w.people.first { $0.userId == w.topSpeedUserId }?.driver.firstName
+        return VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Weekly Driving Metrics").font(.rounded(20, .bold))
+                Text("Across all \(drivers) \(drivers == 1 ? "driver" : "drivers")").font(.rounded(15)).foregroundStyle(.secondary)
+            }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                metric(.speeding, "Speeding:", value: minutes(w.speedingSeconds),
+                       detail: w.topSpeedKmh > 0 ? "Top speed: \(Format.speed(kmh: w.topSpeedKmh))\(topName.map { " (\($0))" } ?? "")" : "No speeding",
+                       tag: w.speedingSeconds == 0 ? ("None", .good) : w.speedingSeconds < 600 ? ("Minor alert", .okay) : ("Slow down", .alert))
+                metric(.phone, "Phone use:", value: minutes(w.phoneSeconds),
+                       detail: "Across \(w.drives) \(w.drives == 1 ? "drive" : "drives")",
+                       tag: w.phoneSeconds < 300 ? ("Great focus", .good) : w.phoneSeconds < 900 ? ("Some distraction", .okay) : ("Too much", .alert))
+                metric(.accel, "Rapid accelerations:", value: "\(w.rapidAccels)",
+                       detail: w.rapidAccels <= 3 ? "Smooth starts overall" : "Some quick starts",
+                       tag: w.rapidAccels <= 3 ? ("Low", .good) : w.rapidAccels <= 8 ? ("Moderate", .okay) : ("High", .alert))
+                metric(.braking, "Hard braking:", value: "\(w.hardBrakes) \(w.hardBrakes == 1 ? "event" : "events")",
+                       detail: w.hardBrakes == 0 ? "Smooth stops" : "Sudden stops",
+                       tag: w.hardBrakes <= 2 ? ("Low", .good) : w.hardBrakes <= 6 ? ("Moderate", .okay) : ("High", .alert))
+            }
+        }
+    }
+
+    private func metric(_ kind: DriveEventKind, _ title: String, value: String, detail: String, tag: (String, Level)) -> some View {
+        Button { explaining = kind } label: {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: kind.symbol)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(Color.brandDeep)
+                    .frame(width: 50, height: 50)
+                    .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.rounded(14)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(value).font(.rounded(19, .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(detail).font(.rounded(13)).foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.8)
+                    Text(tag.0)
+                        .font(.rounded(13, .semibold))
+                        .foregroundStyle(color(tag.1))
+                        .padding(.horizontal, 9).frame(height: 24)
+                        .background(color(tag.1).opacity(0.14), in: Capsule())
+                        .padding(.top, 3)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: 140, alignment: .topLeading)
+            .background(Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.primary.opacity(0.06), lineWidth: 1))
+            .shadow(color: .black.opacity(0.05), radius: 8, y: 2)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func color(_ level: Level) -> Color {
+        switch level {
+        case .good: return Color.brandDeep
+        case .okay: return Color.orange
+        case .alert: return Color.red
+        }
+    }
+
+    // MARK: - Leaderboard
+
+    private func leaderboard(_ w: FamilyWeek) -> some View {
+        let ranked = w.people.sorted { ($0.score ?? -1, $0.distanceKm) > ($1.score ?? -1, $1.distanceKm) }
+        return VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Driver Leaderboard").font(.rounded(20, .bold))
+                Text("\(ranked.count) \(ranked.count == 1 ? "member" : "members")").font(.rounded(15)).foregroundStyle(.secondary)
+            }
+            if ranked.isEmpty {
+                Text("No drives \(weeksAgo == 0 ? "this week" : "that week") yet.").font(.rounded(16)).foregroundStyle(.secondary)
+            }
+            ForEach(Array(ranked.enumerated()), id: \.element.id) { index, person in
+                NavigationLink {
+                    DrivingInsightsView(personId: person.userId)
+                } label: {
+                    leaderRow(person, first: index == 0)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func leaderRow(_ p: FamilyWeek.Person, first: Bool) -> some View {
+        let alerts = DriveEventKind.allCases.reduce(0) { $0 + count($1, p) }
+        let tag: (String, Level) = first && (p.score ?? 0) >= 80 ? ("Top score", .good)
+            : (p.score ?? 100) >= 85 ? ("Steady driver", .good)
+            : (p.score ?? 100) >= 75 ? ("Room to improve", .okay) : ("Needs caution", .alert)
+        return HStack(spacing: 14) {
+            PersonAvatar(driver: p.driver, size: 56)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(p.name).font(.rounded(19, .bold)).lineLimit(1)
+                Text("\(p.drives) \(p.drives == 1 ? "drive" : "drives") • \(Format.distance(km: p.distanceKm)) • \(alerts) \(alerts == 1 ? "alert" : "alerts")\(alerts > 3 && p.maxSpeedKmh > 0 ? " (max \(Format.speed(kmh: p.maxSpeedKmh)))" : "")")
+                    .font(.rounded(14)).foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.85)
+            }
+            Spacer(minLength: 6)
+            VStack(spacing: 4) {
+                if let score = p.score {
+                    ScoreRing(score: score, size: 46)
+                }
+                Text(tag.0)
+                    .font(.rounded(12, .semibold))
+                    .foregroundStyle(color(tag.1))
+                    .padding(.horizontal, 8).frame(height: 22)
+                    .background(color(tag.1).opacity(0.14), in: Capsule())
+                    .lineLimit(1).fixedSize()
+            }
+            Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+        }
+        .padding(14)
+        .background(Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.primary.opacity(0.06), lineWidth: 1))
+        .shadow(color: .black.opacity(0.05), radius: 8, y: 2)
+    }
+
+    // MARK: - Helpers
 
     private func count(_ kind: DriveEventKind, _ w: FamilyWeek) -> Int {
         w.people.reduce(0) { $0 + count(kind, $1) }
@@ -258,16 +356,23 @@ struct FamilyDrivingView: View {
         kind.count(hardBrakes: p.hardBrakes, rapidAccels: p.rapidAccels, speedingSeconds: p.speedingSeconds, phoneSeconds: p.phoneSeconds)
     }
 
-    private func totalDistance(_ w: FamilyWeek) -> String {
-        let value = Units.miles ? w.distanceKm / 1.609344 : w.distanceKm
-        return value >= 100 ? String(format: "%.0f", value) : String(format: "%.1f", value)
+    private func minutes(_ seconds: Int) -> String {
+        seconds == 0 ? "0 min" : seconds < 60 ? "<1 min" : "\(seconds / 60) min"
+    }
+
+    private func shareText(_ w: FamilyWeek) -> String {
+        var lines = ["\(groupName): driving \(weeksAgo == 0 ? "this week" : weeksAgo == 1 ? "last week" : weekTitle(weeksAgo))"]
+        if let score = familyScore(w) { lines.append("Family score: \(score)") }
+        lines.append("\(w.drives) drives • \(Format.distance(km: w.distanceKm))")
+        for p in w.people.sorted(by: { ($0.score ?? 0) > ($1.score ?? 0) }) {
+            lines.append("\(p.name): \(p.score.map { "\($0)" } ?? "–") (\(p.drives) drives)")
+        }
+        return lines.joined(separator: "\n")
     }
 
     private func load() async {
         loading = true
-        async let now = app.familyWeek(weeksAgo: weeksAgo)
-        async let before = app.familyWeek(weeksAgo: weeksAgo + 1)
-        (week, lastWeek) = await (now, before)
+        week = await app.familyWeek(weeksAgo: weeksAgo)
         loading = false
     }
 }
