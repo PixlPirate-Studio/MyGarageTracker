@@ -94,6 +94,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/alerts/recipients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Alert Recipients */
+        get: operations["get_alert_recipients_api_alerts_recipients_get"];
+        /**
+         * Set Alert Recipients
+         * @description Set who gets each kind of your alerts. Only the categories sent change.
+         */
+        put: operations["set_alert_recipients_api_alerts_recipients_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/analytics/garage": {
         parameters: {
             query?: never;
@@ -410,6 +431,30 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Member
+         * @description Take someone out of the family completely (admin).
+         *
+         *     Their phones are signed out, they leave every group, and their account is
+         *     switched off so they can't sign back in. Their old records stay with the
+         *     family's history; nobody sees their location anymore.
+         */
+        delete: operations["remove_member_api_app_members__user_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4789,6 +4834,24 @@ export interface paths {
         put?: never;
         /** Send Sos */
         post: operations["send_sos_api_safety_sos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/safety/sos-contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Sos Contacts */
+        get: operations["get_sos_contacts_api_safety_sos_contacts_get"];
+        /** Set Sos Contacts */
+        put: operations["set_sos_contacts_api_safety_sos_contacts_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9806,6 +9869,13 @@ export interface components {
             theme?: string | null;
             /** Time Format */
             time_format?: string | null;
+        };
+        /** AlertRecipientsOut */
+        AlertRecipientsOut: {
+            /** Picks */
+            picks?: {
+                [key: string]: number[];
+            };
         };
         /**
          * AnchorCandidate
@@ -19780,6 +19850,11 @@ export interface components {
             /** Share Location */
             share_location: boolean;
         };
+        /** SosContactsOut */
+        SosContactsOut: {
+            /** User Ids */
+            user_ids?: number[];
+        };
         /** SosIn */
         SosIn: {
             /**
@@ -25553,6 +25628,59 @@ export interface operations {
             };
         };
     };
+    get_alert_recipients_api_alerts_recipients_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRecipientsOut"];
+                };
+            };
+        };
+    };
+    set_alert_recipients_api_alerts_recipients_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertRecipientsOut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRecipientsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_garage_analytics_api_analytics_garage_get: {
         parameters: {
             query?: never;
@@ -25987,6 +26115,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FamilyMember"][];
+                };
+            };
+        };
+    };
+    remove_member_api_app_members__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -32945,6 +33102,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SafetyEventOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sos_contacts_api_safety_sos_contacts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SosContactsOut"];
+                };
+            };
+        };
+    };
+    set_sos_contacts_api_safety_sos_contacts_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SosContactsOut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SosContactsOut"];
                 };
             };
             /** @description Validation Error */

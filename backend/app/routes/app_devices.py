@@ -467,3 +467,37 @@ async def invite(
         code=code,
         expires_in=int(INVITE_TTL.total_seconds()),
     )
+
+
+@router.delete("/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_member(
+    user_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> None:
+    """Take someone out of the family completely (admin).
+
+    Their phones are signed out, they leave every group, and their account is
+    switched off so they can't sign back in. Their old records stay with the
+    family's history; nobody sees their location anymore.
+    """
+    from app.models.garagetracker import AlertRecipient, CircleMember
+
+    user = _signed_in(current_user)
+    if not acts_as_admin(user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only a family admin can remove people.")
+    if user_id == user.id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "You can't remove yourself.")
+    member = await db.get(User, user_id)
+    if member is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That person wasn't found.")
+    await db.execute(delete(AppDevice).where(AppDevice.user_id == user_id))
+    await db.execute(delete(AppPairCode).where(AppPairCode.user_id == user_id))
+    await db.execute(delete(CircleMember).where(CircleMember.user_id == user_id))
+    await db.execute(
+        delete(AlertRecipient).where(
+            (AlertRecipient.user_id == user_id) | (AlertRecipient.contact_user_id == user_id)
+        )
+    )
+    member.is_active = False
+    await db.commit()

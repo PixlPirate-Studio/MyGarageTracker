@@ -255,28 +255,48 @@ class SafetyService:
             return 0.0
 
 
-async def hide_private_alerts(db, viewer_id: int | None, events: list) -> list:
-    """Drop SOS and crash alerts the viewer isn't an emergency contact for.
+#: Which "who gets mine" category each safety-event kind belongs to.
+EVENT_CATEGORY = {
+    "sos": "safety",
+    "crash": "safety",
+    "checkin": "safety",
+    "low_battery": "low_battery",
+    "flight": "flights",
+    "quiet": "quiet",
+    "weather": "weather",
+}
 
-    Someone who picked emergency contacts in the family only sends those
-    alerts to them; someone who hasn't, sends them to everyone they share with.
-    """
-    from app.models.garagetracker import SosContact
 
-    senders = {e.user_id for e in events if e.kind in ("sos", "crash") and e.user_id != viewer_id}
-    if not senders or viewer_id is None:
-        return events
-    rows = (await db.scalars(select(SosContact).where(SosContact.user_id.in_(list(senders))))).all()
-    picked: dict[int, set[int]] = {}
+async def alert_picks(db, senders) -> dict[tuple[int, str], set[int]]:
+    """(sender, category) -> the people they picked, for senders who picked any."""
+    from app.models.garagetracker import AlertRecipient
+
+    senders = list(set(senders))
+    if not senders:
+        return {}
+    rows = (
+        await db.scalars(select(AlertRecipient).where(AlertRecipient.user_id.in_(senders)))
+    ).all()
+    picked: dict[tuple[int, str], set[int]] = {}
     for row in rows:
-        picked.setdefault(row.user_id, set()).add(row.contact_user_id)
+        picked.setdefault((row.user_id, row.category), set()).add(row.contact_user_id)
+    return picked
+
+
+def gets_alert(picked: dict, viewer_id: int | None, sender_id: int, category: str) -> bool:
+    """Whether the viewer gets this sender's alert of this category."""
+    if viewer_id is None or sender_id == viewer_id:
+        return True
+    chosen = picked.get((sender_id, category))
+    return chosen is None or viewer_id in chosen
+
+
+async def hide_private_alerts(db, viewer_id: int | None, events: list) -> list:
+    """Drop alerts the sender didn't pick the viewer to get ("who gets mine")."""
+    picked = await alert_picks(db, [e.user_id for e in events])
     return [
         e
         for e in events
-        if not (
-            e.kind in ("sos", "crash")
-            and e.user_id != viewer_id
-            and e.user_id in picked
-            and viewer_id not in picked[e.user_id]
-        )
+        if e.kind not in EVENT_CATEGORY
+        or gets_alert(picked, viewer_id, e.user_id, EVENT_CATEGORY[e.kind])
     ]

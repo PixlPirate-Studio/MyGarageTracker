@@ -1058,6 +1058,22 @@
         "title": "AdminUserUpdate",
         "type": "object"
       },
+      "AlertRecipientsOut": {
+        "properties": {
+          "picks": {
+            "additionalProperties": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Picks",
+            "type": "object"
+          }
+        },
+        "title": "AlertRecipientsOut",
+        "type": "object"
+      },
       "AnchorCandidate": {
         "description": "A line item the preview can point at.",
         "properties": {
@@ -25689,6 +25705,19 @@
         "title": "SharingUpdate",
         "type": "object"
       },
+      "SosContactsOut": {
+        "properties": {
+          "user_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "User Ids",
+            "type": "array"
+          }
+        },
+        "title": "SosContactsOut",
+        "type": "object"
+      },
       "SosIn": {
         "properties": {
           "kind": {
@@ -41063,6 +41092,77 @@
         ]
       }
     },
+    "/api/alerts/recipients": {
+      "get": {
+        "operationId": "get_alert_recipients_api_alerts_recipients_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertRecipientsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Alert Recipients",
+        "tags": [
+          "Safety and circles"
+        ]
+      },
+      "put": {
+        "description": "Set who gets each kind of your alerts. Only the categories sent change.",
+        "operationId": "set_alert_recipients_api_alerts_recipients_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertRecipientsOut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertRecipientsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Alert Recipients",
+        "tags": [
+          "Safety and circles"
+        ]
+      }
+    },
     "/api/analytics/garage": {
       "get": {
         "description": "Get comprehensive analytics aggregated across all vehicles in the garage.",
@@ -41858,6 +41958,47 @@
           }
         ],
         "summary": "Family Members",
+        "tags": [
+          "Phone app"
+        ]
+      }
+    },
+    "/api/app/members/{user_id}": {
+      "delete": {
+        "description": "Take someone out of the family completely (admin).\n\nTheir phones are signed out, they leave every group, and their account is\nswitched off so they can't sign back in. Their old records stay with the\nfamily's history; nobody sees their location anymore.",
+        "operationId": "remove_member_api_app_members__user_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Member",
         "tags": [
           "Phone app"
         ]
@@ -52621,6 +52762,76 @@
           }
         ],
         "summary": "Send Sos",
+        "tags": [
+          "Safety and circles"
+        ]
+      }
+    },
+    "/api/safety/sos-contacts": {
+      "get": {
+        "operationId": "get_sos_contacts_api_safety_sos_contacts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SosContactsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Sos Contacts",
+        "tags": [
+          "Safety and circles"
+        ]
+      },
+      "put": {
+        "operationId": "set_sos_contacts_api_safety_sos_contacts_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SosContactsOut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SosContactsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Sos Contacts",
         "tags": [
           "Safety and circles"
         ]

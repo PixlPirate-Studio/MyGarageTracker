@@ -4,7 +4,7 @@ GET /api/activity?since=<ISO time>: arrivals and departures, low battery,
 completed drives, flights, quiet phones, severe weather, SOS and crash
 alerts, and "I'm safe", for the people you can see. Each phone decides which
 categories and which people it wants notifications for (like Life360), so
-the server sends everything and filters nothing per person.
+the server sends everything except what a sender kept from them ("who gets mine").
 """
 
 from datetime import datetime, timedelta
@@ -128,13 +128,14 @@ async def activity(
             )
         )
 
-    for drive in (
+    drives = (
         await db.scalars(
             select(DriveSummary).where(
                 DriveSummary.user_id.in_(people), DriveSummary.ended_at > start
             )
         )
-    ).all():
+    ).all()
+    for drive in drives:
         who = _first(names.get(drive.user_id, ""))
         miles = drive.distance_km / 1.609344
         items.append(
@@ -150,4 +151,9 @@ async def activity(
         )
 
     items.sort(key=lambda item: item.at)
+    # "Who gets mine": drop places and drives their sender didn't pick us for.
+    from app.services.safety_service import alert_picks, gets_alert
+
+    picked = await alert_picks(db, [i.user_id for i in items])
+    items = [i for i in items if gets_alert(picked, current_user.id, i.user_id, i.category)]
     return items

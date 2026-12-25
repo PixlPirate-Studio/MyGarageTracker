@@ -22,11 +22,8 @@ enum VehicleCatalog {
         .init(id: "SUV", title: "SUV", detail: "Crossovers and SUVs", colors: [Color(hex: 0x3D7EA6), Color(hex: 0x163247)], group: "auto"),
         .init(id: "Truck", title: "Truck", detail: "Pickups and work trucks", colors: [Color(hex: 0x5B6170), Color(hex: 0x23262E)], group: "auto"),
         .init(id: "Van", title: "Van", detail: "Minivans and cargo vans", colors: [Color(hex: 0x3F8F8C), Color(hex: 0x173B3A)], group: "auto"),
-        .init(id: "Motorcycle", title: "Motorcycle", detail: "Street, cruiser and sport bikes", colors: [Color(hex: 0xA34A55), Color(hex: 0x3E151B)], group: "moto"),
-        .init(id: "ATV", title: "ATV", detail: "Quads, UTVs and off-road", colors: [Color(hex: 0x6A8F4E), Color(hex: 0x24361A)], group: "moto"),
-        .init(id: "Scooter", title: "Scooter", detail: "Mopeds and scooters", colors: [Color(hex: 0x7A5BA8), Color(hex: 0x2A1E40)], group: "moto"),
-        .init(id: "RV", title: "RV or bus", detail: "Motorhomes, campers and buses", colors: [Color(hex: 0xA8743A), Color(hex: 0x3D2610)], group: "rv"),
-        .init(id: "Other", title: "Something else", detail: "Boats, trailers, mowers, anything", colors: [Color(hex: 0x6B6F7A), Color(hex: 0x24262B)], group: "auto"),
+        .init(id: "Motorcycle", title: "Motorcycle", detail: "Street bikes, cruisers, mopeds and scooters", colors: [Color(hex: 0xA34A55), Color(hex: 0x3E151B)], group: "moto"),
+        .init(id: "Other", title: "Other", detail: "ATVs, RVs, buses, boats, trailers, mowers and more", colors: [Color(hex: 0x6B6F7A), Color(hex: 0x24262B)], group: "auto"),
     ]
 
     struct Brand: Identifiable, Hashable {

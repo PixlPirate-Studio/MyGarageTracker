@@ -48,7 +48,7 @@ struct CarEditView: View {
     @State private var message: String?
     @State private var scanning = false
 
-    private let types = ["Car", "Truck", "SUV", "Van", "Motorcycle", "Bus", "RV", "Other"]
+    private let types = ["Car", "Truck", "SUV", "Van", "Motorcycle", "Other"]
 
     var body: some View {
         NavigationStack {
@@ -95,7 +95,7 @@ struct CarEditView: View {
                     LabeledField("Trim", prompt: "Optional", text: $trim)
                     LabeledField("License plate", prompt: "Optional", text: $plate)
                     Picker("Type", selection: $vehicleType) {
-                        ForEach(types, id: \.self) { Text($0).tag($0) }
+                        ForEach(types + (types.contains(vehicleType) || vehicleType.isEmpty ? [] : [vehicleType]), id: \.self) { Text($0).tag($0) }
                     }
                 }
 

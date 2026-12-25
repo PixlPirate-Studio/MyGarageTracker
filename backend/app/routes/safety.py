@@ -185,7 +185,9 @@ async def recent_events(
     return await _events_out(db, shown)
 
 
-# MARK: - Who gets my SOS
+# MARK: - Who gets mine
+
+ALERT_CATEGORIES = ("places", "low_battery", "drives", "flights", "quiet", "weather", "safety")
 
 
 class SosContactsOut(BaseModel):
@@ -193,16 +195,69 @@ class SosContactsOut(BaseModel):
     user_ids: list[int] = Field(default_factory=list)
 
 
+class AlertRecipientsOut(BaseModel):
+    #: category -> the people who get your alerts of that kind. A missing or
+    #: empty category means everyone you share with gets it.
+    picks: dict[str, list[int]] = Field(default_factory=dict)
+
+
+async def _picks(db: AsyncSession, user_id: int) -> dict[str, list[int]]:
+    from app.models.garagetracker import AlertRecipient
+
+    rows = (await db.scalars(select(AlertRecipient).where(AlertRecipient.user_id == user_id))).all()
+    out: dict[str, list[int]] = {}
+    for r in rows:
+        out.setdefault(r.category, []).append(r.contact_user_id)
+    return {k: sorted(v) for k, v in out.items()}
+
+
+async def _set_pick(db: AsyncSession, user_id: int, category: str, ids: list[int]) -> None:
+    from sqlalchemy import delete
+
+    from app.models.garagetracker import AlertRecipient
+
+    if category not in ALERT_CATEGORIES:
+        raise HTTPException(400, f"Unknown alert type: {category}")
+    await db.execute(
+        delete(AlertRecipient).where(
+            AlertRecipient.user_id == user_id, AlertRecipient.category == category
+        )
+    )
+    for uid in sorted(set(ids) - {user_id}):
+        if await db.get(User, uid) is not None:
+            db.add(AlertRecipient(user_id=user_id, category=category, contact_user_id=uid))
+
+
+@router.get("/api/alerts/recipients", response_model=AlertRecipientsOut)
+async def get_alert_recipients(
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> AlertRecipientsOut:
+    user = _signed_in(current_user)
+    return AlertRecipientsOut(picks=await _picks(db, user.id))
+
+
+@router.put("/api/alerts/recipients", response_model=AlertRecipientsOut)
+async def set_alert_recipients(
+    payload: AlertRecipientsOut,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> AlertRecipientsOut:
+    """Set who gets each kind of your alerts. Only the categories sent change."""
+    user = _signed_in(current_user)
+    for category, ids in payload.picks.items():
+        await _set_pick(db, user.id, category, ids)
+    await db.commit()
+    return AlertRecipientsOut(picks=await _picks(db, user.id))
+
+
 @router.get("/api/safety/sos-contacts", response_model=SosContactsOut)
 async def get_sos_contacts(
     db: AsyncSession = Depends(get_db),
     current_user: User | None = Depends(require_auth),
 ) -> SosContactsOut:
-    from app.models.garagetracker import SosContact
-
     user = _signed_in(current_user)
-    rows = (await db.scalars(select(SosContact).where(SosContact.user_id == user.id))).all()
-    return SosContactsOut(user_ids=sorted(r.contact_user_id for r in rows))
+    return SosContactsOut(user_ids=(await _picks(db, user.id)).get("safety", []))
 
 
 @router.put("/api/safety/sos-contacts", response_model=SosContactsOut)
@@ -211,15 +266,8 @@ async def set_sos_contacts(
     db: AsyncSession = Depends(get_db),
     current_user: User | None = Depends(require_auth),
 ) -> SosContactsOut:
-    from sqlalchemy import delete
-
-    from app.models.garagetracker import SosContact
-
     user = _signed_in(current_user)
-    await db.execute(delete(SosContact).where(SosContact.user_id == user.id))
-    for uid in sorted(set(payload.user_ids) - {user.id}):
-        if await db.get(User, uid) is not None:
-            db.add(SosContact(user_id=user.id, contact_user_id=uid))
+    await _set_pick(db, user.id, "safety", payload.user_ids)
     await db.commit()
     return await get_sos_contacts(db, current_user)
 

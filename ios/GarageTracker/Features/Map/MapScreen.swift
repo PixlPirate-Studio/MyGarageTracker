@@ -333,6 +333,7 @@ struct MapScreen: View {
             MapCompass()
             MapScaleView()
         }
+        .mapDayNight()
     }
 
     // MARK: Pieces

@@ -532,6 +532,8 @@ struct GroupManageView: View {
     @State private var members: [FamilyMember] = []
     @State private var error: String?
     @State private var confirmLeave = false
+    @State private var removing: FamilyMember?
+    private var isAdmin: Bool { app.isDemo || app.profile?.isAdmin == true }
 
     init(group: CircleInfo, changed: @escaping () async -> Void) {
         _group = State(initialValue: group)
@@ -562,40 +564,39 @@ struct GroupManageView: View {
                 Text("\"Everything\" includes the day's history and driving reports. If someone is in two groups, they see the most that either group allows.")
             }
             Section {
-                ForEach(members.filter { m in group.members.contains { $0.userId == m.userId } }) { member in
-                    HStack(spacing: 10) {
+                ForEach(members) { member in
+                    HStack(spacing: 12) {
+                        Toggle("", isOn: Binding(
+                            get: { group.members.contains { $0.userId == member.userId } },
+                            set: { setMember(member, in: $0) }
+                        ))
+                        .labelsHidden()
+                        .tint(Color.brand)
+                        .disabled(member.isYou)
                         memberLabel(member)
-                        Spacer()
-                        if !member.isYou {
-                            Button("Remove", role: .destructive) { setMember(member, in: false) }
-                                .buttonStyle(.borderless)
-                                .font(.rounded(15, .semibold))
+                        Spacer(minLength: 0)
+                        if !member.isYou && isAdmin {
+                            Button {
+                                removing = member
+                            } label: {
+                                Image(systemName: "trash.fill")
+                                    .font(.system(size: 16, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 36, height: 36)
+                                    .background(Color.red, in: Circle())
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Remove \(member.name)")
                         }
                     }
-                    .swipeActions {
-                        if !member.isYou {
-                            Button("Remove", role: .destructive) { setMember(member, in: false) }
-                        }
-                    }
+                    .opacity(group.members.contains { $0.userId == member.userId } ? 1 : 0.55)
                 }
             } header: {
-                Text("In this group")
+                Text("People")
             } footer: {
-                Text("Removing someone only takes them out of this group. They stay in your family and in any other groups.")
-            }
-            let others = members.filter { m in !group.members.contains { $0.userId == m.userId } }
-            if !others.isEmpty {
-                Section("Add to this group") {
-                    ForEach(others) { member in
-                        HStack(spacing: 10) {
-                            memberLabel(member)
-                            Spacer()
-                            Button("Add") { setMember(member, in: true) }
-                                .buttonStyle(.borderless)
-                                .font(.rounded(15, .semibold))
-                        }
-                    }
-                }
+                Text(isAdmin
+                    ? "The switch shows or hides someone in this group. The red button removes them completely: they leave every group and stop seeing everyone."
+                    : "The switch shows or hides someone in this group.")
             }
             if let error {
                 Section { Text(error).foregroundStyle(.red) }
@@ -609,6 +610,25 @@ struct GroupManageView: View {
         .fontDesign(.rounded)
         .task { members = (try? await app.members()) ?? [] }
         .onDisappear { save(name: name) }
+        .confirmationDialog(
+            "Remove \(removing?.name ?? "them") completely?",
+            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+            titleVisibility: .visible,
+            presenting: removing
+        ) { member in
+            Button("Remove \(member.name)", role: .destructive) {
+                Task {
+                    do {
+                        try await app.removeFromFamily(member)
+                        members.removeAll { $0.userId == member.userId }
+                        group = CircleInfo(id: group.id, name: group.name, members: group.members.filter { $0.userId != member.userId }, sharing: group.sharing, endsAt: group.endsAt)
+                        await changed()
+                    } catch { self.error = errorText(error) }
+                }
+            }
+        } message: { member in
+            Text("\(member.name) leaves every group, their phone stops sharing, and they won't see anyone anymore. You can invite them again later.")
+        }
         .confirmationDialog("Leave \(group.name)?", isPresented: $confirmLeave, titleVisibility: .visible) {
             Button("Leave", role: .destructive) {
                 Task {

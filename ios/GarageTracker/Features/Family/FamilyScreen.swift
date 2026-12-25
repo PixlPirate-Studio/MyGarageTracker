@@ -236,7 +236,7 @@ struct FamilyScreen: View {
         Section {
             ForEach(circles) { circle in
                 NavigationLink {
-                    CircleEditView(circle: circle, members: members) { await load() }
+                    GroupManageView(group: circle) { await load() }
                 } label: {
                     LabeledContent(circle.name, value: circle.members.count == 1 ? "1 person" : "\(circle.members.count) people")
                 }
@@ -736,89 +736,6 @@ struct PlaceEditView: View {
 }
 
 // MARK: - Circles
-
-private struct CircleEditView: View {
-    @Environment(AppModel.self) private var app
-    @Environment(\.dismiss) private var dismiss
-    @State var circle: CircleInfo
-    let members: [FamilyMember]
-    let changed: () async -> Void
-    @State private var name: String = ""
-    @State private var error: String?
-    @State private var confirmDelete = false
-
-    init(circle: CircleInfo, members: [FamilyMember], changed: @escaping () async -> Void) {
-        _circle = State(initialValue: circle)
-        _name = State(initialValue: circle.name)
-        self.members = members
-        self.changed = changed
-    }
-
-    var body: some View {
-        Form {
-            Section("Name") {
-                TextField("Name", text: $name)
-                    .onSubmit { rename() }
-                    .submitLabel(.done)
-            }
-            Section {
-                ForEach(members) { member in
-                    Toggle(isOn: Binding(
-                        get: { circle.members.contains { $0.userId == member.userId } },
-                        set: { inCircle in
-                            Task {
-                                do {
-                                    circle = try await app.setCircleMember(circle, member: member, inCircle: inCircle)
-                                    await changed()
-                                } catch { self.error = errorText(error) }
-                            }
-                        }
-                    )) {
-                        HStack(spacing: 10) {
-                            PersonAvatar(driver: member.asDriver, size: 30)
-                            Text(member.isYou ? "\(member.name) (you)" : member.name)
-                        }
-                    }
-                }
-            } header: {
-                Text("Who's in it")
-            }
-            if let error {
-                Section { Text(error).foregroundStyle(.red) }
-            }
-            Section {
-                Button("Delete this group", role: .destructive) { confirmDelete = true }
-            }
-        }
-        .navigationTitle(circle.name)
-        .navigationBarTitleDisplayMode(.inline)
-        .onDisappear { rename() }
-        .confirmationDialog("Delete \(circle.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                Task {
-                    do {
-                        try await app.deleteCircle(circle)
-                        await changed()
-                        dismiss()
-                    } catch { self.error = errorText(error) }
-                }
-            }
-        } message: {
-            Text("Nobody is removed from the family, only from this group.")
-        }
-    }
-
-    private func rename() {
-        let trimmed = name.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty, trimmed != circle.name else { return }
-        Task {
-            do {
-                circle = try await app.saveCircle(id: circle.id, name: trimmed)
-                await changed()
-            } catch { self.error = errorText(error) }
-        }
-    }
-}
 
 // MARK: - Days and arrival rules
 

@@ -486,16 +486,17 @@ final class AppModel {
     private var demoPlaces: [Place] {
         DemoData.places
     }
+    @ObservationIgnored private var demoRemoved: Set<Int> = []
     private var demoMembers: [FamilyMember] {
         [
             FamilyMember(userId: 1, name: "Alex Rivera", avatarUrl: nil, isAdmin: true, isYou: true, shareLocation: true, phones: 1),
             FamilyMember(userId: 2, name: "Sam Rivera", avatarUrl: nil, isAdmin: false, isYou: false, shareLocation: true, phones: 1),
             FamilyMember(userId: 3, name: "Jordan Rivera", avatarUrl: nil, isAdmin: false, isYou: false, shareLocation: true, phones: 0),
-        ]
+        ].filter { !demoRemoved.contains($0.userId) }
     }
 
     private func requireClient() throws -> APIClient {
-        guard let client else { throw APIError(status: 0, message: "Connect a family server first, in Settings.") }
+        guard let client else { throw APIError(status: 0, message: "Sign in to your family first, in Settings.") }
         return client
     }
 
@@ -535,6 +536,19 @@ final class AppModel {
     func members() async throws -> [FamilyMember] {
         if isDemo { return demoMembers }
         return try await requireClient().get("/api/app/members")
+    }
+
+    /// Take someone out of the family completely: every group, and they stop seeing everyone.
+    func removeFromFamily(_ member: FamilyMember) async throws {
+        if isDemo {
+            demoRemoved.insert(member.userId)
+            demoCircles = demoCircles.map { c in
+                CircleInfo(id: c.id, name: c.name, members: c.members.filter { $0.userId != member.userId }, sharing: c.sharing, endsAt: c.endsAt)
+            }
+            return
+        }
+        try await requireClient().sendNoContent("DELETE", "/api/app/members/\(member.userId)")
+        await refresh()
     }
 
     /// Invite someone new by name, or make a new join code for someone already in the family.

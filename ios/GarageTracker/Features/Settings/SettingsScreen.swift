@@ -2,81 +2,61 @@ import CoreLocation
 import PhotosUI
 import SwiftUI
 
-/// Every setting in one place, opened from the cog on the map: you, your
-/// family and group, safety, and the app.
+/// Settings, laid out like other family-locator apps: the group you're in at
+/// the top, then settings for that group, then settings for everything.
 struct SettingsScreen: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     /// The group you're looking at on the map, if any.
     var group: CircleInfo? = nil
     var changed: () async -> Void = {}
-    @Environment(\.openURL) private var openURL
-    @State private var error: String?
+    @State private var groups: [CircleInfo] = []
+    @State private var picked: CircleInfo?
+    @State private var members: [FamilyMember] = []
+    @State private var addingPerson = false
     @State private var confirmSignOut = false
-    @State private var confirmErase = false
-    @AppStorage("appearance") private var appearance = "system"
-    @AppStorage(AppMode.garageKey) private var garageOn = true
 
     static let privacyURL = URL(string: "https://github.com/PixlPirate-Studio/MyGarageTracker/blob/main/docs/app-store/privacy-policy.md")!
     static let sourceURL = URL(string: "https://github.com/PixlPirate-Studio/MyGarageTracker")!
 
+    private var current: CircleInfo? { picked ?? group ?? groups.first }
+
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    Picker("Appearance", selection: $appearance) {
-                        Label("Match iPhone", systemImage: "iphone").tag("system")
-                        Label("Light", systemImage: "sun.max.fill").tag("light")
-                        Label("Dark", systemImage: "moon.fill").tag("dark")
-                    }
-                    .pickerStyle(.segmented)
-                    .labelStyle(.titleOnly)
-                } header: {
-                    Text("Appearance")
-                }
-                Section {
-                    Picker("Use it for", selection: $garageOn) {
-                        Text("Family and vehicles").tag(true)
-                        Text("Family locations only").tag(false)
-                    }
-                    .pickerStyle(.segmented)
-                } header: {
-                    Text("What you use GarageTracker for")
-                } footer: {
-                    Text(garageOn
-                        ? "Everything: the family map and safety, plus your garage, fill-ups, service and drives."
-                        : "Just the family map, driving and safety, like Life360. The Garage tab and vehicles on the map are hidden. Nothing is deleted; switch back any time.")
-                }
-                if app.isConnected || app.isDemo {
-                    accountSection
-                    locationSection
-                } else {
-                    serverSection
-                }
-                MyLookSection()
-                if app.isConnected || app.isDemo {
-                    FamilySettingsSections(group: group, changed: changed)
-                }
-                Section {
-                    NavigationLink {
-                        SafetySettingsView()
-                    } label: {
-                        Label("SOS and crash detection", systemImage: "sos")
-                    }
-                } footer: {
-                    Text("Practice an SOS, crash detection while driving, and the emergency contacts you can text from an SOS. The SOS button is on the map.")
-                }
-                featuresSection
-                phoneSection
-                aboutSection
-                eraseSection
+            List {
+                groupHeader
 
-                if app.isConnected || app.isDemo {
-                    Section {
-                        Button(app.isDemo ? "Leave the demo" : "Disconnect from the family server", role: .destructive) {
-                            confirmSignOut = true
+                Section {
+                    if let current {
+                        row("person.3.fill", "Group management") {
+                            GroupManageView(group: current) { await reload() }
                         }
                     }
+                    Button { addingPerson = true } label: {
+                        SettingsRow(symbol: "person.badge.plus", title: "Add people", chevron: false)
+                    }
+                    row("bell.badge.fill", "Smart notifications") { MyNotificationsView(group: current) }
+                    row("location.fill", "Location sharing") { LocationSharingView() }
+                    row("mappin.and.ellipse", "Places") { FamilyScreen() }
+                } header: {
+                    Text("\(current?.name ?? "Group") settings")
+                }
+
+                Section {
+                    row("person.crop.circle.fill", "Account") { AccountSettingsView() }
+                    row("car.fill", "Driving and vehicles") { DrivingSettingsView() }
+                    row("sos", "SOS and emergency contacts") { SafetySettingsView() }
+                    row("map.fill", "Map and appearance") { MapAppearanceView() }
+                    row("lock.shield.fill", "Privacy and security") { PrivacySecurityView() }
+                    row("server.rack", "Your own server (optional)") { OwnServerView() }
+                    row("info.circle.fill", "About") { AboutSettingsView() }
+                } header: {
+                    Text("Everyone settings")
+                }
+
+                Section {
+                    Button(app.isDemo ? "Leave the demo" : "Sign out", role: .destructive) { confirmSignOut = true }
+                        .frame(maxWidth: .infinity)
                 }
             }
             .settingsLook()
@@ -85,224 +65,71 @@ struct SettingsScreen: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
-            .alert("Something went wrong", isPresented: errorShown) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(error ?? "")
-            }
+            .sheet(isPresented: $addingPerson) { AddPersonFlow() }
+            .task { await reload() }
             .confirmationDialog(
-                app.isDemo ? "Leave the demo?" : "Disconnect from your family server?",
+                app.isDemo ? "Leave the demo?" : "Sign out?",
                 isPresented: $confirmSignOut,
                 titleVisibility: .visible
             ) {
-                Button(app.isDemo ? "Leave the demo" : "Disconnect", role: .destructive) {
+                Button(app.isDemo ? "Leave the demo" : "Sign out", role: .destructive) {
                     Task { await app.signOut() }
                 }
             } message: {
-                Text(app.isDemo ? "You can set up your own garage next." : "This phone stops sharing its location with your family. Your garage on this phone stays.")
+                Text(app.isDemo ? "You can set up your own family next." : "This phone stops sharing its location. Your garage on this phone stays.")
             }
-            .confirmationDialog(
-                "Erase everything on this phone?",
-                isPresented: $confirmErase,
-                titleVisibility: .visible
-            ) {
-                Button("Erase everything", role: .destructive) {
-                    Task { await app.eraseEverything() }
+        }
+    }
+
+    /// The group at the top, with a switcher when you're in more than one.
+    @ViewBuilder private var groupHeader: some View {
+        Section {
+            HStack(spacing: 12) {
+                AvatarStack(drivers: shownMembers.map(\.asDriver), size: 38)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(current?.name ?? "Your family").font(.rounded(20, .heavy))
+                    Text(shownMembers.count == 1 ? "1 person" : "\(shownMembers.count) people")
+                        .font(.rounded(14)).foregroundStyle(.secondary)
                 }
-            } message: {
-                Text("Your vehicles, service and fuel records, trips, emergency contacts, map icon and settings are deleted from this phone. This can't be undone.")
-            }
-        }
-    }
-
-    private var errorShown: Binding<Bool> {
-        Binding(get: { error != nil }, set: { if !$0 { error = nil } })
-    }
-
-    // MARK: - Not connected
-
-    @ViewBuilder private var serverSection: some View {
-        Section {
-            NavigationLink {
-                ConnectView()
-            } label: {
-                Label("Connect a family server", systemImage: "server.rack")
-            }
-        } header: {
-            Text("Family")
-        } footer: {
-            Text("Everything else works without one. A GarageTracker server (free, runs at home) lets your family see each other on the map, get arrive and leave alerts, and use the website. iCloud family sharing, with no server, is coming in a later version.")
-        }
-    }
-
-    // MARK: - Features
-
-    @ViewBuilder private var featuresSection: some View {
-        Section {
-            ForEach(FeatureFlag.allCases.filter { garageOn || ![.mileageLog, .driveCost, .recalls].contains($0) }) { flag in
-                FeatureToggle(flag: flag)
-            }
-        } header: {
-            Text("Features")
-        } footer: {
-            Text("Turn off anything you don't use. These are for this phone only; family-wide options are under Map > Family.")
-        }
-    }
-
-    // MARK: - Erase
-
-    @ViewBuilder private var eraseSection: some View {
-        Section {
-            Button("Erase everything on this phone", role: .destructive) {
-                confirmErase = true
-            }
-        } footer: {
-            Text("Deletes all GarageTracker data on this phone and disconnects from a family server. To delete your account on a family server, ask whoever runs it, or use its website.")
-        }
-    }
-
-    // MARK: - This phone
-
-    @ViewBuilder private var phoneSection: some View {
-        Section {
-            Button {
-                Notifier.askPermission()
-                if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
-            } label: {
-                Label("Notifications", systemImage: "bell.badge")
-            }
-            LabeledContent("Units", value: Units.miles ? (Units.gallons ? "Miles, gallons" : "Miles, liters") : "Kilometers, liters")
-        } header: {
-            Text("This phone")
-        } footer: {
-            Text("Reminders, low fuel and check-engine alerts come as notifications. Units follow your iPhone's region.")
-        }
-    }
-
-    // MARK: - Account
-
-    @ViewBuilder private var accountSection: some View {
-        Section {
-            HStack(spacing: 14) {
-                if let profile = app.profile {
-                    PersonAvatar(
-                        driver: Driver(userId: profile.userId, name: profile.name, avatarUrl: profile.avatarUrl, markerColor: nil, seenAt: nil),
-                        size: 54
-                    )
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(profile.name).font(.headline)
-                        Text(app.isDemo ? "Demo mode: made-up data" : (app.serverURL?.host ?? ""))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+                if groups.count > 1 {
+                    Menu {
+                        ForEach(groups) { g in
+                            Button(g.name) { picked = g }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text("Switch")
+                            Image(systemName: "chevron.down")
+                        }
+                        .font(.rounded(15, .semibold))
+                        .foregroundStyle(Color.brand)
                     }
-                } else {
-                    ProgressView()
                 }
             }
             .padding(.vertical, 4)
-
-            if let url = app.webURL("/profile") {
-                Button {
-                    openURL(url)
-                } label: {
-                    Label("Change photo, name and map marker", systemImage: "person.crop.circle")
-                }
-            }
-        } footer: {
-            if app.isDemo {
-                Text("Nothing in the demo is real or sent anywhere.")
-            }
         }
     }
 
-    // MARK: - Location
+    private var shownMembers: [FamilyMember] {
+        guard let current else { return members }
+        let ids = Set(current.members.map(\.userId))
+        return members.filter { ids.contains($0.userId) }
+    }
 
-    @ViewBuilder private var locationSection: some View {
-        let tracking = app.tracking
-        Section {
-            NavigationLink {
-                PrivacyScreen()
-            } label: {
-                Label("Pause, area only, guest links", systemImage: "hand.raised")
-            }
-            Toggle("Show my location to family", isOn: Binding(
-                get: { app.profile?.shareLocation ?? true },
-                set: { on in Task { do { try await app.setSharing(on) } catch { self.error = message(error) } } }
-            ))
-
-            Toggle("Send this phone's location", isOn: Binding(
-                get: { tracking.isEnabled },
-                set: { tracking.setEnabled($0) }
-            ))
-            .disabled(app.isDemo || !tracking.isConfigured)
-
-            if tracking.isEnabled {
-                LabeledContent("Status") {
-                    Text(tracking.statusText).multilineTextAlignment(.trailing)
-                }
-                if let sent = tracking.lastSent {
-                    LabeledContent("Last sent", value: Format.ago(sent))
-                }
-                if tracking.queued > 0 {
-                    LabeledContent("Waiting to send", value: "\(tracking.queued)")
-                }
-                if tracking.authorization == .denied || tracking.authorization == .restricted
-                    || tracking.authorization == .authorizedWhenInUse {
-                    Button("Open iPhone Settings") {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                    }
-                }
-                Toggle("Battery saver", isOn: Binding(
-                    get: { tracking.batterySaver },
-                    set: { tracking.setBatterySaver($0) }
-                ))
-            }
-        } header: {
-            Text("Location")
-        } footer: {
-            Text("Your location only ever goes to your own server. Battery saver sends fewer updates (about every 500 m), which uses very little battery.")
-        }
-
-        if !app.vehicles.isEmpty {
-            Section {
-                Picker("This phone also moves", selection: Binding(
-                    get: { app.trackerVin ?? "" },
-                    set: { vin in Task { do { try await app.setTrackerVehicle(vin.isEmpty ? nil : vin) } catch { self.error = message(error) } } }
-                )) {
-                    Text("No vehicle").tag("")
-                    ForEach(app.vehicles) { vehicle in
-                        Text(vehicle.title).tag(vehicle.vin)
-                    }
-                }
-                .disabled(!app.isDemo && !tracking.isConfigured)
-            } footer: {
-                Text("Pick the vehicle you usually drive. It follows this phone only while you're driving (above about 10 mph), so it stays parked where you left it when you walk away.")
-            }
+    private func row<Destination: View>(_ symbol: String, _ title: String, @ViewBuilder destination: @escaping () -> Destination) -> some View {
+        NavigationLink {
+            destination()
+        } label: {
+            SettingsRow(symbol: symbol, title: title, chevron: false)
         }
     }
 
-    // MARK: - About
-
-    @ViewBuilder private var aboutSection: some View {
-        Section("About") {
-            LabeledContent("Version", value: Self.version)
-            NavigationLink {
-                PrivacyPromiseView()
-            } label: {
-                Label("Our privacy promise", systemImage: "lock.shield")
-            }
-            Link(destination: Self.privacyURL) {
-                Label("Privacy policy", systemImage: "hand.raised")
-            }
-            Link(destination: Self.sourceURL) {
-                Label("Source code and server setup", systemImage: "chevron.left.forwardslash.chevron.right")
-            }
-            NavigationLink {
-                CreditsView()
-            } label: {
-                Label("Open-source credits", systemImage: "heart")
-            }
-        }
+    private func reload() async {
+        groups = await app.circles()
+        if let p = picked { picked = groups.first { $0.id == p.id } }
+        members = (try? await app.members()) ?? []
+        await changed()
     }
 
     static var version: String {
@@ -311,9 +138,315 @@ struct SettingsScreen: View {
         let build = info?["CFBundleVersion"] as? String ?? "1"
         return "\(short) (\(build))"
     }
+}
 
-    private func message(_ error: Error) -> String {
-        (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+/// One settings row: a blue icon and a title.
+struct SettingsRow: View {
+    let symbol: String
+    let title: String
+    var chevron = true
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: symbol)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(Color.brand)
+                .frame(width: 28)
+            Text(title).foregroundStyle(.primary)
+            Spacer(minLength: 0)
+            if chevron {
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+// MARK: - Account
+
+struct AccountSettingsView: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        Form {
+            Section {
+                HStack(spacing: 14) {
+                    if let profile = app.profile {
+                        PersonAvatar(
+                            driver: Driver(userId: profile.userId, name: profile.name, avatarUrl: profile.avatarUrl, markerColor: nil, seenAt: nil),
+                            size: 58
+                        )
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(profile.name).font(.rounded(20, .heavy))
+                            if app.isDemo {
+                                Text("Demo: made-up people and places").font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        }
+                    } else {
+                        Image(systemName: "person.crop.circle.fill").font(.system(size: 50)).foregroundStyle(Color.brand)
+                        Text("You").font(.rounded(20, .heavy))
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            MyLookSection()
+        }
+        .settingsLook()
+        .navigationTitle("Account")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: - Location sharing
+
+struct LocationSharingView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.openURL) private var openURL
+    @State private var error: String?
+
+    var body: some View {
+        let tracking = app.tracking
+        Form {
+            Section {
+                Toggle(isOn: Binding(
+                    get: { app.isDemo ? (app.profile?.shareLocation ?? true) : (tracking.isEnabled && (app.profile?.shareLocation ?? true)) },
+                    set: { on in
+                        if !app.isDemo { tracking.setEnabled(on) }
+                        Task { do { try await app.setSharing(on) } catch { self.error = errorText(error) } }
+                    }
+                )) {
+                    Label("Share my location", systemImage: "location.fill")
+                }
+                .tint(Color.brand)
+                if tracking.isEnabled {
+                    Toggle(isOn: Binding(get: { tracking.batterySaver }, set: { tracking.setBatterySaver($0) })) {
+                        Label("Battery saver", systemImage: "battery.75percent")
+                    }
+                    .tint(Color.brand)
+                    if let sent = tracking.lastSent {
+                        LabeledContent("Last updated", value: Format.ago(sent))
+                    }
+                    if tracking.authorization == .denied || tracking.authorization == .restricted
+                        || tracking.authorization == .authorizedWhenInUse {
+                        Button("Allow \"Always\" in iPhone Settings") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                        }
+                    }
+                }
+            } footer: {
+                Text("The people in your groups see where you are. Nobody else does: no company, no ads, no data brokers. Battery saver updates about every 500 m and uses very little battery.")
+            }
+
+            Section {
+                NavigationLink {
+                    PrivacyScreen()
+                } label: {
+                    Label("Pause, show area only, guest links", systemImage: "hand.raised.fill")
+                }
+            } footer: {
+                Text("Take a break from sharing, show only your town, or send a guest a link that stops working on its own.")
+            }
+            if let error {
+                Section { Text(error).foregroundStyle(.red) }
+            }
+        }
+        .settingsLook()
+        .navigationTitle("Location sharing")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: - Driving and vehicles
+
+struct DrivingSettingsView: View {
+    @Environment(AppModel.self) private var app
+    @AppStorage(AppMode.garageKey) private var garageOn = true
+    @State private var error: String?
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Use it for", selection: $garageOn) {
+                    Text("Family and vehicles").tag(true)
+                    Text("Family only").tag(false)
+                }
+                .pickerStyle(.segmented)
+            } header: {
+                Text("What you use GarageTracker for")
+            } footer: {
+                Text(garageOn
+                    ? "The family map and safety, plus your garage, fill-ups, service and drives."
+                    : "Just the family map, driving and safety. The Garage tab and vehicles on the map are hidden. Nothing is deleted.")
+            }
+            if !app.vehicles.isEmpty {
+                Section {
+                    Picker("This phone also moves", selection: Binding(
+                        get: { app.trackerVin ?? "" },
+                        set: { vin in Task { do { try await app.setTrackerVehicle(vin.isEmpty ? nil : vin) } catch { self.error = errorText(error) } } }
+                    )) {
+                        Text("No vehicle").tag("")
+                        ForEach(app.vehicles) { vehicle in
+                            Text(vehicle.title).tag(vehicle.vin)
+                        }
+                    }
+                } footer: {
+                    Text("The vehicle you usually drive follows your phone only while you're driving, so it stays parked where you left it.")
+                }
+            }
+            Section {
+                NavigationLink {
+                    SafetySettingsView()
+                } label: {
+                    Label("Crash detection", systemImage: "car.side.rear.and.collision.and.car.side.front")
+                }
+            }
+            Section {
+                ForEach(FeatureFlag.allCases.filter { garageOn || ![.mileageLog, .driveCost, .recalls].contains($0) }) { flag in
+                    FeatureToggle(flag: flag)
+                }
+                LabeledContent("Units", value: Units.miles ? (Units.gallons ? "Miles, gallons" : "Miles, liters") : "Kilometers, liters")
+            } header: {
+                Text("Features")
+            } footer: {
+                Text("Turn off anything you don't use. Units follow your iPhone's region.")
+            }
+            if let error {
+                Section { Text(error).foregroundStyle(.red) }
+            }
+        }
+        .settingsLook()
+        .navigationTitle("Driving and vehicles")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: - Map and appearance
+
+struct MapAppearanceView: View {
+    @AppStorage("appearance") private var appearance = "system"
+    @AppStorage(MapDayNight.modeKey) private var mapMode = "sun"
+    @AppStorage(MapDayNight.lightFromKey) private var lightFrom = 7 * 60
+    @AppStorage(MapDayNight.darkFromKey) private var darkFrom = 19 * 60
+    @AppStorage("map.placeSuggestions") private var placeSuggestions = true
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Map", selection: $mapMode) {
+                    ForEach(MapDayNight.options) { Text($0.title).tag($0.id) }
+                }
+                if mapMode == "times" {
+                    DatePicker("Light from", selection: minutes($lightFrom), displayedComponents: .hourAndMinute)
+                    DatePicker("Dark from", selection: minutes($darkFrom), displayedComponents: .hourAndMinute)
+                }
+            } header: {
+                Text("Light and dark map")
+            } footer: {
+                Text(mapMode == "sun"
+                    ? "The map is light during the day and dark after sunset where you are."
+                    : "Choose when the map turns light and dark.")
+            }
+            Section {
+                Picker("App", selection: $appearance) {
+                    Text("Match iPhone").tag("system")
+                    Text("Light").tag("light")
+                    Text("Dark").tag("dark")
+                }
+                .pickerStyle(.segmented)
+            } header: {
+                Text("App")
+            }
+            Section {
+                Toggle("Place suggestions", isOn: $placeSuggestions).tint(Color.brand)
+            } footer: {
+                Text("Stars on spots your family visits often, so you can save them as places.")
+            }
+        }
+        .settingsLook()
+        .navigationTitle("Map and appearance")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func minutes(_ value: Binding<Int>) -> Binding<Date> {
+        Binding(
+            get: { Calendar.current.startOfDay(for: .now).addingTimeInterval(TimeInterval(value.wrappedValue * 60)) },
+            set: {
+                let parts = Calendar.current.dateComponents([.hour, .minute], from: $0)
+                value.wrappedValue = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+            }
+        )
+    }
+}
+
+// MARK: - Privacy and security
+
+struct PrivacySecurityView: View {
+    @Environment(AppModel.self) private var app
+    @State private var confirmErase = false
+
+    var body: some View {
+        Form {
+            Section {
+                NavigationLink { PrivacyPromiseView() } label: { Label("Our privacy promise", systemImage: "lock.shield.fill") }
+                NavigationLink { WhoLookedView() } label: { Label("Who looked at my location", systemImage: "eye.fill") }
+                Link(destination: SettingsScreen.privacyURL) { Label("Privacy policy", systemImage: "doc.text.fill") }
+            }
+            Section {
+                Button("Erase everything on this phone", role: .destructive) { confirmErase = true }
+            } footer: {
+                Text("Deletes all GarageTracker data on this phone and signs you out.")
+            }
+        }
+        .settingsLook()
+        .navigationTitle("Privacy and security")
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("Erase everything on this phone?", isPresented: $confirmErase, titleVisibility: .visible) {
+            Button("Erase everything", role: .destructive) { Task { await app.eraseEverything() } }
+        } message: {
+            Text("Your vehicles, service and fuel records, trips, emergency contacts, map icon and settings are deleted from this phone. This can't be undone.")
+        }
+    }
+}
+
+// MARK: - Your own server (optional)
+
+struct OwnServerView: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        Form {
+            Section {
+                if let host = app.serverURL?.host, app.isConnected {
+                    LabeledContent("Connected to", value: host)
+                } else {
+                    NavigationLink { ConnectView() } label: { Label("Add your server", systemImage: "plus.circle.fill") }
+                }
+            } footer: {
+                Text("You don't need one. If you run a GarageTracker server at home, it adds a website for your family, Home Assistant and Homebridge alerts, and keeps your own copy of everyone's history.")
+            }
+        }
+        .settingsLook()
+        .navigationTitle("Your own server")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: - About
+
+struct AboutSettingsView: View {
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent("Version", value: SettingsScreen.version)
+                Link(destination: SettingsScreen.sourceURL) {
+                    Label("Source code", systemImage: "chevron.left.forwardslash.chevron.right")
+                }
+                NavigationLink { CreditsView() } label: { Label("Open-source credits", systemImage: "heart.fill") }
+            }
+        }
+        .settingsLook()
+        .navigationTitle("About")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -339,7 +472,7 @@ struct PrivacyPromiseView: View {
     private let promises: [(String, String)] = [
         ("nosign", "No ads, ever."),
         ("eye.slash", "No tracking, analytics or data collection of any kind."),
-        ("hand.raised", "Your locations, drives and records are never sold, shared or looked at. They stay on your phone and your own family server, so nobody else can see them."),
+        ("hand.raised", "Your locations, drives and records are never sold, shared or looked at. Only you and the people you share with can see them."),
         ("person.crop.circle.badge.xmark", "No account with us and no subscription. Every feature is free."),
         ("chevron.left.forwardslash.chevron.right", "Open source, so anyone can check that these promises are kept."),
     ]

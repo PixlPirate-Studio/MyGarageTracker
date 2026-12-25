@@ -85,18 +85,21 @@ class VehicleLastDriver(Base):
     seen_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
 
 
-class SosContact(Base):
-    """A family member who gets someone's SOS and crash alerts.
+class AlertRecipient(Base):
+    """A family member who gets one kind of someone's alerts ("who gets mine").
 
-    When someone has picked any, only they (and the sender) see those alerts;
-    with none picked, everyone the sender shares with does.
+    category is one of the activity categories (places, drives, low_battery,
+    flights, quiet, weather, safety). "safety" covers SOS, crash and I'm safe.
+    When someone has picked people for a category, only those people get it;
+    with nobody picked, everyone they share with does.
     """
 
-    __tablename__ = "gt_sos_contacts"
+    __tablename__ = "gt_alert_recipients"
 
     user_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
+    category: Mapped[str] = mapped_column(String(20), primary_key=True)
     contact_user_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )

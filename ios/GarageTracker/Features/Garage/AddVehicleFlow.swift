@@ -828,39 +828,22 @@ private struct VINLookupSheet: View {
     }
 }
 
-/// A run of names under one letter, for A-to-Z lists.
+/// An A-to-Z list in one run (no letter headings).
 struct LetterSection<Item>: Identifiable {
     let letter: String
     let items: [Item]
     var id: String { letter }
 
     static func make(_ items: [Item], name: (Item) -> String) -> [LetterSection<Item>] {
-        var out: [LetterSection<Item>] = []
-        for item in items {
-            let first = name(item).prefix(1).uppercased()
-            let letter = first.first?.isLetter == true ? first : "#"
-            if out.last?.letter == letter {
-                out[out.count - 1] = LetterSection(letter: letter, items: out[out.count - 1].items + [item])
-            } else {
-                out.append(LetterSection(letter: letter, items: [item]))
-            }
-        }
-        return out
+        let sorted = items.sorted { name($0).localizedCaseInsensitiveCompare(name($1)) == .orderedAscending }
+        return sorted.isEmpty ? [] : [LetterSection(letter: "all", items: sorted)]
     }
 }
 
-/// The letter above each run in an A-to-Z list; it sticks while you scroll.
+/// No longer shows a letter; lists are just alphabetical.
 struct LetterHeader: View {
     let letter: String
-
-    var body: some View {
-        Text(letter)
-            .font(.sentient(22, .bold))
-            .foregroundStyle(Color.brandDeep)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 6)
-            .background(Color(hex: 0x0B0D12).opacity(0.85))
-    }
+    var body: some View { EmptyView() }
 }
 
 /// Little taps you can feel.
