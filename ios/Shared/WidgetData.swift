@@ -95,9 +95,11 @@ enum WidgetLink {
         parts.queryItems = [car.map { URLQueryItem(name: "car", value: $0) }, code.map { URLQueryItem(name: "code", value: $0) }].compactMap { $0 }
         return parts.url!
     }
-    static func fuel(car: String?) -> URL {
+    static func fuel(car: String?, scan: Bool = false) -> URL {
         var parts = URLComponents(string: "garagetracker://fuel")!
-        parts.queryItems = car.map { [URLQueryItem(name: "car", value: $0)] }
+        var items = car.map { [URLQueryItem(name: "car", value: $0)] } ?? []
+        if scan { items.append(URLQueryItem(name: "scan", value: "1")) }
+        parts.queryItems = items.isEmpty ? nil : items
         return parts.url!
     }
     static let map = URL(string: "garagetracker://map")!

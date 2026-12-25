@@ -328,6 +328,8 @@ struct FuelEditView: View {
     @Environment(\.dismiss) private var dismiss
     let car: Car
     let entry: FuelEntry?
+    /// From the fill-up widget: open the receipt camera straight away.
+    var scanFirst = false
 
     @State private var date = Date()
     @State private var amount = ""
@@ -476,6 +478,12 @@ struct FuelEditView: View {
             }
             .onChange(of: total) { _, _ in fillThird() }
             .onChange(of: amount) { _, _ in fillThird() }
+            .task {
+                // Opened from the fill-up widget: straight to the receipt camera.
+                guard scanFirst, entry == nil, ReceiptScannerView.isAvailable else { return }
+                try? await Task.sleep(for: .milliseconds(450))
+                scanning = true
+            }
             .sheet(isPresented: $scanning) {
                 ReceiptScannerView(onText: { lines in
                     scanning = false

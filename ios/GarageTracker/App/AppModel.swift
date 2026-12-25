@@ -160,7 +160,7 @@ final class AppModel {
             route = .log(query("car").flatMap(UUID.init(uuidString:)), query("code"))
         case "fuel":
             selectedTab = .garage
-            route = .fuel(query("car").flatMap(UUID.init(uuidString:)))
+            route = .fuel(query("car").flatMap(UUID.init(uuidString:)), scan: query("scan") == "1")
         case "document":
             selectedTab = .garage
             route = .document(query("car").flatMap(UUID.init(uuidString:)))
@@ -181,7 +181,7 @@ final class AppModel {
         case person(Int)
         case car(UUID)
         case log(UUID?, String?)
-        case fuel(UUID?)
+        case fuel(UUID?, scan: Bool = false)
         case document(UUID?)
         case addVehicle
     }

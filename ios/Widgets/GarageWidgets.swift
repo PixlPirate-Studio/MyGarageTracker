@@ -12,6 +12,7 @@ struct GarageTrackerWidgets: WidgetBundle {
         PersonWidget()
         NextServiceWidget()
         QuickAddWidget()
+        FuelWidget()
         FamilyWidget()
     }
 }
@@ -65,7 +66,7 @@ private struct Ring: View {
     var color: Color {
         switch due.status {
         case "overdue": return .red
-        case "soon": return .orange
+        case "soon": return Color(red: 0.12, green: 0.31, blue: 0.70)
         default: return Color(hexString: due.colorHex)
         }
     }
@@ -170,14 +171,10 @@ enum QuickAction: String, AppEnum {
 
     var color: Color {
         switch self {
-        case .fillUp: return Color(red: 0.36, green: 0.78, blue: 0.62)
-        case .pickJob: return brand
-        case .oilChange: return .orange
-        case .tireRotation: return .yellow
-        case .carWash: return .cyan
-        case .inspection: return .green
-        case .brakes: return .red
-        case .wipers: return .teal
+        case .fillUp, .carWash, .wipers: return Color(red: 0.50, green: 0.70, blue: 0.96)
+        case .pickJob, .inspection: return brand
+        case .oilChange, .tireRotation: return Color(red: 0.12, green: 0.31, blue: 0.70)
+        case .brakes: return Color(red: 0.09, green: 0.19, blue: 0.42)
         }
     }
 
@@ -206,6 +203,12 @@ struct VehicleIntent: WidgetConfigurationIntent {
     @Parameter(title: "Vehicle") var car: CarEntity?
 }
 
+struct FuelIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Fill-up"
+    static var description = IntentDescription("One tap to log a fill-up and snap the receipt.")
+    @Parameter(title: "Vehicle") var car: CarEntity?
+}
+
 struct QuickAddIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Quick add"
     static var description = IntentDescription("One tap to log a fill-up or a job.")
@@ -221,16 +224,61 @@ struct SnapshotEntry<Intent>: TimelineEntry {
     let intent: Intent?
 }
 
-struct IntentProvider<Intent: WidgetConfigurationIntent>: AppIntentTimelineProvider {
-    func placeholder(in context: Context) -> SnapshotEntry<Intent> {
+struct PersonProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> SnapshotEntry<PersonIntent> {
         SnapshotEntry(date: Date(), snapshot: .sample, intent: nil)
     }
 
-    func snapshot(for configuration: Intent, in context: Context) async -> SnapshotEntry<Intent> {
+    func snapshot(for configuration: PersonIntent, in context: Context) async -> SnapshotEntry<PersonIntent> {
         SnapshotEntry(date: Date(), snapshot: context.isPreview ? .sample : current, intent: configuration)
     }
 
-    func timeline(for configuration: Intent, in context: Context) async -> Timeline<SnapshotEntry<Intent>> {
+    func timeline(for configuration: PersonIntent, in context: Context) async -> Timeline<SnapshotEntry<PersonIntent>> {
+        // The app asks for a refresh whenever it has news; this is a fallback.
+        Timeline(entries: [SnapshotEntry(date: Date(), snapshot: current, intent: configuration)], policy: .after(Date().addingTimeInterval(15 * 60)))
+    }
+}
+
+struct VehicleProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> SnapshotEntry<VehicleIntent> {
+        SnapshotEntry(date: Date(), snapshot: .sample, intent: nil)
+    }
+
+    func snapshot(for configuration: VehicleIntent, in context: Context) async -> SnapshotEntry<VehicleIntent> {
+        SnapshotEntry(date: Date(), snapshot: context.isPreview ? .sample : current, intent: configuration)
+    }
+
+    func timeline(for configuration: VehicleIntent, in context: Context) async -> Timeline<SnapshotEntry<VehicleIntent>> {
+        // The app asks for a refresh whenever it has news; this is a fallback.
+        Timeline(entries: [SnapshotEntry(date: Date(), snapshot: current, intent: configuration)], policy: .after(Date().addingTimeInterval(15 * 60)))
+    }
+}
+
+struct QuickAddProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> SnapshotEntry<QuickAddIntent> {
+        SnapshotEntry(date: Date(), snapshot: .sample, intent: nil)
+    }
+
+    func snapshot(for configuration: QuickAddIntent, in context: Context) async -> SnapshotEntry<QuickAddIntent> {
+        SnapshotEntry(date: Date(), snapshot: context.isPreview ? .sample : current, intent: configuration)
+    }
+
+    func timeline(for configuration: QuickAddIntent, in context: Context) async -> Timeline<SnapshotEntry<QuickAddIntent>> {
+        // The app asks for a refresh whenever it has news; this is a fallback.
+        Timeline(entries: [SnapshotEntry(date: Date(), snapshot: current, intent: configuration)], policy: .after(Date().addingTimeInterval(15 * 60)))
+    }
+}
+
+struct FuelProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> SnapshotEntry<FuelIntent> {
+        SnapshotEntry(date: Date(), snapshot: .sample, intent: nil)
+    }
+
+    func snapshot(for configuration: FuelIntent, in context: Context) async -> SnapshotEntry<FuelIntent> {
+        SnapshotEntry(date: Date(), snapshot: context.isPreview ? .sample : current, intent: configuration)
+    }
+
+    func timeline(for configuration: FuelIntent, in context: Context) async -> Timeline<SnapshotEntry<FuelIntent>> {
         // The app asks for a refresh whenever it has news; this is a fallback.
         Timeline(entries: [SnapshotEntry(date: Date(), snapshot: current, intent: configuration)], policy: .after(Date().addingTimeInterval(15 * 60)))
     }
@@ -252,12 +300,13 @@ struct StaticProvider: TimelineProvider {
 
 struct PersonWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "PersonWidget", intent: PersonIntent.self, provider: IntentProvider<PersonIntent>()) { entry in
+        AppIntentConfiguration(kind: "PersonWidget", intent: PersonIntent.self, provider: PersonProvider()) { entry in
             PersonWidgetView(entry: entry)
         }
         .configurationDisplayName("Person")
         .description("Where someone is, at a glance. Tap to open them.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryCircular])
+        .promptsForUserConfiguration()
     }
 }
 
@@ -337,7 +386,7 @@ struct PersonWidgetView: View {
 
 struct NextServiceWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "NextServiceWidget", intent: VehicleIntent.self, provider: IntentProvider<VehicleIntent>()) { entry in
+        AppIntentConfiguration(kind: "NextServiceWidget", intent: VehicleIntent.self, provider: VehicleProvider()) { entry in
             NextServiceView(entry: entry)
         }
         .configurationDisplayName("Next service")
@@ -419,7 +468,7 @@ struct NextServiceView: View {
 
 struct QuickAddWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "QuickAddWidget", intent: QuickAddIntent.self, provider: IntentProvider<QuickAddIntent>()) { entry in
+        AppIntentConfiguration(kind: "QuickAddWidget", intent: QuickAddIntent.self, provider: QuickAddProvider()) { entry in
             QuickAddView(entry: entry)
         }
         .configurationDisplayName("Quick add")
@@ -540,5 +589,64 @@ struct FamilyView: View {
         }
         .widgetURL(WidgetLink.map)
         .containerBackground(for: .widget) { Color(.systemBackground) }
+    }
+}
+
+
+// MARK: - Fill-up
+
+/// A big fuel pump: tap it and the app opens straight to a new fill-up for
+/// this vehicle, with the receipt camera ready.
+struct FuelWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "FuelWidget", intent: FuelIntent.self, provider: FuelProvider()) { entry in
+            FuelWidgetView(entry: entry)
+        }
+        .configurationDisplayName("Fill-up")
+        .description("Tap to log a fill-up and take a picture of the receipt.")
+        .supportedFamilies([.systemSmall, .accessoryCircular])
+        .promptsForUserConfiguration()
+    }
+}
+
+struct FuelWidgetView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: SnapshotEntry<FuelIntent>
+
+    private var car: WidgetSnapshot.Car? {
+        let cars = entry.snapshot.cars
+        if let id = entry.intent?.car?.id { return cars.first { $0.id == id } }
+        return cars.count == 1 ? cars.first : nil
+    }
+
+    var body: some View {
+        Group {
+            if family == .accessoryCircular {
+                ZStack {
+                    AccessoryWidgetBackground()
+                    Image(systemName: "fuelpump.fill").font(.system(size: 24, weight: .semibold))
+                }
+            } else {
+                VStack(spacing: 8) {
+                    Spacer(minLength: 0)
+                    Image(systemName: "fuelpump.fill")
+                        .font(.system(size: 54, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
+                    Text(car?.title ?? "Pick a vehicle")
+                        .font(rounded(14, .bold))
+                        .foregroundStyle(.white.opacity(0.95))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .widgetURL(WidgetLink.fuel(car: car?.id ?? entry.intent?.car?.id, scan: true))
+        .containerBackground(for: .widget) {
+            LinearGradient(colors: [Color(red: 0.36, green: 0.62, blue: 0.97), Color(red: 0.12, green: 0.31, blue: 0.70)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+        }
     }
 }

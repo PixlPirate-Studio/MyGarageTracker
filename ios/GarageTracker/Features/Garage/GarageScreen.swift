@@ -11,12 +11,12 @@ struct GarageScreen: View {
     @State private var path = NavigationPath()
 
     enum Sheet: Identifiable {
-        case log(Car, String?), fuel(Car), document(Car)
+        case log(Car, String?), fuel(Car, scan: Bool = false), document(Car)
         var id: String {
             switch self {
             case let .document(car): return "doc-\(car.id)"
             case let .log(car, code): return "log-\(car.id)-\(code ?? "")"
-            case let .fuel(car): return "fuel-\(car.id)"
+            case let .fuel(car, _): return "fuel-\(car.id)"
             }
         }
     }
@@ -92,7 +92,7 @@ struct GarageScreen: View {
                 switch which {
                 case let .log(car, code):
                     if let code { ServiceEditView(car: car, entry: nil, preset: code) } else { LogServiceSheet(car: car) }
-                case let .fuel(car): FuelEditView(car: car, entry: nil)
+                case let .fuel(car, scan): FuelEditView(car: car, entry: nil, scanFirst: scan)
                 case let .document(car): DocumentEditView(car: car, document: nil, kind: "insurance")
                 }
             }
@@ -107,9 +107,9 @@ struct GarageScreen: View {
                 case let .log(id, code):
                     app.route = nil
                     if let car = pick(id) { sheet = .log(car, code) }
-                case let .fuel(id):
+                case let .fuel(id, scan):
                     app.route = nil
-                    if let car = pick(id) { sheet = .fuel(car) }
+                    if let car = pick(id) { sheet = .fuel(car, scan: scan) }
                 case let .document(id):
                     app.route = nil
                     if let car = pick(id) { sheet = .document(car) }

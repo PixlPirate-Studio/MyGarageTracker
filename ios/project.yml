@@ -46,6 +46,8 @@ targets:
   GarageTrackerWidgets:
     type: app-extension
     platform: iOS
+    # iOS 18 so a new widget asks which person or vehicle when you add it.
+    deploymentTarget: "18.0"
     sources:
       - path: Widgets
         excludes:
