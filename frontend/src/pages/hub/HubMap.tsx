@@ -211,7 +211,11 @@ export default function HubMap({ people, selectedId, selectedNote, sosIds, onSel
 
   return (
     <div className="relative h-full w-full">
-      <div ref={box} className="absolute inset-0" />
+      {/* MapLibre makes its own box position:relative, so it sizes by height
+          and width here, inside an absolutely filled wrapper. */}
+      <div className="absolute inset-0">
+        <div ref={box} className="h-full w-full" />
+      </div>
       {error ? <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-text-mute">{error}</div> : null}
     </div>
   )
