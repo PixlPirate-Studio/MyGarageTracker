@@ -132,7 +132,7 @@ struct DocumentCard: View {
                         .font(.rounded(compact ? 17 : 22, .bold)).lineLimit(1)
                 }
                 Spacer()
-                GTIcon(name: "doc-\(document.kind)", symbol: CarDocument.symbol(document.kind), size: 22).opacity(0.9)
+                GTIcon(name: "doc-\(document.kind)", symbol: CarDocument.symbol(document.kind), size: 22, template: true).opacity(0.9)
             }
             if !compact {
                 HStack(alignment: .top, spacing: 24) {

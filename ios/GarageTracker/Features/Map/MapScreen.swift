@@ -383,7 +383,8 @@ struct MapScreen: View {
             if sosIntroSeen { sosOpen = true } else { present(.sosIntro) }
         } label: {
             HStack(spacing: 8) {
-                GTIcon(name: "sos", symbol: "exclamationmark.triangle", size: 20)
+                GTIcon(name: "sos", symbol: "exclamationmark.triangle", size: 20, template: true)
+                    .foregroundStyle(.red)
                 Text("SOS").font(.rounded(19, .bold))
             }
             .foregroundStyle(.primary)

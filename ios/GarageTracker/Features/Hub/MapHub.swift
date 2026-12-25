@@ -263,7 +263,7 @@ struct HubPanel<Accessory: View>: View {
                                         if height == .low { height = .middle }
                                     }
                                 } label: {
-                                    GTIcon(name: "hub-\(option.rawValue)", symbol: option.symbol, size: 20)
+                                    GTIcon(name: "hub-\(option.rawValue)", symbol: option.symbol, size: 20, template: tab == option)
                                         .frame(maxWidth: tab == option ? .infinity : 58)
                                         .frame(height: 50)
                                         .foregroundStyle(tab == option ? Color.onStrong : .primary)
@@ -614,7 +614,7 @@ struct PetAvatar: View {
         ServerImage(path: pet.photoUrl) {
             ZStack {
                 Circle().fill(Color.brand.opacity(0.85).gradient)
-                GTIcon(name: "pet-\(pet.kind)", symbol: pet.symbol, size: size * 0.45)
+                GTIcon(name: "pet-\(pet.kind)", symbol: pet.symbol, size: size * 0.45, template: true)
                     .foregroundStyle(.white)
             }
         }

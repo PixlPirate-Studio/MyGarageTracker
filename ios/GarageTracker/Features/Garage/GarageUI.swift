@@ -13,6 +13,9 @@ struct GTIcon: View {
     let symbol: String
     var size: CGFloat = 20
     var weight: Font.Weight = .semibold
+    /// Draw your picture in the surrounding color instead of its own (the
+    /// red SOS sign).
+    var template = false
 
     @MainActor private static var known: [String: Bool] = [:]
 
@@ -25,7 +28,7 @@ struct GTIcon: View {
 
     var body: some View {
         if Self.hasCustom(name) {
-            Image(name).resizable().renderingMode(.original).scaledToFit().frame(width: size * 1.3, height: size * 1.3)
+            Image(name).resizable().renderingMode(template ? .template : .original).scaledToFit().frame(width: size * 1.3, height: size * 1.3)
         } else {
             Image(systemName: symbol).font(.system(size: size, weight: weight))
         }
