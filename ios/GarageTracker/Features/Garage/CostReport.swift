@@ -206,59 +206,109 @@ struct CostReportView: View {
         }
     }
 
-    private var ranking: some View {
-        let rows: [(car: Car, total: Double, byKind: [Spend.Category: Double])] = cars.map { car in
+    private struct RankRow: Identifiable {
+        let car: Car
+        let total: Double
+        let byKind: [Spend.Category: Double]
+        var id: UUID { car.id }
+
+        func amount(_ kind: Spend.Category) -> Double { byKind[kind] ?? 0 }
+    }
+
+    private var rankRows: [RankRow] {
+        var rows: [RankRow] = []
+        for car in cars {
             let list = CostBook.spends([car]).filter { period.contains($0.date) }
             var byKind: [Spend.Category: Double] = [:]
-            for s in list { byKind[s.category, default: 0] += s.amount }
-            return (car, list.reduce(0) { $0 + $1.amount }, byKind)
-        }.sorted { $0.total > $1.total }
+            var total = 0.0
+            for spend in list {
+                byKind[spend.category, default: 0] += spend.amount
+                total += spend.amount
+            }
+            rows.append(RankRow(car: car, total: total, byKind: byKind))
+        }
+        return rows.sorted { $0.total > $1.total }
+    }
+
+    /// "The Truck cost $2,370 more than the CR-V, mostly upkeep (+$1,215)".
+    private func explanation(_ rows: [RankRow]) -> String? {
+        guard rows.count >= 2 else { return nil }
+        let first = rows[0], second = rows[1]
+        let diff = first.total - second.total
+        guard diff > 0 else { return nil }
+        var biggest = Spend.Category.fuel
+        var gap = -Double.infinity
+        for kind in Spend.Category.allCases {
+            let d = first.amount(kind) - second.amount(kind)
+            if d > gap { gap = d; biggest = kind }
+        }
+        return "\(first.car.title) cost \(moneyShort(diff)) more than \(second.car.title), mostly \(biggest.label.lowercased()) (+\(moneyShort(gap)))"
+    }
+
+    private var ranking: some View {
+        let rows = rankRows
         let top = rows.first?.total ?? 0
         return VStack(alignment: .leading, spacing: 12) {
             Text("By vehicle").font(.rounded(20, .heavy))
-            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                HStack(spacing: 12) {
-                    ZStack(alignment: .topTrailing) {
-                        CarPhoto(car: row.car, height: 46).frame(width: 46).clipShape(RoundedRectangle(cornerRadius: 12))
-                        Text("\(index + 1)").font(.rounded(11, .heavy)).foregroundStyle(.white)
-                            .frame(width: 18, height: 18).background(Color.brand, in: Circle()).offset(x: 6, y: -6)
-                    }
-                    VStack(alignment: .leading, spacing: 5) {
-                        HStack {
-                            Text(row.car.title).font(.rounded(16, .bold)).lineLimit(1)
-                            Spacer()
-                            Text(moneyShort(row.total)).font(.rounded(16, .heavy))
-                        }
-                        Text(index == 0 ? "Highest" : "\(moneyShort(top - row.total)) less than #1")
-                            .font(.rounded(12)).foregroundStyle(.secondary)
-                        GeometryReader { geo in
-                            HStack(spacing: 2) {
-                                ForEach(Spend.Category.allCases) { kind in
-                                    if let amount = row.byKind[kind], amount > 0, top > 0 {
-                                        Capsule().fill(kind.color).frame(width: max(3, geo.size.width * amount / top - 2))
-                                    }
-                                }
-                                Spacer(minLength: 0)
-                            }
-                        }
-                        .frame(height: 6)
-                    }
-                }
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                RankRowView(row: row, index: index, top: top)
             }
-            if rows.count >= 2, rows[0].total > 0 {
-                let diff = rows[0].total - rows[1].total
-                let biggest = Spend.Category.allCases.max { (rows[0].byKind[$0] ?? 0) - (rows[1].byKind[$0] ?? 0) < (rows[0].byKind[$1] ?? 0) - (rows[1].byKind[$1] ?? 0) }
-                if diff > 0, let biggest {
-                    Label("\(rows[0].car.title) cost \(moneyShort(diff)) more than \(rows[1].car.title), mostly \(biggest.label.lowercased()) (+\(moneyShort((rows[0].byKind[biggest] ?? 0) - (rows[1].byKind[biggest] ?? 0))))",
-                          systemImage: "info.circle")
-                        .font(.rounded(14))
-                        .padding(12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.chip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
+            if let text = explanation(rows) {
+                Label(text, systemImage: "info.circle")
+                    .font(.rounded(14))
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.chip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
         }
         .card()
+    }
+
+    private struct RankRowView: View {
+        let row: RankRow
+        let index: Int
+        let top: Double
+
+        var body: some View {
+            HStack(spacing: 12) {
+                ZStack(alignment: .topTrailing) {
+                    CarPhoto(car: row.car, height: 46)
+                        .frame(width: 46)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    Text("\(index + 1)")
+                        .font(.rounded(11, .heavy))
+                        .foregroundStyle(.white)
+                        .frame(width: 18, height: 18)
+                        .background(Color.brand, in: Circle())
+                        .offset(x: 6, y: -6)
+                }
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack {
+                        Text(row.car.title).font(.rounded(16, .bold)).lineLimit(1)
+                        Spacer()
+                        Text(moneyShort(row.total)).font(.rounded(16, .heavy))
+                    }
+                    Text(index == 0 ? "Highest" : "\(moneyShort(top - row.total)) less than #1")
+                        .font(.rounded(12))
+                        .foregroundStyle(.secondary)
+                    bar
+                }
+            }
+        }
+
+        private var bar: some View {
+            GeometryReader { geo in
+                HStack(spacing: 2) {
+                    ForEach(Spend.Category.allCases.filter { row.amount($0) > 0 }) { kind in
+                        Capsule()
+                            .fill(kind.color)
+                            .frame(width: top > 0 ? max(3, geo.size.width * row.amount(kind) / top - 2) : 3)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+            .frame(height: 6)
+        }
     }
 
     /// Renewals due in the next year (at last time's price) plus the usual running costs.
