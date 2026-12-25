@@ -72,7 +72,7 @@ struct HubTopBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            FloatingCircleButton(symbol: "gearshape.fill", label: "Group settings", custom: "map-settings", action: openSettings)
+            FloatingCircleButton(symbol: "person.crop.circle.badge.plus", label: "Add a person", custom: "map-addperson", action: addPerson)
             Spacer(minLength: 0)
             Button {
                 withAnimation(.spring(duration: 0.35)) { switcherOpen.toggle() }
@@ -94,7 +94,7 @@ struct HubTopBar: View {
             .accessibilityLabel("Group: \(groupName)")
             .accessibilityHint("Switch groups or make a new one")
             Spacer(minLength: 0)
-            FloatingCircleButton(symbol: "person.crop.circle.badge.plus", label: "Add a person", custom: "map-addperson", action: addPerson)
+            FloatingCircleButton(symbol: "gearshape.fill", label: "Settings", custom: "map-settings", action: openSettings)
         }
         .padding(.horizontal)
     }
@@ -459,7 +459,7 @@ private struct PeopleTab: View {
                 Text("Your vehicles, drives, pets, items and places work on this phone by itself. To see each other on the map, connect your family server in Settings.")
                     .font(.rounded(15))
                     .foregroundStyle(.secondary)
-                Button("Open Settings") { app.selectedTab = .settings }
+                Button("Open Settings") { present(.groupSettings) }
                     .buttonStyle(.pill(.brand))
                     .padding(.top, 4)
             }

@@ -117,6 +117,7 @@ struct MyTripsView: View {
 struct DongleView: View {
     @Environment(AppModel.self) private var app
     let car: Car
+    @Query(sort: \Car.createdAt) private var cars: [Car]
     @State private var pairing = false
     @State private var confirmClear = false
 

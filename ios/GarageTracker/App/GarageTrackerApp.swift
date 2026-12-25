@@ -53,6 +53,7 @@ struct RootView: View {
             guard app.phase == .ready, scenePhase == .active, app.isConnected || app.isDemo else { return }
             while !Task.isCancelled {
                 await app.refresh()
+                await ActivityNotifier.check(app)
                 WidgetWriter.update(app)
                 try? await Task.sleep(for: .seconds(app.isDemo ? 3 : 15))
             }
@@ -174,9 +175,6 @@ struct MainTabs: View {
             DriveScreen()
                 .tabItem { Label { Text("Drive") } icon: { TabIcon(name: "tab-drive", symbol: "gauge.with.dots.needle.67percent") } }
                 .tag(AppModel.Tab.drive)
-            SettingsScreen()
-                .tabItem { Label { Text("Settings") } icon: { TabIcon(name: "tab-settings", symbol: "gearshape.fill") } }
-                .tag(AppModel.Tab.settings)
         }
         .fontDesign(.rounded)
         .onChange(of: garageOn, initial: true) { _, on in

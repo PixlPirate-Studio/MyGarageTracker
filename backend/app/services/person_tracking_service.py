@@ -122,6 +122,17 @@ class PersonTrackingService:
         user = await self.db.get(User, user_id)
         name = await shown_name(self.db, user) if user else "Someone"
         miles = km / 1.609344
+        from app.models.garagetracker import SafetyEvent
+
+        self.db.add(
+            SafetyEvent(
+                user_id=user_id,
+                kind="flight",
+                latitude=latitude,
+                longitude=longitude,
+                message=f"About {miles:,.0f} mi from where their phone was.",
+            )
+        )
 
         async def _send(own: AsyncSession) -> None:
             from app.services.notifications.dispatcher import NotificationDispatcher

@@ -460,6 +460,7 @@ from app.routes import (
     warranty_router,
     window_sticker_router,
 )
+from app.routes.activity import router as activity_router
 from app.routes.app_devices import router as app_devices_router
 from app.routes.auth import router as auth_router
 from app.routes.family import router as family_router
@@ -557,6 +558,7 @@ app.include_router(widget_router)
 app.include_router(widget_keys_router)
 app.include_router(widget_v2_router)
 app.include_router(home_automation_router)
+app.include_router(activity_router)
 app.include_router(webhooks_router)
 app.include_router(search_router)
 

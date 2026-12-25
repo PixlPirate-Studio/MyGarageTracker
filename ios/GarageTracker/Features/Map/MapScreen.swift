@@ -413,7 +413,7 @@ struct MapScreen: View {
             PersonDetailView(person: person)
                 .presentationDetents([.medium, .large])
         case .groupSettings:
-            GroupSettingsView(group: currentGroup) { await reloadAsync() }
+            SettingsScreen(group: currentGroup) { await reloadAsync() }
         case .addPerson:
             AddPersonFlow()
         case .newGroup:

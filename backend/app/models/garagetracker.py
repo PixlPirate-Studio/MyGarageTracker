@@ -265,7 +265,7 @@ class CircleMember(Base):
 
 
 #: What a safety event is about.
-SAFETY_KINDS = ("sos", "crash", "checkin", "low_battery", "speeding")
+SAFETY_KINDS = ("sos", "crash", "checkin", "low_battery", "speeding", "flight", "quiet", "weather")
 
 
 class SafetyEvent(Base):

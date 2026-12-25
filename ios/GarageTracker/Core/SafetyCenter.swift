@@ -292,12 +292,12 @@ final class SafetyCenter {
             let rings = fresh.filter { $0.kind == "ring" && $0.message.hasPrefix("@\(myId) ") && Date().timeIntervalSince($0.createdAt) < 600 }
             if let ring = rings.first(where: { !seen.contains($0.id) }), !seen.isEmpty {
                 // Settings › Notifications › "Let family ring this phone".
-                if UserDefaults.standard.object(forKey: "ring.allowed") as? Bool ?? true {
+                if NotifyPrefs.ringAllowed(from: ring.userId) {
                     ringingFrom = ring.name
                     PhoneRinger.shared.start()
                     Notifier.now(id: "ring-\(ring.id)", title: "\(ring.name) is ringing your phone", body: "Tap to stop the sound.")
                 } else {
-                    Notifier.now(id: "ring-\(ring.id)", title: "\(ring.name) tried to ring your phone", body: "Ringing is turned off in Settings › Notifications.")
+                    Notifier.now(id: "ring-\(ring.id)", title: "\(ring.name) tried to ring your phone", body: "You turned off ringing for them in Settings › Notifications.")
                 }
             }
         }

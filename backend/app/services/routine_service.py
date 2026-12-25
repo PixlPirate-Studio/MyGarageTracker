@@ -23,6 +23,7 @@ from app.models.garagetracker import (
     PersonPoint,
     PersonPresence,
     Place,
+    SafetyEvent,
     WeatherNotice,
 )
 from app.models.user import User
@@ -207,6 +208,12 @@ async def check_weather(db: AsyncSession, client: httpx.AsyncClient | None = Non
                     name = await shown_name(db, user) if user else "Someone"
                     headline = alert.get("headline") or alert.get("areaDesc") or ""
                     messages.append((f"{event} where {name} is", headline[:300]))
+                    # For the app's notification feed (each phone picks who it hears about).
+                    db.add(
+                        SafetyEvent(
+                            user_id=uid, kind="weather", message=f"{event}: {headline}"[:300]
+                        )
+                    )
     finally:
         if own_client:
             await client.aclose()
@@ -275,6 +282,11 @@ async def check_inactivity(db: AsyncSession, now: datetime | None = None) -> int
             (
                 f"{name}'s phone has gone quiet",
                 f"{name}'s phone hasn't checked in for {hours} hours.{why}",
+            )
+        )
+        db.add(
+            SafetyEvent(
+                user_id=uid, kind="quiet", message=f"No check-in for {hours} hours.{why}"[:300]
             )
         )
     if messages:

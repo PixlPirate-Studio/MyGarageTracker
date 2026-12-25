@@ -335,7 +335,9 @@ struct WrapLayout: Layout {
 
 // MARK: - Group settings (the gear)
 
-struct GroupSettingsView: View {
+/// The family part of Settings: the group you're looking at, notifications,
+/// location sharing, people and places, and settings for everyone.
+struct FamilySettingsSections: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     let group: CircleInfo?
@@ -350,8 +352,6 @@ struct GroupSettingsView: View {
     private var connected: Bool { app.isConnected || app.isDemo }
 
     var body: some View {
-        NavigationStack {
-            List {
                 Section {
                     HStack(spacing: 12) {
                         AvatarStack(drivers: members.map(\.asDriver), size: 38)
@@ -365,9 +365,9 @@ struct GroupSettingsView: View {
                 }
 
                 if connected {
-                    Section("This group") {
+                    Section("Family") {
                         NavigationLink {
-                            NotificationsSettingsView()
+                            MyNotificationsView(group: group)
                         } label: {
                             Label("Notifications", systemImage: "bell.badge.fill")
                         }
@@ -416,30 +416,11 @@ struct GroupSettingsView: View {
                     Text("Flight landings: when someone's phone lands after a flight, the family gets a \"landed safely\" alert. Place suggestions: stars on spots your family visits often, so you can save them.")
                 }
 
-                Section {
-                    ShareLink(item: URL(string: "https://github.com/PixlPirate-Studio/MyGarageTracker")!,
-                              message: Text("GarageTracker: family location, driving and car care without ads or selling your data.")) {
-                        Label("Tell a friend about GarageTracker", systemImage: "square.and.arrow.up")
-                    }
-                    Button {
-                        dismiss()
-                        app.selectedTab = .settings
-                    } label: {
-                        Label("Account and app settings", systemImage: "person.crop.circle")
-                    }
-                }
 
                 if let error {
                     Section { Text(error).foregroundStyle(.red) }
                 }
-            }
-            .settingsLook()
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .fontDesign(.rounded)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
+            Color.clear.frame(height: 0).listRowBackground(Color.clear)
             .sheet(isPresented: $showAddPerson) { AddPersonFlow() }
             .fullScreenCover(isPresented: $showSOSIntro) { SOSIntroView() }
             .task {
@@ -453,7 +434,6 @@ struct GroupSettingsView: View {
                     members = all
                 }
             }
-        }
     }
 
     private func alertBinding(_ key: WritableKeyPath<FamilyAlertSettings, Bool>) -> Binding<Bool> {

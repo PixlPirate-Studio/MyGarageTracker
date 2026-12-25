@@ -591,7 +591,7 @@ final class AppModel {
 
     // MARK: - Tabs
 
-    enum Tab: Hashable { case map, garage, drive, settings }
+    enum Tab: Hashable { case map, garage, drive }
     var selectedTab: Tab = .map
 
     // MARK: - Pets

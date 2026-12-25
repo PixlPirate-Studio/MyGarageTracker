@@ -2,8 +2,14 @@ import CoreLocation
 import PhotosUI
 import SwiftUI
 
+/// Every setting in one place, opened from the cog on the map: you, your
+/// family and group, safety, and the app.
 struct SettingsScreen: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    /// The group you're looking at on the map, if any.
+    var group: CircleInfo? = nil
+    var changed: () async -> Void = {}
     @Environment(\.openURL) private var openURL
     @State private var error: String?
     @State private var confirmSignOut = false
@@ -48,6 +54,9 @@ struct SettingsScreen: View {
                     serverSection
                 }
                 MyLookSection()
+                if app.isConnected || app.isDemo {
+                    FamilySettingsSections(group: group, changed: changed)
+                }
                 Section {
                     NavigationLink {
                         SafetySettingsView()
@@ -72,6 +81,10 @@ struct SettingsScreen: View {
             }
             .settingsLook()
             .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
             .alert("Something went wrong", isPresented: errorShown) {
                 Button("OK", role: .cancel) {}
             } message: {
