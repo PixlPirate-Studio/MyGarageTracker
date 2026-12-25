@@ -34,8 +34,11 @@ enum VehicleCatalog {
         /// The badge colour (our own badge, not the maker's logo).
         let color: Color
         var id: String { name }
-        /// Your own picture "brand-<name>" in Assets, if you add one.
-        var asset: String { "brand-" + name.lowercased().replacingOccurrences(of: " ", with: "_") }
+        /// The brand's logo, "brand-<name>" (like brand-land-rover). The build
+        /// puts real logos in the app; you can add your own in Assets too.
+        var asset: String {
+            "brand-" + name.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).joined(separator: "-")
+        }
 
         var initials: String {
             let words = name.replacingOccurrences(of: "-", with: " ").split(separator: " ")
@@ -129,15 +132,20 @@ extension Color {
     }
 }
 
-/// Our own badge for a brand: its initials on its colour. If you add a
-/// picture named "brand-<name>" to Assets, that's shown instead.
+/// A brand's logo on a light tile. Brands without a logo get our own badge:
+/// their initials on their colour.
 struct BrandBadge: View {
     let brand: VehicleCatalog.Brand
     var size: CGFloat = 56
 
     var body: some View {
         if let image = UIImage(named: brand.asset) {
-            Image(uiImage: image).resizable().scaledToFit().frame(width: size, height: size)
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFit()
+                .padding(size * 0.14)
+                .frame(width: size, height: size)
+                .background(Color(white: 0.96), in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
         } else {
             ZStack {
                 Circle().fill(LinearGradient(colors: [brand.color.opacity(0.85), brand.color], startPoint: .top, endPoint: .bottom))

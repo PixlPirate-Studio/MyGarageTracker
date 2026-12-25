@@ -184,3 +184,4 @@ frontend/src/__tests__/__selftest_fixture__.test.ts
 # Downloaded on the build Mac, not kept in git (font licence, size).
 ios/GarageTracker/Resources/Fonts/
 ios/GarageTracker/Resources/VehicleModels.json
+ios/GarageTracker/Resources/BrandLogos/

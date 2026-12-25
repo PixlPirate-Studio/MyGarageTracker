@@ -143,4 +143,4 @@ The add-a-vehicle setup shows these big pictures. They look best as wide PNGs (a
 | type-rv | RV or bus card |
 | type-other | Something else card |
 
-Brand badges are drawn by the app (the brand's initials on its colour). To use your own picture for one, name it `brand-` plus the brand in lowercase with spaces as underscores, like `brand-toyota`, `brand-land_rover` or `brand-mercedes-benz`. Square, 256 × 256 px.
+Car brands use their real logos (added when the app is built). Motorcycle and RV brands without a logo get the app's own badge (initials on the brand colour). To use your own picture for one, name it `brand-` plus the brand in lowercase with dashes for spaces, like `brand-harley-davidson` or `brand-polaris`. Square, 256 × 256 px.

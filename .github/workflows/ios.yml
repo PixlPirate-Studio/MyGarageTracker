@@ -49,6 +49,9 @@ jobs:
           fi
           ls -la GarageTracker/Resources/Fonts
           python3 scripts/vehicle_models.py GarageTracker/Resources/VehicleModels.json | tail -n 5
+          rm -rf /tmp/carlogos
+          git clone -q --depth 1 https://github.com/filippofilip95/car-logos-dataset /tmp/carlogos \
+            && python3 scripts/brand_logos.py /tmp/carlogos GarageTracker/Resources/BrandLogos | tail -n 3
 
       - name: Make the Xcode project
         run: |
@@ -152,6 +155,9 @@ jobs:
           fi
           ls -la GarageTracker/Resources/Fonts
           python3 scripts/vehicle_models.py GarageTracker/Resources/VehicleModels.json | tail -n 5
+          rm -rf /tmp/carlogos
+          git clone -q --depth 1 https://github.com/filippofilip95/car-logos-dataset /tmp/carlogos \
+            && python3 scripts/brand_logos.py /tmp/carlogos GarageTracker/Resources/BrandLogos | tail -n 3
 
       - name: Make the Xcode project
         run: |

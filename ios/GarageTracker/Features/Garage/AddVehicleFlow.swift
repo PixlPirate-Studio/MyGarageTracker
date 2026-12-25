@@ -40,7 +40,6 @@ struct AddVehicleFlow: View {
     @State private var fuelType = ""
 
     // Screens
-    @State private var moreBrands = false
     @State private var brandSearch = ""
     @State private var modelSearch = ""
     @State private var typingMake = false
@@ -230,38 +229,43 @@ struct AddVehicleFlow: View {
 
     private var brandPage: some View {
         let all = VehicleCatalog.brands(for: type)
-        let shown = brandSearch.isEmpty ? (moreBrands ? all.sorted { $0.name < $1.name } : Array(all.prefix(12)))
-            : all.filter { $0.name.localizedCaseInsensitiveContains(brandSearch) }
+        let shown = all
+            .filter { brandSearch.isEmpty || $0.name.localizedCaseInsensitiveContains(brandSearch) }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        let sections = LetterSection.make(shown, name: \.name)
         return ScrollView {
             VStack(spacing: 18) {
                 question(Text("Who makes your ") + bold(type.title.lowercased()) + Text("?"))
                     .padding(.top, 18)
                 SearchField(text: $brandSearch, prompt: "Search brands")
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
-                    ForEach(shown) { brand in
-                        Button {
-                            make = brand.name
-                            model = ""
-                            go(.model)
-                        } label: {
-                            VStack(spacing: 10) {
-                                BrandBadge(brand: brand, size: 58)
-                                Text(brand.name).font(.rounded(14, .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                LazyVStack(alignment: .leading, spacing: 10, pinnedViews: [.sectionHeaders]) {
+                    ForEach(sections) { section in
+                        Section {
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+                                ForEach(section.items) { brand in
+                                    Button {
+                                        make = brand.name
+                                        model = ""
+                                        go(.model)
+                                    } label: {
+                                        VStack(spacing: 10) {
+                                            BrandBadge(brand: brand, size: 58)
+                                            Text(brand.name).font(.rounded(14, .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                                        }
+                                        .foregroundStyle(.white)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 16)
+                                        .background(.white.opacity(make == brand.name ? 0.2 : 0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                                        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(make == brand.name ? Color.orange : .clear, lineWidth: 3))
+                                    }
+                                    .buttonStyle(PressableStyle())
+                                }
                             }
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 16)
-                            .background(.white.opacity(make == brand.name ? 0.2 : 0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(make == brand.name ? Color.orange : .clear, lineWidth: 3))
+                            .padding(.bottom, 8)
+                        } header: {
+                            LetterHeader(letter: section.letter)
                         }
-                        .buttonStyle(PressableStyle())
                     }
-                }
-                if brandSearch.isEmpty && !moreBrands && all.count > 12 {
-                    Button { withAnimation(.snappy) { moreBrands = true } } label: {
-                        Label("More brands", systemImage: "chevron.down")
-                    }
-                    .buttonStyle(.pill(.soft))
                 }
                 VStack(spacing: 10) {
                     Button { typingMake = true } label: { Label("My brand isn't listed", systemImage: "keyboard") }
@@ -308,24 +312,30 @@ struct AddVehicleFlow: View {
             } else {
                 SearchField(text: $modelSearch, prompt: "Search \(models.count) models").padding(.horizontal, 20)
                 ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(shown, id: \.self) { name in
-                            Button {
-                                model = name
-                                go(.year)
-                            } label: {
-                                HStack {
-                                    Text(name).font(.rounded(19, .medium))
-                                    Spacer()
-                                    if model == name { Image(systemName: "checkmark").foregroundStyle(.orange) }
+                    LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
+                        ForEach(LetterSection.make(shown, name: { $0 })) { section in
+                            Section {
+                                ForEach(section.items, id: \.self) { name in
+                                    Button {
+                                        model = name
+                                        go(.year)
+                                    } label: {
+                                        HStack {
+                                            Text(name).font(.rounded(19, .medium))
+                                            Spacer()
+                                            if model == name { Image(systemName: "checkmark").foregroundStyle(.orange) }
+                                        }
+                                        .foregroundStyle(.white)
+                                        .padding(.vertical, 14)
+                                        .padding(.horizontal, 20)
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    Divider().overlay(.white.opacity(0.08)).padding(.leading, 20)
                                 }
-                                .foregroundStyle(.white)
-                                .padding(.vertical, 14)
-                                .padding(.horizontal, 20)
-                                .contentShape(Rectangle())
+                            } header: {
+                                LetterHeader(letter: section.letter).padding(.horizontal, 20)
                             }
-                            .buttonStyle(.plain)
-                            Divider().overlay(.white.opacity(0.08)).padding(.leading, 20)
                         }
                         Button { typingModel = true } label: {
                             Label("Not listed? Type it", systemImage: "keyboard").font(.rounded(16, .semibold)).foregroundStyle(.orange)
@@ -786,6 +796,41 @@ private struct VINLookupSheet: View {
         } catch {
             message = (error as? LocalizedError)?.errorDescription ?? "Couldn't look that up. Check your connection, or pick the brand instead."
         }
+    }
+}
+
+/// A run of names under one letter, for A-to-Z lists.
+struct LetterSection<Item>: Identifiable {
+    let letter: String
+    let items: [Item]
+    var id: String { letter }
+
+    static func make(_ items: [Item], name: (Item) -> String) -> [LetterSection<Item>] {
+        var out: [LetterSection<Item>] = []
+        for item in items {
+            let first = name(item).prefix(1).uppercased()
+            let letter = first.first?.isLetter == true ? first : "#"
+            if out.last?.letter == letter {
+                out[out.count - 1] = LetterSection(letter: letter, items: out[out.count - 1].items + [item])
+            } else {
+                out.append(LetterSection(letter: letter, items: [item]))
+            }
+        }
+        return out
+    }
+}
+
+/// The letter above each run in an A-to-Z list; it sticks while you scroll.
+struct LetterHeader: View {
+    let letter: String
+
+    var body: some View {
+        Text(letter)
+            .font(.sentient(22, .bold))
+            .foregroundStyle(.orange)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 6)
+            .background(Color(hex: 0x0B0D12).opacity(0.85))
     }
 }
 
