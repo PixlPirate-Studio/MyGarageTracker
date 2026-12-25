@@ -276,8 +276,10 @@ final class AppModel {
         serverURL = nil
         client = nil
         tracking.configure(ingestURL: nil, identifier: nil)
-        demoStore = LocalStore.memory()
-        DemoData.seed(demoStore.mainContext)
+        demoStore = LocalStore.demo()
+        // Fill it with the made-up family's garage the first time only.
+        let existing = (try? demoStore.mainContext.fetchCount(FetchDescriptor<Car>())) ?? 0
+        if existing == 0 { DemoData.seed(demoStore.mainContext) }
         drive.attach(demoStore.mainContext, demo: true)
         profile = DemoData.profile
         vehicles = DemoData.vehicles
@@ -289,6 +291,7 @@ final class AppModel {
 
     /// Leave the demo and go back to the first screen.
     func leaveDemo() {
+        LocalStore.eraseDemo()
         defaults.set(false, forKey: Key.demo)
         isDemo = false
         drive.attach(localStore.mainContext, demo: false)

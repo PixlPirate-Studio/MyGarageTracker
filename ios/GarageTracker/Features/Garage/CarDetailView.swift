@@ -39,8 +39,7 @@ struct CarDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 hero
-                VStack(alignment: .leading, spacing: 10) {
-                    odometerCard
+                VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 12) {
                         economyCard
                         oilCard
@@ -58,9 +57,11 @@ struct CarDetailView: View {
             }
             .padding(.bottom, 30)
         }
+        .ignoresSafeArea(edges: .top)
         .background(Color.hubBackground)
         .navigationTitle("Garage")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
         .fontDesign(.default)
         .toolbar {
             Button { sheet = .edit } label: { Image(systemName: "square.and.pencil") }
@@ -99,37 +100,111 @@ struct CarDetailView: View {
 
     // MARK: - Top
 
+    /// The vehicle full width at the top, with its name and odometer on a
+    /// glass card over the bottom of the picture.
     private var hero: some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
-                    if let year = car.year { chip(String(year)) }
-                    if !car.plate.isEmpty { chip(car.plate.uppercased()) }
-                    if app.drive.activeCarID == car.id && app.drive.obd.state == .connected {
-                        Label("Connected", systemImage: "checkmark")
-                            .font(.rounded(11, .semibold)).foregroundStyle(Color.brandDeep)
-                            .padding(.horizontal, 8).frame(height: 26)
-                            .background(Color.brand.opacity(0.13), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    } else if car.status != .good {
-                        StatusTag(status: car.status)
+        ZStack(alignment: .bottom) {
+            heroPicture
+                .frame(height: 400)
+                .frame(maxWidth: .infinity)
+                .clipped()
+                .overlay(
+                    LinearGradient(colors: [.black.opacity(0.35), .clear, .clear, Color.hubBackground.opacity(0.9), Color.hubBackground],
+                                   startPoint: .top, endPoint: .bottom)
+                )
+            Button { sheet = .odometer } label: {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6) {
+                        if let year = car.year { chip(String(year)) }
+                        if !car.plate.isEmpty { chip(car.plate.uppercased()) }
+                        if app.drive.activeCarID == car.id && app.drive.obd.state == .connected {
+                            Label("Connected", systemImage: "checkmark")
+                                .font(.rounded(13, .semibold)).foregroundStyle(Color.brand)
+                                .padding(.horizontal, 8).frame(height: 26)
+                                .background(Color.brand.opacity(0.18), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Color.brand.opacity(0.4), lineWidth: 1))
+                        } else if car.status != .good {
+                            StatusTag(status: car.status)
+                        }
+                        Spacer(minLength: 4)
+                        Label("Odometer", systemImage: "gauge.with.dots.needle.33percent")
+                            .font(.rounded(14)).foregroundStyle(.secondary)
+                    }
+                    HStack(alignment: .center) {
+                        Text(car.title).font(.rounded(30, .bold)).lineLimit(1).minimumScaleFactor(0.6)
+                        Spacer(minLength: 8)
+                        if car.odometerKm > 0 {
+                            HStack(alignment: .lastTextBaseline, spacing: 4) {
+                                OdometerDigits(text: Units.number(Units.displayDistance(km: car.odometerKm)))
+                                Text(Units.distanceUnit).font(.rounded(16, .medium)).foregroundStyle(.secondary)
+                            }
+                        } else {
+                            Text("Add odometer").font(.rounded(15, .semibold)).foregroundStyle(Color.brand)
+                        }
+                    }
+                    HStack(spacing: 8) {
+                        Text(heroDetail).font(.rounded(13)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                        Spacer(minLength: 8)
+                        if car.odometerKm > 0 {
+                            // Where it is between services (or just a marker).
+                            GeometryReader { geo in
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(Color.primary.opacity(0.15))
+                                    Capsule().fill(Color.primary.opacity(0.7))
+                                        .frame(width: max(6, geo.size.width * oilFraction))
+                                }
+                            }
+                            .frame(width: 110, height: 6)
+                        }
                     }
                 }
-                Text(car.title).font(.rounded(26, .bold)).lineLimit(1).minimumScaleFactor(0.6)
-                if let subtitle = car.subtitle {
-                    Text(subtitle).font(.rounded(13)).foregroundStyle(.secondary).lineLimit(2)
-                }
+                .foregroundStyle(.primary)
+                .padding(16)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(.white.opacity(0.18), lineWidth: 1))
+                .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
             }
-            Spacer(minLength: 0)
-            CarThumb(car: car, width: 150, height: 100)
+            .buttonStyle(.plain)
+            .padding(.horizontal, 16)
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
+    }
+
+    @ViewBuilder private var heroPicture: some View {
+        if let data = car.photo, let image = UIImage(data: data) {
+            Image(uiImage: image).resizable().scaledToFill()
+        } else {
+            LinearGradient(
+                colors: car.cardColor.isEmpty ? [Color.brand.opacity(0.9), Color.navy] : CardPalette.colors(car.cardColor, kind: "car"),
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )
+            .overlay(
+                VehicleGlyph(type: car.vehicleType)
+                    .frame(width: 230, height: 130)
+                    .foregroundStyle(.white.opacity(0.9))
+                    .offset(y: -40)
+            )
+        }
+    }
+
+    private var heroDetail: String {
+        var parts: [String] = []
+        if let at = car.odometerUpdated { parts.append("Updated \(at.formatted(date: .abbreviated, time: .omitted))") }
+        if let perMonth = monthlyDistance { parts.append("Avg: \(Units.number(perMonth)) \(Units.distanceUnit)/mo") }
+        if parts.isEmpty, let subtitle = car.subtitle { parts.append(subtitle) }
+        return parts.joined(separator: " • ")
+    }
+
+    /// How much of the oil life is left, for the little bar on the hero.
+    private var oilFraction: Double {
+        let oil = car.openReminders.first { $0.code == "engine_oil_filter" }
+        let left = oil?.lifeLeft(odometerKm: car.odometerKm) ?? car.oilLife ?? 0.5
+        return max(0, min(1, left))
     }
 
     private func chip(_ text: String) -> some View {
-        Text(text).font(.rounded(11, .semibold)).foregroundStyle(.secondary)
-            .padding(.horizontal, 8).frame(height: 26)
-            .background(Color.card, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        Text(text).font(.rounded(13, .medium)).foregroundStyle(.primary)
+            .padding(.horizontal, 9).frame(height: 26)
+            .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Color.primary.opacity(0.15), lineWidth: 1))
     }
 
@@ -227,14 +302,14 @@ struct CarDetailView: View {
     private var actions: some View {
         HStack(spacing: 10) {
             Button { sheet = .service } label: {
-                Label("Log service", systemImage: "plus")
+                Label("Log service", systemImage: "wrench.adjustable")
                     .font(.rounded(14, .semibold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).frame(height: 44)
                     .background(Color(hex: 0x3A4658), in: Capsule())
             }
             .buttonStyle(.plain)
             Button { sheet = .fuel } label: {
-                Label("Add fill-up", systemImage: "plus")
+                Label("Add fill-up", systemImage: "fuelpump.fill")
                     .font(.rounded(14, .semibold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).frame(height: 44)
                     .background(Color.brand, in: Capsule())
@@ -596,5 +671,29 @@ struct OilLifeView: View {
             }
         }
         .sheet(isPresented: $logging) { ServiceEditView(car: car, entry: nil, preset: "engine_oil_filter") }
+    }
+}
+
+
+/// The odometer as boxed digits, like a dashboard.
+struct OdometerDigits: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(Array(text.enumerated()), id: \.offset) { _, ch in
+                if ch.isNumber {
+                    Text(String(ch))
+                        .font(.system(size: 26, weight: .semibold, design: .monospaced))
+                        .frame(width: 20, height: 36)
+                        .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).stroke(Color.primary.opacity(0.12), lineWidth: 1))
+                } else {
+                    Text(String(ch)).font(.system(size: 24, weight: .semibold))
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text)
     }
 }

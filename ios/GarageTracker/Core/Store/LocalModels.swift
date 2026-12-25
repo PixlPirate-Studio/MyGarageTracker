@@ -438,7 +438,27 @@ enum LocalStore {
         }
     }
 
-    /// A throwaway garage (Demo mode, tests).
+    /// The demo's garage, kept on this phone so changes you make while trying
+    /// it (photos, edits, new vehicles) are still there next time. Reset when
+    /// you leave the demo.
+    static func demo() -> ModelContainer {
+        let url = URL.applicationSupportDirectory.appendingPathComponent("demo.store")
+        try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
+        do {
+            return try ModelContainer(for: schema, configurations: ModelConfiguration("demo", schema: schema, url: url))
+        } catch {
+            return memory()
+        }
+    }
+
+    static func eraseDemo() {
+        let base = URL.applicationSupportDirectory.appendingPathComponent("demo.store")
+        for suffix in ["", "-shm", "-wal"] {
+            try? FileManager.default.removeItem(at: URL(fileURLWithPath: base.path + suffix))
+        }
+    }
+
+    /// A throwaway garage (tests).
     static func memory() -> ModelContainer {
         // swiftlint:disable:next force_try
         try! ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true))

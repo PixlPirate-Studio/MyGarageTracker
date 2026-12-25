@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 // Small pieces several screens use.
@@ -94,7 +95,24 @@ struct PersonAvatar: View {
     var size: CGFloat = 40
     var ring: Color = .white
 
+    @Environment(AppModel.self) private var app: AppModel?
+
     var body: some View {
+        Group {
+            if let app, driver.userId == app.profile?.userId, let mine = app.myPhoto {
+                Image(uiImage: mine).resizable().scaledToFill()
+            } else {
+                avatar
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .overlay(Circle().stroke(ring, lineWidth: max(2, size * 0.07)))
+        .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
+        .accessibilityLabel(driver.name)
+    }
+
+    private var avatar: some View {
         ServerImage(path: driver.avatarUrl) {
             ZStack {
                 Circle().fill(Color(hex: driver.markerColor) ?? Color.brandNavy)
@@ -103,11 +121,6 @@ struct PersonAvatar: View {
                     .foregroundStyle(.white)
             }
         }
-        .frame(width: size, height: size)
-        .clipShape(Circle())
-        .overlay(Circle().stroke(ring, lineWidth: max(2, size * 0.07)))
-        .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
-        .accessibilityLabel(driver.name)
     }
 }
 
@@ -170,6 +183,19 @@ struct DriverMapIcon: View {
     private var vehicle: GarageVehicle? { vin.flatMap { app?.vehicle($0) } }
 
     var body: some View {
+        if let app, driver.userId == app.profile?.userId {
+            // You: always how you set yourself up on this phone.
+            MyMapMarker(app: app, cars: myCars(app), size: size)
+        } else {
+            othersIcon
+        }
+    }
+
+    private func myCars(_ app: AppModel) -> [Car] {
+        (try? app.store.mainContext.fetch(FetchDescriptor<Car>())) ?? []
+    }
+
+    private var othersIcon: some View {
         Group {
             switch driver.markerStyle ?? "" {
             case "custom" where driver.markerImageUrl != nil:
