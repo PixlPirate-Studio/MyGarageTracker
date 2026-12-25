@@ -148,7 +148,7 @@ struct PersonPanelContent: View {
             ForEach(items) { item in
                 switch item {
                 case let .drive(drive): DriveCard(drive: drive, driver: person.driver)
-                case let .stop(stop): StopCard(stop: stop, isNow: stop.id == currentStop?.id)
+                case let .stop(stop): StopCard(stop: stop, isNow: stop.id == currentStop?.id, who: person.driver.firstName)
                 }
             }
         }
@@ -170,38 +170,173 @@ struct PersonPanelContent: View {
     }
 }
 
-/// A place they stayed: "At Home · 4:12 – 5:56pm · 1h 44m".
+/// A place they stayed, like Life360's: "At Dollar Tree", the times, a
+/// street-view photo, how long, and Save place. Tap it for the details.
 struct StopCard: View {
+    @Environment(AppModel.self) private var app
     let stop: HistoryDay.Stop
     let isNow: Bool
+    var who: String = ""
     @State private var name: String?
+    @State private var scene: MKLookAroundScene?
+    @State private var saving: Place?
+    @State private var showDetail = false
 
     private var length: String {
-        let minutes = Int((isNow ? Date() : stop.endedAt).timeIntervalSince(stop.startedAt) / 60)
-        return minutes >= 60 ? "\(minutes / 60)h \(minutes % 60)m" : "\(minutes)m"
+        let minutes = max(1, Int((isNow ? Date() : stop.endedAt).timeIntervalSince(stop.startedAt) / 60))
+        return minutes >= 60 ? "\(minutes / 60) hr \(minutes % 60) min" : "\(minutes) min"
+    }
+
+    private var savedPlace: Place? {
+        guard let placeName = stop.placeName else { return nil }
+        return app.places.first { $0.name == placeName }
+    }
+
+    private var times: String {
+        isNow ? "Since \(stop.startedAt.formatted(date: .omitted, time: .shortened))"
+            : "\(stop.startedAt.formatted(date: .omitted, time: .shortened)) – \(stop.endedAt.formatted(date: .omitted, time: .shortened))"
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 14) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("At \(stop.placeName ?? name ?? "…")").font(.sentient(21, .bold)).lineLimit(2)
-                Text(isNow ? "Since \(stop.startedAt.formatted(date: .omitted, time: .shortened))"
-                     : "\(stop.startedAt.formatted(date: .omitted, time: .shortened)) – \(stop.endedAt.formatted(date: .omitted, time: .shortened))")
-                    .font(.rounded(15)).foregroundStyle(.secondary)
-                Label(length, systemImage: "clock")
-                    .font(.rounded(14, .bold))
-                    .padding(.horizontal, 12).padding(.vertical, 7)
-                    .background(Color.chip, in: Capsule())
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 14) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("At \(stop.placeName ?? name ?? "…")").font(.sentient(22, .bold)).lineLimit(2)
+                    Text(times).font(.rounded(15)).foregroundStyle(.secondary)
+                }
+                Spacer()
+                thumbnail
             }
-            Spacer()
-            GTIcon(name: stop.placeName?.lowercased().contains("home") == true ? "place-home" : "place-other",
-                   symbol: stop.placeName?.lowercased().contains("home") == true ? "house.fill" : "mappin.circle.fill", size: 34)
-                .foregroundStyle(Color.brand)
-                .frame(width: 64, height: 64)
-                .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            HStack {
+                Label(length, systemImage: "clock")
+                    .font(.rounded(15, .bold))
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(Color.chip, in: Capsule())
+                Spacer()
+                if stop.placeName == nil {
+                    Button {
+                        saving = Place(id: 0, name: name ?? "", latitude: stop.latitude, longitude: stop.longitude, radiusM: 150, notify: true)
+                    } label: {
+                        HStack(spacing: 8) {
+                            Text("Save place")
+                            Image(systemName: "mappin.and.ellipse")
+                                .foregroundStyle(.white)
+                                .frame(width: 30, height: 30)
+                                .background(Color.brand, in: Circle())
+                        }
+                        .font(.rounded(15, .bold))
+                        .padding(.leading, 12).padding(.trailing, 4).padding(.vertical, 4)
+                        .background(Color.brand.opacity(0.12), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
         .card()
-        .task { if stop.placeName == nil { name = await PlaceNamer.name(for: stop.coordinate) } }
+        .contentShape(Rectangle())
+        .onTapGesture { showDetail = true }
+        .task {
+            if stop.placeName == nil { name = await PlaceNamer.name(for: stop.coordinate) }
+            scene = try? await MKLookAroundSceneRequest(coordinate: stop.coordinate).scene
+        }
+        .sheet(item: $saving) { place in PlaceEditView(place: place, isNew: true) }
+        .sheet(isPresented: $showDetail) {
+            StopDetailSheet(stop: stop, isNow: isNow, who: who, name: stop.placeName ?? name ?? "this spot", length: length, times: times) {
+                showDetail = false
+                saving = Place(id: 0, name: name ?? "", latitude: stop.latitude, longitude: stop.longitude, radiusM: 150, notify: true)
+            }
+            .presentationDetents([.large])
+        }
+    }
+
+    @ViewBuilder private var thumbnail: some View {
+        if let saved = savedPlace {
+            PlaceMarkerView(place: saved, size: 56)
+                .frame(width: 92, height: 92)
+                .background(Color.brand.opacity(0.1), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        } else if let scene {
+            LookAroundPreview(initialScene: scene, allowsNavigation: false, badgePosition: .bottomTrailing)
+                .frame(width: 104, height: 92)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .allowsHitTesting(false)
+        } else {
+            Image(systemName: "mappin.circle.fill")
+                .font(.system(size: 34)).foregroundStyle(Color.brand)
+                .frame(width: 92, height: 92)
+                .background(Color.brand.opacity(0.1), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+    }
+}
+
+/// "Jess's location": the spot on a map with its circle, the nearest place,
+/// the address, the times, how long they stayed, and Save place.
+struct StopDetailSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let stop: HistoryDay.Stop
+    let isNow: Bool
+    let who: String
+    let name: String
+    let length: String
+    let times: String
+    var save: () -> Void
+    @State private var address: String?
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Map(initialPosition: .region(MKCoordinateRegion(center: stop.coordinate, latitudinalMeters: 700, longitudinalMeters: 700))) {
+                MapCircle(center: stop.coordinate, radius: 150)
+                    .foregroundStyle(Color.brand.opacity(0.18))
+                    .stroke(Color.brand, lineWidth: 2)
+                Annotation("", coordinate: stop.coordinate) {
+                    Image(systemName: "mappin")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 46, height: 46)
+                        .background(Color.brand, in: Circle())
+                        .overlay(Circle().stroke(.white, lineWidth: 3))
+                        .shadow(radius: 4)
+                }
+            }
+            .mapStyle(.standard(pointsOfInterest: .all))
+            .ignoresSafeArea()
+
+            VStack(alignment: .leading, spacing: 10) {
+                Text(who.isEmpty ? "Their location" : "\(who)'s location").font(.sentient(28, .bold))
+                Text(stop.placeName.map { "At \($0)" } ?? "Near \(name)").font(.rounded(18, .bold))
+                if let address { Text(address).font(.rounded(16)) }
+                Text(times).font(.rounded(16)).foregroundStyle(.secondary)
+                Text("How long").font(.rounded(17, .bold)).padding(.top, 6)
+                Label(length, systemImage: "clock")
+                    .font(.rounded(15, .bold))
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(Color.chip, in: Capsule())
+                if stop.placeName == nil {
+                    Button {
+                        save()
+                    } label: {
+                        Label("Save place", systemImage: "mappin.and.ellipse")
+                    }
+                    .buttonStyle(.pill(.brand))
+                    .padding(.top, 8)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(22)
+            .background(Color.hubBackground, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+            .padding(10)
+        }
+        .overlay(alignment: .topLeading) {
+            Button { dismiss() } label: {
+                Image(systemName: "chevron.left").font(.system(size: 17, weight: .bold))
+                    .frame(width: 46, height: 46).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .padding(16)
+        }
+        .fontDesign(.rounded)
+        .task {
+            address = await SafetyCenter.addressLine(for: CLLocation(latitude: stop.latitude, longitude: stop.longitude))
+        }
     }
 }
 
