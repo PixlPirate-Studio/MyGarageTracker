@@ -129,10 +129,10 @@ struct MapScreen: View {
                 HubTopBar(
                     groupName: currentGroup?.name ?? (app.isDemo ? "Rivera family" : "Everyone"),
                     groupAvatars: shownPeople.map(\.driver),
+                    subtitle: groupSubtitle,
                     switcherOpen: $switcherOpen,
                     openSettings: { present(.groupSettings) },
-                    addPerson: { present(app.hasFamily ? .addPerson : .groupSettings) },
-                    subtitle: groupSubtitle
+                    addPerson: { present(app.hasFamily ? .addPerson : .groupSettings) }
                 )
                 if switcherOpen {
                     GroupSwitcher(
