@@ -91,9 +91,9 @@ struct CostReportView: View {
             if let change = changeFromLastYear {
                 Label("\(change >= 0 ? "Up" : "Down") \(Int(abs(change * 100)))% on last year", systemImage: change >= 0 ? "arrow.up.right" : "arrow.down.right")
                     .font(.rounded(13, .bold))
-                    .foregroundStyle(change >= 0 ? .red : .green)
+                    .foregroundStyle(change >= 0 ? .red : Color.brand)
                     .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background((change >= 0 ? Color.red : .green).opacity(0.12), in: Capsule())
+                    .background((change >= 0 ? Color.red : Color.brand).opacity(0.12), in: Capsule())
             }
             Chart(spends) { spend in
                 BarMark(x: .value("Month", spend.date, unit: .month), y: .value("Spent", spend.amount * grow))
@@ -328,7 +328,7 @@ struct CostReportView: View {
         let next = shown.flatMap(\.currentDocuments).filter { ($0.endDate ?? .distantPast) >= Date() }.min { ($0.endDate ?? .distantFuture) < ($1.endDate ?? .distantFuture) }
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                Image(systemName: "calendar.badge.plus").foregroundStyle(.purple).frame(width: 40, height: 40).background(Color.purple.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+                Image(systemName: "calendar.badge.plus").foregroundStyle(Color.brandNavy).frame(width: 40, height: 40).background(Color.brandNavy.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Next 12 months").font(.rounded(13)).foregroundStyle(.secondary)
                     Text("Expected spend").font(.rounded(17, .bold))
@@ -340,7 +340,7 @@ struct CostReportView: View {
             if let next, let end = next.endDate {
                 Divider()
                 HStack(spacing: 12) {
-                    Image(systemName: CarDocument.symbol(next.kind)).foregroundStyle(.pink).frame(width: 40, height: 40).background(Color.pink.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+                    Image(systemName: CarDocument.symbol(next.kind)).foregroundStyle(Color.brandSky).frame(width: 40, height: 40).background(Color.brandSky.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Next renewal").font(.rounded(13)).foregroundStyle(.secondary)
                         Text(next.title).font(.rounded(17, .bold))

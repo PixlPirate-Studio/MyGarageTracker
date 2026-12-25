@@ -62,6 +62,7 @@ EVENT_SETTINGS_MAP = {
     "drive_completed": ("ntfy_enabled", "notify_drive_completed"),
     "flight_landed": ("ntfy_enabled", "notify_flights"),
     "pet_routine": ("ntfy_enabled", "notify_pet_routines"),
+    "inactivity_alert": ("ntfy_enabled", "notify_inactivity"),
 }
 
 # Priority mapping for different event types
@@ -86,6 +87,7 @@ EVENT_PRIORITY_MAP = {
     "drive_completed": "low",
     "flight_landed": "default",
     "pet_routine": "default",
+    "inactivity_alert": "high",
 }
 
 # Tags mapping for different event types (emoji names for ntfy)
@@ -110,6 +112,7 @@ EVENT_TAGS_MAP = {
     "drive_completed": ["car"],
     "flight_landed": ["airplane"],
     "pet_routine": ["dog"],
+    "inactivity_alert": ["zzz", "iphone"],
 }
 
 

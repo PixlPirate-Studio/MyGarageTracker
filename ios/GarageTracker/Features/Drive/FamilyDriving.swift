@@ -116,7 +116,7 @@ struct FamilyDrivingView: View {
                                         .font(.rounded(14)).foregroundStyle(.secondary)
                                     Text(person.riskyEvents == 0 ? "No risky moments" : "\(person.riskyEvents) risky \(person.riskyEvents == 1 ? "moment" : "moments")")
                                         .font(.rounded(13, .semibold))
-                                        .foregroundStyle(person.riskyEvents == 0 ? .green : .orange)
+                                        .foregroundStyle(person.riskyEvents == 0 ? Color.brand : Color.brandDeep)
                                 }
                                 Spacer()
                                 if let score = person.score {
@@ -170,7 +170,7 @@ struct ScoreRing: View {
         .accessibilityLabel("Score \(score) out of 100")
     }
 
-    private var color: Color { score >= 85 ? .green : score >= 70 ? .orange : .red }
+    private var color: Color { score >= 85 ? Color.brand : score >= 70 ? Color.brandDeep : .red }
 }
 
 struct TopSpeedExplainer: View {
@@ -402,7 +402,7 @@ struct PersonDrivingView: View {
                             HStack(spacing: 8) {
                                 Image(systemName: now < before ? "arrow.down.right" : now > before ? "arrow.up.right" : "arrow.right")
                                     .font(.system(size: 18, weight: .bold))
-                                    .foregroundStyle(metric == option ? (option == .drives ? Color.onStrong : .primary) : (now < before ? .green : now > before && option != .drives ? .red : .secondary))
+                                    .foregroundStyle(metric == option ? (option == .drives ? Color.onStrong : .primary) : (now < before ? Color.brand : now > before && option != .drives ? .red : .secondary))
                                 Text(option.text(weeks[selectedWeek])).font(.figure(30))
                             }
                         }
@@ -507,7 +507,7 @@ struct DriveSummaryCard: View {
                 Label(Format.distance(km: drive.distanceKm), systemImage: "road.lanes")
                 Label(Format.speed(kmh: drive.maxSpeedKmh), systemImage: "speedometer")
                 if drive.events > 0 {
-                    Label("\(drive.events)", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    Label("\(drive.events)", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.brandDeep)
                 }
             }
             .font(.rounded(14, .semibold))

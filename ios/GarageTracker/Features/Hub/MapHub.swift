@@ -514,7 +514,7 @@ private struct ItemsTab: View {
                     GTIcon(name: "item-\(item.icon)", symbol: item.symbol, size: 22)
                         .foregroundStyle(.white)
                         .frame(width: 52, height: 52)
-                        .background(Color.orange.gradient, in: Circle())
+                        .background(Color.brandDeep.gradient, in: Circle())
                 }
             }
             .buttonStyle(.plain)
@@ -581,7 +581,7 @@ private struct PlacesTab: View {
                                 .font(.system(size: 20, weight: .semibold))
                                 .foregroundStyle(.white)
                                 .frame(width: 52, height: 52)
-                                .background(Color.yellow.gradient, in: Circle())
+                                .background(Color.brandSky.gradient, in: Circle())
                         }
                     }
                     .buttonStyle(.plain)
@@ -613,7 +613,7 @@ struct PetAvatar: View {
     var body: some View {
         ServerImage(path: pet.photoUrl) {
             ZStack {
-                Circle().fill(Color.green.opacity(0.85).gradient)
+                Circle().fill(Color.brand.opacity(0.85).gradient)
                 GTIcon(name: "pet-\(pet.kind)", symbol: pet.symbol, size: size * 0.45)
                     .foregroundStyle(.white)
             }

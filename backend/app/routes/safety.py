@@ -646,6 +646,7 @@ FAMILY_SWITCHES = {
     "notify_drive_completed": False,
     "notify_flights": True,
     "notify_pet_routines": True,
+    "notify_inactivity": True,
     "nudges_enabled": True,
     "privacy_allow_pause": True,
     "privacy_allow_area": True,
@@ -665,6 +666,7 @@ class SafetySettings(BaseModel):
     notify_drive_completed: bool = False
     notify_flights: bool = True
     notify_pet_routines: bool = True
+    notify_inactivity: bool = True
     nudges_enabled: bool = True
     privacy_allow_pause: bool = True
     privacy_allow_area: bool = True
@@ -683,6 +685,7 @@ class SafetySettingsIn(BaseModel):
     notify_drive_completed: bool | None = None
     notify_flights: bool | None = None
     notify_pet_routines: bool | None = None
+    notify_inactivity: bool | None = None
     nudges_enabled: bool | None = None
     privacy_allow_pause: bool | None = None
     privacy_allow_area: bool | None = None

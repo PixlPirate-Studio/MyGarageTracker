@@ -57,7 +57,7 @@ struct ShopsView: View {
                     shop.favorite.toggle()
                     try? context.save()
                 } label: {
-                    Image(systemName: shop.favorite ? "star.fill" : "star").foregroundStyle(shop.favorite ? .yellow : .secondary).font(.title3)
+                    Image(systemName: shop.favorite ? "star.fill" : "star").foregroundStyle(shop.favorite ? Color.brandSky : .secondary).font(.title3)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(shop.favorite ? "Unfavorite" : "Favorite")
@@ -300,7 +300,7 @@ struct ReminderRow: View {
                 reminder.starred.toggle()
                 try? context.save()
             } label: {
-                Image(systemName: reminder.starred ? "star.fill" : "star").foregroundStyle(reminder.starred ? Color.yellow : .secondary)
+                Image(systemName: reminder.starred ? "star.fill" : "star").foregroundStyle(reminder.starred ? Color.brandSky : .secondary)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(reminder.starred ? "Unstar" : "Star")

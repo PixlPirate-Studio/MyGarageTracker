@@ -26,29 +26,29 @@ enum ServiceCatalog {
     }
 
     static let all: [Kind] = [
-        Kind(code: "engine_oil_filter", name: "Oil change", symbol: "drop.fill", color: .orange, everyMiles: 5000, everyMonths: 6, aliases: ["oil change", "oil and filter", "lube", "oil"]),
-        Kind(code: "tire_rotation", name: "Tire rotation", symbol: "arrow.triangle.2.circlepath", color: .yellow, everyMiles: 6000, everyMonths: 6, aliases: ["rotate", "tyre"]),
+        Kind(code: "engine_oil_filter", name: "Oil change", symbol: "drop.fill", color: Color.brandDeep, everyMiles: 5000, everyMonths: 6, aliases: ["oil change", "oil and filter", "lube", "oil"]),
+        Kind(code: "tire_rotation", name: "Tire rotation", symbol: "arrow.triangle.2.circlepath", color: Color.brandSky, everyMiles: 6000, everyMonths: 6, aliases: ["rotate", "tyre"]),
         Kind(code: "brake_pads", name: "Brakes", symbol: "exclamationmark.octagon.fill", color: .red, everyMiles: 40000, everyMonths: 0, aliases: ["pads", "rotors"]),
         Kind(code: "brake_inspection", name: "Brake inspection", symbol: "eye.fill", color: .red, everyMiles: 12000, everyMonths: 12),
-        Kind(code: "brake_fluid", name: "Brake fluid", symbol: "drop.triangle.fill", color: .pink, everyMiles: 30000, everyMonths: 24),
-        Kind(code: "air_filter", name: "Engine air filter", symbol: "aqi.medium", color: .cyan, everyMiles: 15000, everyMonths: 24, aliases: ["air filter"]),
-        Kind(code: "cabin_air_filter", name: "Cabin air filter", symbol: "wind", color: .mint, everyMiles: 15000, everyMonths: 12, aliases: ["cabin"]),
+        Kind(code: "brake_fluid", name: "Brake fluid", symbol: "drop.triangle.fill", color: Color.brandSky, everyMiles: 30000, everyMonths: 24),
+        Kind(code: "air_filter", name: "Engine air filter", symbol: "aqi.medium", color: Color.brandSky, everyMiles: 15000, everyMonths: 24, aliases: ["air filter"]),
+        Kind(code: "cabin_air_filter", name: "Cabin air filter", symbol: "wind", color: Color.brandSky, everyMiles: 15000, everyMonths: 12, aliases: ["cabin"]),
         Kind(code: "tire_replacement", name: "New tires", symbol: "circle.circle.fill", color: .gray, everyMiles: 50000, everyMonths: 72, aliases: ["tires", "tyres"]),
         Kind(code: "wheel_alignment", name: "Alignment", symbol: "arrow.left.and.right", color: .blue, everyMiles: 0, everyMonths: 24),
-        Kind(code: "battery", name: "Battery", symbol: "minus.plus.batteryblock.fill", color: .green, everyMiles: 0, everyMonths: 48),
-        Kind(code: "wiper_blades", name: "Wiper blades", symbol: "windshield.front.and.wiper", color: .teal, everyMiles: 0, everyMonths: 12, aliases: ["wipers"]),
-        Kind(code: "spark_plugs", name: "Spark plugs", symbol: "bolt.fill", color: .yellow, everyMiles: 60000, everyMonths: 0),
-        Kind(code: "coolant_service", name: "Coolant", symbol: "thermometer.snowflake", color: .cyan, everyMiles: 60000, everyMonths: 60, aliases: ["antifreeze"]),
-        Kind(code: "transmission_service", name: "Transmission fluid", symbol: "gearshape.2.fill", color: .purple, everyMiles: 60000, everyMonths: 0, aliases: ["cvt", "atf"]),
-        Kind(code: "power_steering_fluid", name: "Power steering fluid", symbol: "steeringwheel", color: .orange, everyMiles: 50000, everyMonths: 0),
-        Kind(code: "timing_belt", name: "Timing belt", symbol: "link", color: .brown, everyMiles: 90000, everyMonths: 0),
-        Kind(code: "drive_belt", name: "Drive belt", symbol: "link.circle.fill", color: .brown, everyMiles: 60000, everyMonths: 0, aliases: ["serpentine"]),
-        Kind(code: "differential_service", name: "Differential fluid", symbol: "circle.grid.cross.fill", color: .indigo, everyMiles: 30000, everyMonths: 0),
+        Kind(code: "battery", name: "Battery", symbol: "minus.plus.batteryblock.fill", color: Color.brand, everyMiles: 0, everyMonths: 48),
+        Kind(code: "wiper_blades", name: "Wiper blades", symbol: "windshield.front.and.wiper", color: Color.brandSky, everyMiles: 0, everyMonths: 12, aliases: ["wipers"]),
+        Kind(code: "spark_plugs", name: "Spark plugs", symbol: "bolt.fill", color: Color.brandSky, everyMiles: 60000, everyMonths: 0),
+        Kind(code: "coolant_service", name: "Coolant", symbol: "thermometer.snowflake", color: Color.brandSky, everyMiles: 60000, everyMonths: 60, aliases: ["antifreeze"]),
+        Kind(code: "transmission_service", name: "Transmission fluid", symbol: "gearshape.2.fill", color: Color.brandNavy, everyMiles: 60000, everyMonths: 0, aliases: ["cvt", "atf"]),
+        Kind(code: "power_steering_fluid", name: "Power steering fluid", symbol: "steeringwheel", color: Color.brandDeep, everyMiles: 50000, everyMonths: 0),
+        Kind(code: "timing_belt", name: "Timing belt", symbol: "link", color: Color.brandNavy, everyMiles: 90000, everyMonths: 0),
+        Kind(code: "drive_belt", name: "Drive belt", symbol: "link.circle.fill", color: Color.brandNavy, everyMiles: 60000, everyMonths: 0, aliases: ["serpentine"]),
+        Kind(code: "differential_service", name: "Differential fluid", symbol: "circle.grid.cross.fill", color: Color.brandNavy, everyMiles: 30000, everyMonths: 0),
         Kind(code: "hvac_service", name: "A/C service", symbol: "snowflake", color: .blue, everyMiles: 0, everyMonths: 0, aliases: ["air conditioning", "freon"]),
-        Kind(code: "state_inspection", name: "Inspection", symbol: "checkmark.seal.fill", color: .green, everyMiles: 0, everyMonths: 12, aliases: ["emissions", "smog"]),
-        Kind(code: "car_wash", name: "Car wash", symbol: "sparkles", color: .cyan, everyMiles: 0, everyMonths: 0, aliases: ["detail", "wash"]),
+        Kind(code: "state_inspection", name: "Inspection", symbol: "checkmark.seal.fill", color: Color.brand, everyMiles: 0, everyMonths: 12, aliases: ["emissions", "smog"]),
+        Kind(code: "car_wash", name: "Car wash", symbol: "sparkles", color: Color.brandSky, everyMiles: 0, everyMonths: 0, aliases: ["detail", "wash"]),
         Kind(code: "general_repair", name: "Repair", symbol: "wrench.and.screwdriver.fill", color: .gray, everyMiles: 0, everyMonths: 0, category: "repair", aliases: ["fix"]),
-        Kind(code: "modification", name: "Mod or upgrade", symbol: "wand.and.stars", color: .purple, everyMiles: 0, everyMonths: 0, category: "mod", aliases: ["mod", "upgrade", "accessory"]),
+        Kind(code: "modification", name: "Mod or upgrade", symbol: "wand.and.stars", color: Color.brandNavy, everyMiles: 0, everyMonths: 0, category: "mod", aliases: ["mod", "upgrade", "accessory"]),
         Kind(code: "other_service", name: "Other", symbol: "ellipsis.circle.fill", color: .secondary, everyMiles: 0, everyMonths: 0),
     ]
 
@@ -99,8 +99,8 @@ enum DueStatus: Int, Comparable {
     var color: Color {
         switch self {
         case .overdue: return .red
-        case .soon: return .orange
-        case .good: return .green
+        case .soon: return Color.brandDeep
+        case .good: return Color.brand
         case .off: return .secondary
         }
     }
@@ -273,11 +273,12 @@ struct Spend: Identifiable, Hashable {
         }
         var color: Color {
             switch self {
-            case .fuel: return Color(red: 0.36, green: 0.78, blue: 0.62)
-            case .service: return Color(red: 0.38, green: 0.62, blue: 0.95)
-            case .repair: return Color(red: 0.96, green: 0.62, blue: 0.30)
-            case .mods: return Color(red: 0.70, green: 0.52, blue: 0.95)
-            case .documents: return Color(red: 0.94, green: 0.45, blue: 0.58)
+            // Shades of blue, light to dark, so they still tell apart on a chart.
+            case .fuel: return Color(red: 0.50, green: 0.72, blue: 0.97)
+            case .service: return Color(red: 0.30, green: 0.52, blue: 0.90)
+            case .repair: return Color(red: 0.16, green: 0.36, blue: 0.75)
+            case .mods: return Color(red: 0.09, green: 0.22, blue: 0.50)
+            case .documents: return Color(red: 0.62, green: 0.80, blue: 0.98)
             }
         }
         var symbol: String {

@@ -66,7 +66,7 @@ struct PersonPanelContent: View {
                 HStack(spacing: 8) {
                     Text(headline).font(.sentient(24, .bold)).lineLimit(2)
                     if Date().timeIntervalSince(person.timestamp) < MapLabel.liveWindow {
-                        Circle().fill(.green).frame(width: 10, height: 10).accessibilityLabel("Live")
+                        Circle().fill(Color.brand).frame(width: 10, height: 10).accessibilityLabel("Live")
                     }
                 }
                 if let since = currentStop?.startedAt, !isDriving {

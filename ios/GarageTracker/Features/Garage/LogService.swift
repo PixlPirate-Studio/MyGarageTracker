@@ -287,7 +287,7 @@ struct ServiceEditView: View {
                 HStack(spacing: 14) {
                     Image(uiImage: image).resizable().scaledToFill().frame(width: 64, height: 84).clipShape(RoundedRectangle(cornerRadius: 10))
                     VStack(alignment: .leading, spacing: 8) {
-                        if let scanNote { Text(scanNote).font(.rounded(13)).foregroundStyle(.green) }
+                        if let scanNote { Text(scanNote).font(.rounded(13)).foregroundStyle(Color.brand) }
                         HStack {
                             Button("Scan again") { scanning = true }
                             Button("Remove", role: .destructive) { self.receipt = nil }
@@ -413,14 +413,14 @@ struct ServiceDetailView: View {
             VStack(spacing: 14) {
                 gauge
                 HStack(spacing: 12) {
-                    GarageTile(title: "Cost", value: entry.total.map(moneyShort) ?? "-", detail: entry.diy ? "Did it yourself" : "", symbol: "dollarsign.circle.fill", color: .yellow)
+                    GarageTile(title: "Cost", value: entry.total.map(moneyShort) ?? "-", detail: entry.diy ? "Did it yourself" : "", symbol: "dollarsign.circle.fill", color: Color.brandSky)
                     GarageTile(title: "Date", value: entry.date.formatted(.dateTime.month(.abbreviated).day()), detail: entry.date.formatted(.dateTime.year()), symbol: "calendar", color: .blue)
                 }
                 if let km = entry.odometerKm {
-                    infoRow("Odometer", Format.distance(km: km), "gauge.with.dots.needle.33percent", .teal)
+                    infoRow("Odometer", Format.distance(km: km), "gauge.with.dots.needle.33percent", Color.brandSky)
                 }
                 if !entry.shop.isEmpty || entry.diy {
-                    infoRow("Done by", entry.diy ? "You" : entry.shop, "person.fill", .orange)
+                    infoRow("Done by", entry.diy ? "You" : entry.shop, "person.fill", Color.brandDeep)
                 }
                 if let lat = entry.latitude, let lon = entry.longitude {
                     let spot = CLLocationCoordinate2D(latitude: lat, longitude: lon)
@@ -552,7 +552,7 @@ struct ServiceDetailView: View {
                     Text(entry.date.formatted(date: .abbreviated, time: .omitted)).font(.rounded(13)).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Image(systemName: "receipt").foregroundStyle(.orange)
+                Image(systemName: "receipt").foregroundStyle(Color.brandDeep)
             }
             ForEach(entry.lineItems.isEmpty ? [ServiceEntry.LineItem(name: entry.kind, unitPrice: entry.cost ?? 0)] : entry.lineItems) { item in
                 HStack(alignment: .top) {

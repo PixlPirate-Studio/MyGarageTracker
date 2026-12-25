@@ -264,7 +264,7 @@ struct MapScreen: View {
                                     .font(.system(size: 13, weight: .bold))
                                     .foregroundStyle(.white)
                                     .frame(width: 28, height: 28)
-                                    .background(Circle().fill(Color.yellow))
+                                    .background(Circle().fill(Color.brandSky))
                                     .overlay(Circle().stroke(.white, lineWidth: 2))
                                     .shadow(radius: 2)
                             }
@@ -308,7 +308,7 @@ struct MapScreen: View {
                                 .font(.system(size: 14, weight: .bold))
                                 .foregroundStyle(.white)
                                 .frame(width: 32, height: 32)
-                                .background(Circle().fill(Color.orange))
+                                .background(Circle().fill(Color.brandDeep))
                                 .overlay(Circle().stroke(.white, lineWidth: 2.5))
                                 .shadow(radius: 2)
                         }
@@ -367,7 +367,7 @@ struct MapScreen: View {
                     .foregroundStyle(.white)
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.orange, in: RoundedRectangle(cornerRadius: 16))
+                    .background(Color.brandDeep, in: RoundedRectangle(cornerRadius: 16))
             }
             .buttonStyle(.plain)
             .padding(.horizontal)

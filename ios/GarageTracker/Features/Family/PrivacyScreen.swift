@@ -55,7 +55,7 @@ struct PrivacyScreen: View {
         Section {
             if state.paused {
                 Label(untilText("Paused", state.pausedUntil), systemImage: "pause.circle.fill")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.brandDeep)
                 Button("Share my location again") { change("pause", 0) }
             } else if state.canPause {
                 Menu {

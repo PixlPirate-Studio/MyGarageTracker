@@ -69,7 +69,7 @@ struct LifeRing: View {
     private var ringColor: Color {
         switch status {
         case .overdue: return .red
-        case .soon: return .orange
+        case .soon: return Color.brandDeep
         case .off: return .secondary
         case .good: return kind.color
         }
@@ -84,10 +84,10 @@ struct StatusTag: View {
         Text(status.label.uppercased())
             .font(.rounded(11, .heavy))
             .tracking(0.6)
-            .foregroundStyle(status == .good ? Color.green : .white)
+            .foregroundStyle(status == .good ? Color.brand : .white)
             .padding(.horizontal, 9)
             .padding(.vertical, 4)
-            .background(status == .good ? Color.green.opacity(0.16) : status.color, in: Capsule())
+            .background(status == .good ? Color.brand.opacity(0.16) : status.color, in: Capsule())
     }
 }
 

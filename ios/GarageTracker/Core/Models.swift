@@ -616,6 +616,7 @@ struct FamilyAlertSettings: Codable, Hashable {
     var notifyDriveCompleted = false
     var notifyFlights = true
     var notifyPetRoutines = true
+    var notifyInactivity = true
     var nudgesEnabled = true
     var allowPause = true
     var allowArea = true
@@ -639,6 +640,7 @@ struct FamilyAlertSettings: Codable, Hashable {
         notifyDriveCompleted = try c.decodeIfPresent(Bool.self, forKey: .notifyDriveCompleted) ?? false
         notifyFlights = try c.decodeIfPresent(Bool.self, forKey: .notifyFlights) ?? true
         notifyPetRoutines = try c.decodeIfPresent(Bool.self, forKey: .notifyPetRoutines) ?? true
+        notifyInactivity = try c.decodeIfPresent(Bool.self, forKey: .notifyInactivity) ?? true
         nudgesEnabled = try c.decodeIfPresent(Bool.self, forKey: .nudgesEnabled) ?? true
         allowPause = try c.decodeIfPresent(Bool.self, forKey: .allowPause) ?? true
         allowArea = try c.decodeIfPresent(Bool.self, forKey: .allowArea) ?? true
@@ -657,6 +659,7 @@ struct FamilyAlertSettings: Codable, Hashable {
             "notify_drive_completed": notifyDriveCompleted,
             "notify_flights": notifyFlights,
             "notify_pet_routines": notifyPetRoutines,
+            "notify_inactivity": notifyInactivity,
             "nudges_enabled": nudgesEnabled,
             "privacy_allow_pause": allowPause,
             "privacy_allow_area": allowArea,
@@ -675,6 +678,7 @@ struct FamilyAlertSettings: Codable, Hashable {
         case notifyDriveCompleted = "notify_drive_completed"
         case notifyFlights = "notify_flights"
         case notifyPetRoutines = "notify_pet_routines"
+        case notifyInactivity = "notify_inactivity"
         case nudgesEnabled = "nudges_enabled"
         case allowPause = "privacy_allow_pause"
         case allowArea = "privacy_allow_area"

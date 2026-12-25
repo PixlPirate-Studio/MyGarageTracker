@@ -814,8 +814,9 @@ async def check_family_routines() -> None:
 
 
 async def check_family_weather() -> None:
-    """GarageTracker: severe weather warnings where people are (every 10 minutes)."""
-    from app.services.routine_service import check_weather
+    """GarageTracker: severe weather warnings where people are, and phones that
+    have gone quiet (every 10 minutes)."""
+    from app.services.routine_service import check_inactivity, check_weather
 
     async with AsyncSessionLocal() as db:
         await load_household_zone(db)
@@ -823,6 +824,10 @@ async def check_family_weather() -> None:
             await check_weather(db)
         except Exception:
             logger.exception("Weather check failed")
+        try:
+            await check_inactivity(db)
+        except Exception:
+            logger.exception("Inactivity check failed")
 
 
 def start_scheduler() -> None:

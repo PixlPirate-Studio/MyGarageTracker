@@ -530,8 +530,8 @@ struct AddItemFlow: View {
                                         Image(systemName: TrackedItem.symbol(for: option))
                                             .font(.system(size: 24, weight: .semibold))
                                             .frame(width: 58, height: 58)
-                                            .foregroundStyle(icon == option ? .white : Color.orange)
-                                            .background(icon == option ? Color.orange : Color.orange.opacity(0.14), in: Circle())
+                                            .foregroundStyle(icon == option ? .white : Color.brandDeep)
+                                            .background(icon == option ? Color.brandDeep : Color.brandDeep.opacity(0.14), in: Circle())
                                         Text(TrackedItem.label(for: option)).font(.rounded(13, .semibold))
                                     }
                                 }
@@ -707,8 +707,8 @@ struct TagPairing: View {
             Text("Press the button on the tag so it wakes up, and hold it near your phone. The closest ones are at the top.")
                 .font(.rounded(16)).foregroundStyle(.secondary)
             switch tags.state {
-            case .off: Label("Bluetooth is off. Turn it on in Control Center.", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-            case .unauthorized: Label("Bluetooth isn't allowed for GarageTracker. Turn it on in iPhone Settings.", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            case .off: Label("Bluetooth is off. Turn it on in Control Center.", systemImage: "exclamationmark.triangle").foregroundStyle(Color.brandDeep)
+            case .unauthorized: Label("Bluetooth isn't allowed for GarageTracker. Turn it on in iPhone Settings.", systemImage: "exclamationmark.triangle").foregroundStyle(Color.brandDeep)
             default: EmptyView()
             }
             if tags.found.isEmpty {
@@ -771,7 +771,7 @@ struct ItemDetailView: View {
                                 Image(systemName: current.symbol)
                                     .foregroundStyle(.white)
                                     .frame(width: 40, height: 40)
-                                    .background(Color.orange, in: Circle())
+                                    .background(Color.brandDeep, in: Circle())
                                     .overlay(Circle().stroke(.white, lineWidth: 3))
                             }
                         }
@@ -804,7 +804,7 @@ struct ItemDetailView: View {
                             .buttonStyle(.pill(.brand))
                             Text(tags.inRange.contains(tag) ? "In range" : "Out of range")
                                 .font(.rounded(14, .semibold))
-                                .foregroundStyle(tags.inRange.contains(tag) ? .green : .secondary)
+                                .foregroundStyle(tags.inRange.contains(tag) ? Color.brand : .secondary)
                                 .frame(width: 110)
                         }
                     }

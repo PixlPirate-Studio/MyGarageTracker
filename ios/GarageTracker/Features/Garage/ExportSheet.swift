@@ -13,7 +13,7 @@ struct ExportSheet: View {
     @State private var file: URL?
     @Namespace private var pill
 
-    private let accent = Color.orange
+    private let accent = Color.brandDeep
 
     private var serviceCount: Int { car.sortedServices.filter { $0.catalog.category != "mod" }.count }
     private var modCount: Int { car.sortedServices.filter { $0.catalog.category == "mod" }.count }
@@ -41,7 +41,7 @@ struct ExportSheet: View {
                     } label: {
                         Text(option.rawValue)
                             .font(.rounded(17, .bold))
-                            .foregroundStyle(format == option ? Color.black : .primary)
+                            .foregroundStyle(format == option ? Color.white : .primary)
                             .frame(maxWidth: .infinity, minHeight: 48)
                             .background {
                                 if format == option { Capsule().fill(accent).matchedGeometryEffect(id: "pill", in: pill) }
@@ -59,7 +59,7 @@ struct ExportSheet: View {
                 ShareLink(item: file) {
                     Label(format == .pdf ? "Export PDF" : "Export CSV", systemImage: "square.and.arrow.up")
                         .font(.rounded(18, .bold))
-                        .foregroundStyle(.black)
+                        .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, minHeight: 58)
                         .background(accent, in: Capsule())
                 }

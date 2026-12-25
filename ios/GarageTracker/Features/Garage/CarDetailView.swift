@@ -157,14 +157,14 @@ struct CarDetailView: View {
                 HStack {
                     Text("Economy").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
                     Spacer()
-                    Image(systemName: "leaf.fill").foregroundStyle(.green)
+                    Image(systemName: "leaf.fill").foregroundStyle(Color.brand)
                 }
                 if let avg = car.averageLPer100km {
                     BigNumber(value: Units.number(value(avg), digits: 1), unit: unit, size: 24)
                     if let last = points.last {
                         let better = Units.miles ? value(last.lPer100km) >= value(avg) : last.lPer100km <= avg
                         Label("Last \(Units.number(value(last.lPer100km), digits: 1))", systemImage: better ? "arrow.up.right" : "arrow.down.right")
-                            .font(.rounded(12, .bold)).foregroundStyle(better ? .green : .orange)
+                            .font(.rounded(12, .bold)).foregroundStyle(better ? Color.brand : Color.brandDeep)
                     }
                 } else {
                     Text("-").font(.rounded(24, .heavy))
@@ -184,13 +184,13 @@ struct CarDetailView: View {
                 HStack {
                     Text("Oil life").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
                     Spacer()
-                    Image(systemName: "drop.fill").foregroundStyle(.orange)
+                    Image(systemName: "drop.fill").foregroundStyle(Color.brandDeep)
                 }
                 Text(life.map { "\(Int(($0 * 100).rounded()))%" } ?? "-").font(.rounded(24, .heavy))
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.chip)
-                        Capsule().fill((life ?? 1) < 0.15 ? Color.red : .orange).frame(width: max(6, geo.size.width * (life ?? 0)))
+                        Capsule().fill((life ?? 1) < 0.15 ? Color.red : Color.brandDeep).frame(width: max(6, geo.size.width * (life ?? 0)))
                     }
                 }
                 .frame(height: 8)
@@ -292,19 +292,19 @@ struct CarDetailView: View {
         return LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
             NavigationLink { ServiceTimelineView(car: car) } label: {
                 GarageTile(title: "History", value: "\(car.sortedServices.count)", detail: car.sortedServices.count == 1 ? "record" : "records",
-                           symbol: "wrench.and.screwdriver.fill", color: .orange, badge: car.overdueCount)
+                           symbol: "wrench.and.screwdriver.fill", color: Color.brandDeep, badge: car.overdueCount)
             }
             NavigationLink { FuelLogView(carID: car.id) } label: {
                 GarageTile(title: "Fuel", value: "\(car.sortedFuelings.count)", detail: "fill-ups", symbol: "fuelpump.fill", color: Spend.Category.fuel.color)
             }
             NavigationLink { CostReportView(carID: car.id) } label: {
-                GarageTile(title: "Costs", value: moneyShort(spent), detail: "this year", symbol: "chart.bar.fill", color: .purple)
+                GarageTile(title: "Costs", value: moneyShort(spent), detail: "this year", symbol: "chart.bar.fill", color: Color.brandNavy)
             }
             NavigationLink { TripsListView(car: car) } label: {
                 GarageTile(title: "Trips", value: "\(car.sortedTrips.count)", detail: "drives", symbol: "road.lanes", color: .blue)
             }
             NavigationLink { ResaleReportView(car: car) } label: {
-                GarageTile(title: "Resale", value: "PDF", detail: "service report", symbol: "doc.richtext.fill", color: .teal)
+                GarageTile(title: "Resale", value: "PDF", detail: "service report", symbol: "doc.richtext.fill", color: Color.brandSky)
             }
             if recallsOn {
                 NavigationLink { List { RecallsSection(car: car) }.navigationTitle("Recalls") } label: {
@@ -324,22 +324,22 @@ struct CarDetailView: View {
                 HStack {
                     Text("Health").font(.rounded(20, .heavy))
                     Spacer()
-                    if live { Label("Live", systemImage: "dot.radiowaves.left.and.right").font(.rounded(13, .bold)).foregroundStyle(.green) }
+                    if live { Label("Live", systemImage: "dot.radiowaves.left.and.right").font(.rounded(13, .bold)).foregroundStyle(Color.brand) }
                 }
                 if let fuel = car.fuelLevelPct {
-                    gaugeRow("Fuel", "fuelpump.fill", fuel / 100, "\(Int(fuel))%", fuel < 20 ? .orange : .green)
+                    gaugeRow("Fuel", "fuelpump.fill", fuel / 100, "\(Int(fuel))%", fuel < 20 ? Color.important : Color.brand)
                 }
                 if let volts = car.batteryVolts {
                     HStack {
                         Label("Battery", systemImage: "minus.plus.batteryblock.fill")
                         Spacer()
-                        Text(String(format: "%.1f V", volts)).font(.rounded(16, .bold)).foregroundStyle(volts < 12.2 ? .orange : .primary)
+                        Text(String(format: "%.1f V", volts)).font(.rounded(16, .bold)).foregroundStyle(volts < 12.2 ? Color.important : .primary)
                     }
                     .font(.rounded(15, .semibold))
                 }
                 ForEach(car.troubleCodes.split(separator: ",").map(String.init), id: \.self) { code in
                     VStack(alignment: .leading, spacing: 2) {
-                        Label(code, systemImage: "engine.combustion.fill").font(.rounded(15, .bold)).foregroundStyle(.orange)
+                        Label(code, systemImage: "engine.combustion.fill").font(.rounded(15, .bold)).foregroundStyle(Color.important)
                         Text(TroubleCodeInfo.describe(code)).font(.rounded(13)).foregroundStyle(.secondary)
                     }
                 }
@@ -392,7 +392,7 @@ struct CarDetailView: View {
     @ViewBuilder private var serverCard: some View {
         if app.isConnected, let serverVIN = car.serverVIN {
             VStack(alignment: .leading, spacing: 10) {
-                Label("Synced with your family server", systemImage: "checkmark.icloud.fill").font(.rounded(16, .bold)).foregroundStyle(.green)
+                Label("Synced with your family server", systemImage: "checkmark.icloud.fill").font(.rounded(16, .bold)).foregroundStyle(Color.brand)
                 Text("Services and fill-ups logged here also show on the website, with its reminders and reports.")
                     .font(.rounded(13)).foregroundStyle(.secondary)
                 HStack {

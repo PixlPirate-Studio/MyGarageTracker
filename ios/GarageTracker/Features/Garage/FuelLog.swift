@@ -285,7 +285,7 @@ struct FuelCard: View {
                 Spacer(minLength: 0)
                 if let price = entry.pricePerLiter {
                     HStack(spacing: 2) {
-                        if let trend = priceTrend { Image(systemName: trend > 0 ? "arrow.up.right" : "arrow.down.right").foregroundStyle(trend > 0 ? .red : .green) }
+                        if let trend = priceTrend { Image(systemName: trend > 0 ? "arrow.up.right" : "arrow.down.right").foregroundStyle(trend > 0 ? .red : Color.brand) }
                         Text(Units.unitPrice(perLiter: price))
                     }
                     .font(.rounded(12, .semibold)).foregroundStyle(.secondary)
@@ -294,7 +294,7 @@ struct FuelCard: View {
             if let economy = entry.car?.economy(of: entry) {
                 HStack(spacing: 4) {
                     if let trend = economyTrend(economy) {
-                        Image(systemName: trend ? "arrow.up.right" : "arrow.down.right").foregroundStyle(trend ? .green : .red)
+                        Image(systemName: trend ? "arrow.up.right" : "arrow.down.right").foregroundStyle(trend ? Color.brand : .red)
                     }
                     Text("\(Units.number(economyValue(economy), digits: 1)) \(economyUnit)")
                 }
@@ -367,7 +367,7 @@ struct FuelEditView: View {
                             Text("Scan the receipt or the pump and the numbers fill in.").font(.rounded(14)).foregroundStyle(.secondary)
                             Button { scanning = true } label: { Label("Scan receipt", systemImage: "camera.fill") }
                                 .buttonStyle(.pill(.brand))
-                            if let scanNote { Text(scanNote).font(.rounded(13)).foregroundStyle(.green) }
+                            if let scanNote { Text(scanNote).font(.rounded(13)).foregroundStyle(Color.brand) }
                         }
                         .card()
                         .background(Color.brand.opacity(0.08).clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous)))
@@ -658,7 +658,7 @@ struct FuelDetailView: View {
                             + Text(Units.gallons ? " mpg" : Units.miles ? " mpg" : " L/100km").font(.rounded(17)).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        GTIcon(name: "tile-mpg", symbol: "leaf.fill", size: 28).foregroundStyle(.green)
+                        GTIcon(name: "tile-mpg", symbol: "leaf.fill", size: 28).foregroundStyle(Color.brand)
                     }
                     .card()
                 }

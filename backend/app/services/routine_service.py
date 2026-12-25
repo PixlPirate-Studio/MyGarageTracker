@@ -4,6 +4,8 @@
   "Sam isn't Home (curfew 10:00 PM)".
 - Severe weather: warnings from the US National Weather Service (free, no
   key) for where each family member is. Each warning is sent once per person.
+- Gone quiet: someone's phone that usually checks in hasn't for a long while
+  (dead battery, phone off, app removed). Sent once per quiet spell.
 """
 
 from __future__ import annotations
@@ -37,6 +39,9 @@ logger = logging.getLogger(__name__)
 CHECK_WINDOW_MIN = 60
 #: Only people seen this recently get weather warnings.
 WEATHER_RECENT = timedelta(hours=3)
+#: A phone silent this long, after checking in on each of the last few days.
+QUIET_AFTER = timedelta(hours=6)
+QUIET_HISTORY_DAYS = 3
 #: Warnings worth waking someone for.
 WEATHER_SEVERITIES = {"Extreme", "Severe"}
 NWS_URL = "https://api.weather.gov/alerts/active"
@@ -211,6 +216,69 @@ async def check_weather(db: AsyncSession, client: httpx.AsyncClient | None = Non
     old = utc_now().replace(tzinfo=None) - timedelta(days=14)
     for row in (await db.scalars(select(WeatherNotice).where(WeatherNotice.sent_at < old))).all():
         await db.delete(row)
+    await db.commit()
+    return len(messages)
+
+
+async def check_inactivity(db: AsyncSession, now: datetime | None = None) -> int:
+    """ "Sam's phone has been quiet for 7 hours": once per quiet spell."""
+    if not await SettingsService.get_bool(db, "notify_inactivity", True):
+        return 0
+    from app.services.person_tracking_service import PersonTrackingService
+    from app.services.privacy_service import sharing_states
+
+    now_utc = (now or utc_now()).replace(tzinfo=None)
+    people = PersonTrackingService(db)
+    active_ids = set((await db.scalars(select(User.id).where(User.is_active.is_(True)))).all())
+    sharing = await people.sharing_user_ids(active_ids)
+    # Someone who paused sharing chose to be quiet.
+    paused = {uid for uid, s in (await sharing_states(db, sharing)).items() if s.paused}
+    latest = await people.latest_points(sharing - paused)
+    messages: list[tuple[str, str]] = []
+    for uid, point in latest.items():
+        quiet = now_utc - point.timestamp
+        if quiet < QUIET_AFTER or quiet > timedelta(days=QUIET_HISTORY_DAYS):
+            continue
+        # Only for phones that normally check in every day.
+        usual = True
+        for days_back in range(1, QUIET_HISTORY_DAYS + 1):
+            day_end = point.timestamp - timedelta(days=days_back - 1)
+            day_start = day_end - timedelta(days=1)
+            seen = await db.scalar(
+                select(PersonPoint.id)
+                .where(
+                    PersonPoint.user_id == uid,
+                    PersonPoint.timestamp >= day_start,
+                    PersonPoint.timestamp < day_end,
+                )
+                .limit(1)
+            )
+            if seen is None:
+                usual = False
+                break
+        if not usual:
+            continue
+        notice_id = f"quiet:{uid}:{point.timestamp.isoformat()}"[:200]
+        if await db.get(WeatherNotice, (notice_id, uid)) is not None:
+            continue
+        db.add(WeatherNotice(alert_id=notice_id, user_id=uid))
+        user = await db.get(User, uid)
+        name = await shown_name(db, user) if user else "Someone"
+        hours = int(quiet.total_seconds() // 3600)
+        battery = point.battery_pct
+        why = (
+            f" Their battery was at {int(battery)}%, so it may have died."
+            if battery is not None and battery <= 15
+            else ""
+        )
+        messages.append(
+            (
+                f"{name}'s phone has gone quiet",
+                f"{name}'s phone hasn't checked in for {hours} hours.{why}",
+            )
+        )
+    if messages:
+        _dispatch_later(db, "inactivity_alert", messages, "inactivity alerts")
     await db.commit()
     return len(messages)
 

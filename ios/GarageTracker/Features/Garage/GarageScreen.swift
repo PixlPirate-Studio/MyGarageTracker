@@ -51,7 +51,7 @@ struct GarageScreen: View {
                     if !cars.isEmpty {
                         HStack(spacing: 10) {
                             shortcut("Fuel", "fuelpump.fill", Spend.Category.fuel.color, .fuel)
-                            shortcut("Shops", "wrench.and.screwdriver.fill", .orange, .shops)
+                            shortcut("Shops", "wrench.and.screwdriver.fill", Color.brandDeep, .shops)
                         }
                     }
 
@@ -354,7 +354,7 @@ struct CarCard: View {
                         if app.drive.activeCarID == car.id && app.drive.obd.state == .connected {
                             Label("Live", systemImage: "dot.radiowaves.left.and.right")
                                 .font(.rounded(12, .bold)).padding(.horizontal, 8).padding(.vertical, 4)
-                                .background(.green, in: Capsule()).foregroundStyle(.white)
+                                .background(Color.brand, in: Capsule()).foregroundStyle(.white)
                         }
                         if urgent != nil { StatusTag(status: status) }
                     }
@@ -403,7 +403,7 @@ struct CarCard: View {
                 }
                 if !car.troubleCodes.isEmpty {
                     Label("Check engine light: \(car.troubleCodes.replacingOccurrences(of: ",", with: ", "))", systemImage: "engine.combustion.fill")
-                        .font(.rounded(13, .bold)).foregroundStyle(.orange)
+                        .font(.rounded(13, .bold)).foregroundStyle(Color.brandDeep)
                 }
             }
             .padding(14)

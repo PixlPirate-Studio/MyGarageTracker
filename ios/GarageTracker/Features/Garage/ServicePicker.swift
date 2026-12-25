@@ -58,7 +58,7 @@ struct LogServiceSheet: View {
                         }
                     }
                     if search.isEmpty {
-                        tile(name: "Insurance or papers", symbol: "doc.text.fill", color: .indigo, custom: "doc-insurance") {
+                        tile(name: "Insurance or papers", symbol: "doc.text.fill", color: Color.brandNavy, custom: "doc-insurance") {
                             withAnimation { document = true; detent = .large }
                         }
                     }

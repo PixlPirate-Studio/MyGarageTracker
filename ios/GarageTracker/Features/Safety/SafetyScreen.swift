@@ -41,7 +41,7 @@ struct SafetyScreen: View {
                 if let mine = safety.lastSent, mine.resolvedAt == nil {
                     Section {
                         Button("I'm OK: cancel my alert") { Task { await safety.imOK() } }
-                            .foregroundStyle(.green)
+                            .foregroundStyle(Color.brand)
                     }
                 }
 
@@ -184,7 +184,7 @@ struct SafetyScreen: View {
                 Section {
                     if app.isConnected || app.isDemo {
                         Label(note == nil ? "Your family has been alerted" : "Family alert not sent", systemImage: note == nil ? "checkmark.circle.fill" : "xmark.circle")
-                            .foregroundStyle(note == nil ? .green : .orange)
+                            .foregroundStyle(note == nil ? Color.brand : Color.brandDeep)
                     }
                     if let note { Text(note).font(.footnote) }
                 }

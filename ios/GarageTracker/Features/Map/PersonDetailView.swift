@@ -190,7 +190,7 @@ struct PersonDetailView: View {
             Label(risky == 0 ? "No risky moments" : "\(risky) risky \(risky == 1 ? "moment" : "moments")",
                   systemImage: risky == 0 ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
                 .font(.rounded(15, .semibold))
-                .foregroundStyle(risky == 0 ? .green : .orange)
+                .foregroundStyle(risky == 0 ? Color.brand : Color.brandDeep)
         }
         .card()
     }
@@ -267,7 +267,7 @@ struct DrivingReportSection: View {
 
     private var scoreColor: Color {
         guard let score = report.score else { return .secondary }
-        return score >= 85 ? .green : score >= 70 ? .orange : .red
+        return score >= 85 ? Color.brand : score >= 70 ? Color.brandDeep : .red
     }
 
     private func minutes(_ seconds: Int) -> String {

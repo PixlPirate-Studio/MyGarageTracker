@@ -31,9 +31,9 @@ extension Color {
 
     // Driving event colors.
     static let eventSpeeding = Color(red: 0.95, green: 0.45, blue: 0.40)
-    static let eventPhone = Color(red: 0.36, green: 0.72, blue: 0.95)
-    static let eventAccel = Color(red: 0.75, green: 0.47, blue: 0.95)
-    static let eventBraking = Color(red: 0.96, green: 0.78, blue: 0.30)
+    static let eventPhone = Color(red: 0.50, green: 0.70, blue: 0.96)
+    static let eventAccel = Color(red: 0.12, green: 0.31, blue: 0.70)
+    static let eventBraking = Color(red: 0.09, green: 0.19, blue: 0.42)
 }
 
 struct CardModifier: ViewModifier {
@@ -168,7 +168,7 @@ struct BatteryChip: View {
     var body: some View {
         HStack(spacing: 3) {
             Image(systemName: symbol)
-                .foregroundStyle(percent <= 15 ? .red : percent <= 30 ? .orange : .green)
+                .foregroundStyle(percent <= 15 ? .red : percent <= 30 ? Color.brandDeep : Color.brand)
             Text("\(Int(percent))%")
         }
         .font(.rounded(12, .bold))

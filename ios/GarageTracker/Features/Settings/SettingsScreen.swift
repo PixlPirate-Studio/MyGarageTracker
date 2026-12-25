@@ -49,6 +49,7 @@ struct SettingsScreen: View {
                     }
                 }
             }
+            .settingsLook()
             .navigationTitle("Settings")
             .alert("Something went wrong", isPresented: errorShown) {
                 Button("OK", role: .cancel) {}

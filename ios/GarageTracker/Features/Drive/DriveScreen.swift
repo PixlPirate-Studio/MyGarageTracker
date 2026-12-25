@@ -123,7 +123,7 @@ struct DriveScreen: View {
             HStack(spacing: 12) {
                 Image(systemName: obd.state == .connected ? "dot.radiowaves.left.and.right" : "cable.connector")
                     .font(.title2)
-                    .foregroundStyle(obd.state == .connected ? .green : .secondary)
+                    .foregroundStyle(obd.state == .connected ? Color.brand : .secondary)
                     .frame(width: 36)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(obd.connectedName ?? (obd.rememberedID != nil ? "OBD2 dongle" : "No dongle yet"))
@@ -201,11 +201,11 @@ struct DriveScreen: View {
     @ViewBuilder private var codesSection: some View {
         Section {
             if obd.codes.isEmpty {
-                Label("No trouble codes", systemImage: "checkmark.seal.fill").foregroundStyle(.green)
+                Label("No trouble codes", systemImage: "checkmark.seal.fill").foregroundStyle(Color.brand)
             } else {
                 ForEach(obd.codes, id: \.self) { code in
                     VStack(alignment: .leading, spacing: 2) {
-                        Label(code, systemImage: "engine.combustion.fill").foregroundStyle(.orange).font(.headline)
+                        Label(code, systemImage: "engine.combustion.fill").foregroundStyle(Color.important).font(.headline)
                         Text(TroubleCodeInfo.describe(code)).font(.subheadline)
                     }
                     .padding(.vertical, 2)
@@ -298,7 +298,7 @@ struct DonglePairingView: View {
                                 VStack(alignment: .leading) {
                                     Text(device.name)
                                     if device.likely {
-                                        Text("Looks like an OBD2 dongle").font(.caption).foregroundStyle(.green)
+                                        Text("Looks like an OBD2 dongle").font(.caption).foregroundStyle(Color.brand)
                                     }
                                 }
                                 Spacer()
@@ -312,7 +312,7 @@ struct DonglePairingView: View {
                     Text("Plug the dongle in and turn the car on. Pick it here, not in iPhone Bluetooth settings. Classic Bluetooth dongles (most cheap ones) don't work with iPhones; you need one that says BLE or iOS.")
                 }
                 if case let .failed(message) = obd.state {
-                    Section { Text(message).foregroundStyle(.orange) }
+                    Section { Text(message).foregroundStyle(Color.brandDeep) }
                 }
             }
             .navigationTitle("Connect a dongle")
@@ -365,7 +365,7 @@ struct TripDetailView: View {
             if points.count >= 2 {
                 Map(initialPosition: .automatic) {
                     MapPolyline(coordinates: points).stroke(Color.brand, lineWidth: 5)
-                    if let first = points.first { Marker("Start", systemImage: "flag", coordinate: first).tint(.green) }
+                    if let first = points.first { Marker("Start", systemImage: "flag", coordinate: first).tint(Color.brand) }
                     if let last = points.last { Marker("End", systemImage: "flag.checkered", coordinate: last).tint(.red) }
                 }
                 .frame(height: 300)

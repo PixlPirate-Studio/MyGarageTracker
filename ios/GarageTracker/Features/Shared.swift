@@ -57,6 +57,13 @@ extension Color {
     }
 
     static let brand = Color.accentColor
+
+    // Our shades of blue, for icons and colored text. Red is kept for what's important.
+    static let brandDeep = Color(red: 0.12, green: 0.31, blue: 0.70)
+    static let brandNavy = Color(red: 0.09, green: 0.19, blue: 0.42)
+    static let brandSky = Color(red: 0.50, green: 0.70, blue: 0.96)
+    static let brandMist = Color(red: 0.86, green: 0.91, blue: 0.99)
+    static let important = Color.red
 }
 
 /// A photo from the signed-in server, with a placeholder while it loads.
@@ -88,7 +95,7 @@ struct PersonAvatar: View {
     var body: some View {
         ServerImage(path: driver.avatarUrl) {
             ZStack {
-                Circle().fill(Color(hex: driver.markerColor) ?? .indigo)
+                Circle().fill(Color(hex: driver.markerColor) ?? Color.brandNavy)
                 Text(driver.initials)
                     .font(.system(size: size * 0.4, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white)
@@ -164,7 +171,7 @@ struct DriverMapIcon: View {
             .accessibilityLabel(driver.name)
         } else if driver.markerStyle == "icon" {
             ZStack {
-                Circle().fill(Color(hex: driver.markerColor) ?? .indigo)
+                Circle().fill(Color(hex: driver.markerColor) ?? Color.brandNavy)
                 VehicleGlyph(type: driver.markerIcon == "auto" ? nil : driver.markerIcon)
                     .frame(width: size * 0.62, height: size * 0.62)
                     .foregroundStyle(.white)

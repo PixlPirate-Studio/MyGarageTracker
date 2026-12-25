@@ -123,7 +123,7 @@ struct MileageLogView: View {
     private func badge(_ purpose: String) -> Color {
         switch purpose {
         case "business": return .blue
-        case "personal": return .green
+        case "personal": return Color.brand
         default: return Color.secondary.opacity(0.2)
         }
     }

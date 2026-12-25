@@ -107,7 +107,7 @@ struct ConnectView: View {
             if let error {
                 Section {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.brandDeep)
                 }
             }
         }
@@ -197,7 +197,7 @@ struct PairConfirmView: View {
                 }
                 if let error {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.brandDeep)
                         .multilineTextAlignment(.center)
                 }
                 Spacer()

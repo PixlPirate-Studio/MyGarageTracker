@@ -86,7 +86,7 @@ struct DriveCard: View {
                             .background(Color.red.opacity(0.1), in: Capsule())
                         } else if drive.summary != nil {
                             Label("Smooth drive", systemImage: "checkmark.seal.fill")
-                                .font(.rounded(14, .bold)).foregroundStyle(.green)
+                                .font(.rounded(14, .bold)).foregroundStyle(Color.brand)
                         }
                     }
                 }

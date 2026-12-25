@@ -527,6 +527,12 @@ DEFAULT_SETTINGS: dict[str, SettingSeed] = {
         "description": "Send pet routine reminders, like walks and meals (GarageTracker)",
         "encrypted": False,
     },
+    "notify_inactivity": {
+        "value": "true",
+        "category": "notifications",
+        "description": "Notify when someone's phone stops checking in for hours (GarageTracker)",
+        "encrypted": False,
+    },
     "nudges_enabled": {
         "value": "true",
         "category": "general",

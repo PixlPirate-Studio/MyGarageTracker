@@ -198,7 +198,7 @@ struct ConnectedBanner: View {
             Spacer(minLength: 0)
         }
         .padding(14)
-        .background(.green.gradient, in: RoundedRectangle(cornerRadius: 18))
+        .background(Color.brand.gradient, in: RoundedRectangle(cornerRadius: 18))
         .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
         .padding(.horizontal)
         .padding(.top, 6)

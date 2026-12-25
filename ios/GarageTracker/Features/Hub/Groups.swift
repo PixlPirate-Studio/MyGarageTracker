@@ -441,6 +441,7 @@ struct GroupSettingsView: View {
                     Section { Text(error).foregroundStyle(.red) }
                 }
             }
+            .settingsLook()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .fontDesign(.rounded)
@@ -478,42 +479,66 @@ struct GroupSettingsView: View {
     }
 }
 
-/// Which alerts the family gets, one switch each.
+/// Which alerts the family gets, grouped on cards, one switch each.
 struct NotificationsSettingsView: View {
     @Environment(AppModel.self) private var app
     @State private var alerts: FamilyAlertSettings?
     @State private var error: String?
+    @AppStorage("ring.allowed") private var ringAllowed = true
 
     var body: some View {
-        List {
-            if alerts != nil {
-                Section {
-                    row(\.notifyPlaceAlerts, "Arriving and leaving places", "mappin.and.ellipse")
-                    row(\.notifyArrivalAlerts, "Running late (arrival rules)", "clock.badge.exclamationmark")
-                    row(\.notifySafetyAlerts, "SOS and crash alerts", "sos")
-                    row(\.notifyLowBattery, "Low phone battery", "battery.25percent")
-                    row(\.notifyDriveCompleted, "Finished drives", "car.fill")
-                    row(\.notifyFlights, "Flight landings", "airplane.arrival")
-                    row(\.notifyWeatherAlerts, "Severe weather near family", "cloud.bolt.rain.fill")
-                    row(\.notifyPetRoutines, "Pet reminders", "pawprint.fill")
-                    row(\.nudgesEnabled, "Nudges", "hand.wave.fill")
-                } footer: {
-                    Text("These are for the whole family server. Turn off a kind of alert here and nobody gets it.")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                if alerts != nil {
+                    SettingsCard(title: "Places") {
+                        row(\.notifyPlaceAlerts, "Arriving and leaving", "When someone gets to or leaves a saved place", "mappin.and.ellipse")
+                        divider
+                        row(\.notifyArrivalAlerts, "Place alerts", "When someone isn't somewhere by a set time, like school by 8:00", "clock.badge.exclamationmark")
+                    }
+                    SettingsCard(title: "Family") {
+                        row(\.notifySafetyAlerts, "SOS and crash alerts", "When someone needs help or may have crashed", "sos", tint: .important)
+                        divider
+                        row(\.notifyLowBattery, "Low battery", "When someone's phone battery is low", "battery.25percent")
+                        divider
+                        row(\.notifyInactivity, "Phone gone quiet", "When someone's phone stops checking in for hours", "moon.zzz.fill")
+                        divider
+                        row(\.notifyDriveCompleted, "Completed drives", "When someone finishes a drive", "car.fill")
+                        divider
+                        row(\.notifyWeatherAlerts, "Severe weather", "Warnings from the National Weather Service where your family is", "cloud.bolt.rain.fill")
+                        divider
+                        row(\.notifyFlights, "Flight landings", "When someone's flight lands", "airplane.arrival")
+                    }
+                    SettingsCard(title: "Pets and nudges") {
+                        row(\.notifyPetRoutines, "Pet reminders", "Walks, meals and medicine at their times", "pawprint.fill")
+                        divider
+                        row(\.nudgesEnabled, "Nudges", "Slow down, Love you, Pick me up and Be safe", "hand.wave.fill")
+                    }
+                } else {
+                    ProgressView().frame(maxWidth: .infinity).padding(40)
                 }
-            } else {
-                ProgressView()
+                SettingsCard(title: "This phone") {
+                    SettingSwitchRow(title: "Let family ring this phone", detail: "Plays a loud sound for 30 seconds so they can help you find it",
+                                     symbol: "bell.and.waves.left.and.right.fill", isOn: $ringAllowed)
+                }
+                Text("The family alerts are for your whole family server: turning one off turns it off for everyone.")
+                    .font(.rounded(13)).foregroundStyle(.secondary).padding(.horizontal, 8)
+                if let error {
+                    Text(error).font(.rounded(14, .semibold)).foregroundStyle(Color.important).padding(.horizontal, 8)
+                }
             }
-            if let error {
-                Section { Text(error).foregroundStyle(.red) }
-            }
+            .padding(20)
         }
+        .background(Color.hubBackground)
         .navigationTitle("Notifications")
+        .navigationBarTitleDisplayMode(.inline)
         .fontDesign(.rounded)
         .task { alerts = try? await app.alertSettings() }
     }
 
-    private func row(_ key: WritableKeyPath<FamilyAlertSettings, Bool>, _ title: String, _ symbol: String) -> some View {
-        Toggle(isOn: Binding(
+    private var divider: some View { Divider().padding(.leading, 74) }
+
+    private func row(_ key: WritableKeyPath<FamilyAlertSettings, Bool>, _ title: String, _ detail: String, _ symbol: String, tint: Color = .brand) -> some View {
+        SettingSwitchRow(title: title, detail: detail, symbol: symbol, tint: tint, isOn: Binding(
             get: { alerts?[keyPath: key] ?? true },
             set: { on in
                 guard var next = alerts else { return }
@@ -523,9 +548,7 @@ struct NotificationsSettingsView: View {
                     do { try await app.saveAlertSettings(next) } catch { self.error = errorText(error) }
                 }
             }
-        )) {
-            Label(title, systemImage: symbol)
-        }
+        ))
     }
 }
 
@@ -600,6 +623,7 @@ struct GroupManageView: View {
                 Button("Leave this group", role: .destructive) { confirmLeave = true }
             }
         }
+        .settingsLook()
         .navigationTitle("Group management")
         .fontDesign(.rounded)
         .task { members = (try? await app.members()) ?? [] }

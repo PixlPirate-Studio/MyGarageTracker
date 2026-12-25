@@ -56,7 +56,7 @@ struct VehicleCard: View {
                         symbol: vehicle.overdueMaintenanceCount > 0 ? "exclamationmark.triangle.fill" : "bell",
                         value: "\(vehicle.upcomingMaintenanceCount + vehicle.overdueMaintenanceCount)",
                         label: "Reminders",
-                        tint: vehicle.overdueMaintenanceCount > 0 ? .orange : .secondary
+                        tint: vehicle.overdueMaintenanceCount > 0 ? Color.brandDeep : .secondary
                     )
                 }
                 HStack {
@@ -82,7 +82,7 @@ struct VehicleCard: View {
 
     /// Green while that person is driving it right now.
     private func ringColor(_ driver: Driver) -> Color {
-        if let seen = driver.seenAt, Date().timeIntervalSince(seen) < 5 * 60 { return .green }
+        if let seen = driver.seenAt, Date().timeIntervalSince(seen) < 5 * 60 { return Color.brand }
         return .white
     }
 }
@@ -127,7 +127,7 @@ struct VehicleDetailView: View {
                     LabeledContent("Reminders coming up", value: "\(vehicle.upcomingMaintenanceCount)")
                     if vehicle.overdueMaintenanceCount > 0 {
                         LabeledContent("Overdue", value: "\(vehicle.overdueMaintenanceCount)")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Color.brandDeep)
                     }
                     if !vehicle.vin.hasPrefix("DEMO") {
                         LabeledContent("VIN", value: vehicle.vin)

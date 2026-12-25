@@ -124,7 +124,7 @@ struct AddVehicleFlow: View {
             }
             .accessibilityLabel(step == .type ? "Close" : "Back")
             Spacer()
-            ProgressRing(progress: progress, symbol: stepSymbol, tint: .orange)
+            ProgressRing(progress: progress, symbol: stepSymbol, tint: Color.brandDeep)
                 .frame(width: 66, height: 66)
             Spacer()
             if canSkip {
@@ -256,7 +256,7 @@ struct AddVehicleFlow: View {
                                         .frame(maxWidth: .infinity)
                                         .padding(.vertical, 16)
                                         .background(.white.opacity(make == brand.name ? 0.2 : 0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                                        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(make == brand.name ? Color.orange : .clear, lineWidth: 3))
+                                        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(make == brand.name ? Color.brandDeep : .clear, lineWidth: 3))
                                     }
                                     .buttonStyle(PressableStyle())
                                 }
@@ -272,7 +272,7 @@ struct AddVehicleFlow: View {
                     Button { vinSheet = true } label: { Label("Fill it in from the VIN", systemImage: "barcode.viewfinder") }
                 }
                 .font(.rounded(16, .semibold))
-                .foregroundStyle(.orange)
+                .foregroundStyle(Color.brandDeep)
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 30)
@@ -301,7 +301,7 @@ struct AddVehicleFlow: View {
                         .font(.sentient(26))
                         .multilineTextAlignment(.center)
                         .padding(.vertical, 14)
-                        .overlay(alignment: .bottom) { Rectangle().fill(.orange).frame(height: 3) }
+                        .overlay(alignment: .bottom) { Rectangle().fill(Color.brandDeep).frame(height: 3) }
                         .padding(.horizontal, 40)
                     Button("Continue") { go(.year) }
                         .buttonStyle(.pill(.strong))
@@ -323,7 +323,7 @@ struct AddVehicleFlow: View {
                                         HStack {
                                             Text(name).font(.rounded(19, .medium))
                                             Spacer()
-                                            if model == name { Image(systemName: "checkmark").foregroundStyle(.orange) }
+                                            if model == name { Image(systemName: "checkmark").foregroundStyle(Color.brandDeep) }
                                         }
                                         .foregroundStyle(.white)
                                         .padding(.vertical, 14)
@@ -338,7 +338,7 @@ struct AddVehicleFlow: View {
                             }
                         }
                         Button { typingModel = true } label: {
-                            Label("Not listed? Type it", systemImage: "keyboard").font(.rounded(16, .semibold)).foregroundStyle(.orange)
+                            Label("Not listed? Type it", systemImage: "keyboard").font(.rounded(16, .semibold)).foregroundStyle(Color.brandDeep)
                         }
                         .padding(.vertical, 18)
                     }
@@ -389,7 +389,7 @@ struct AddVehicleFlow: View {
             .frame(minWidth: 180)
             .padding(.top, 30)
             .padding(.bottom, 10)
-            .overlay(alignment: .bottom) { Capsule().fill(.orange).frame(height: 3) }
+            .overlay(alignment: .bottom) { Capsule().fill(Color.brandDeep).frame(height: 3) }
             Spacer(minLength: 20)
             Button("Continue") { go(.oil) }
                 .buttonStyle(.pill(.strong))
@@ -431,7 +431,7 @@ struct AddVehicleFlow: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 22)
                     .background(.white.opacity(selection.wrappedValue == option.0 ? 0.22 : 0.08), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(selection.wrappedValue == option.0 ? Color.orange : .clear, lineWidth: 2))
+                    .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(selection.wrappedValue == option.0 ? Color.brandDeep : .clear, lineWidth: 2))
                 }
                 .buttonStyle(PressableStyle())
             }
@@ -462,7 +462,7 @@ struct AddVehicleFlow: View {
                 .font(.sentient(28))
                 .multilineTextAlignment(.center)
                 .padding(.vertical, 12)
-                .overlay(alignment: .bottom) { Capsule().fill(.orange).frame(height: 3) }
+                .overlay(alignment: .bottom) { Capsule().fill(Color.brandDeep).frame(height: 3) }
                 .padding(.horizontal, 40)
             TextField("License plate (optional)", text: $plate)
                 .textInputAutocapitalization(.characters)
@@ -665,7 +665,7 @@ private struct TypeCard: View {
 struct ProgressRing: View {
     let progress: Double
     let symbol: String
-    var tint: Color = .orange
+    var tint: Color = Color.brandDeep
 
     var body: some View {
         ZStack {
@@ -827,7 +827,7 @@ struct LetterHeader: View {
     var body: some View {
         Text(letter)
             .font(.sentient(22, .bold))
-            .foregroundStyle(.orange)
+            .foregroundStyle(Color.brandDeep)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 6)
             .background(Color(hex: 0x0B0D12).opacity(0.85))
