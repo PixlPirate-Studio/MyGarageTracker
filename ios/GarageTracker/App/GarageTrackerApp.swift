@@ -87,7 +87,7 @@ struct RootView: View {
         .sensoryFeedback(.success, trigger: app.connectedMessage) { _, new in new != nil }
         // Someone in the family sent an SOS: full screen, over everything.
         .fullScreenCover(item: Binding(get: { app.safety.incomingSOS }, set: { if $0 == nil { app.safety.closeIncoming() } })) { event in
-            SOSIncomingView(event: event)
+            SOSIncomingView(event: event).environment(app)
         }
         // "Jared is safe": their SOS was cancelled.
         .overlay(alignment: .top) {

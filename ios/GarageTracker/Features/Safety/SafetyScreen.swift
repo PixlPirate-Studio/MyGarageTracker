@@ -174,9 +174,9 @@ struct SafetyScreen: View {
             .navigationTitle(app.isDemo ? "Safety (demo)" : "Safety")
             .refreshable { await safety.refresh() }
             .sheet(isPresented: $sentSheet) { afterSOS }
-            .fullScreenCover(isPresented: $sosOpen) { SOSFlowView() }
-            .fullScreenCover(isPresented: $practiceOpen) { SOSFlowView(practice: true) }
-            .fullScreenCover(item: $previewEvent) { event in SOSIncomingView(event: event, preview: true) }
+            .fullScreenCover(isPresented: $sosOpen) { SOSFlowView().environment(app) }
+            .fullScreenCover(isPresented: $practiceOpen) { SOSFlowView(practice: true).environment(app) }
+            .fullScreenCover(item: $previewEvent) { event in SOSIncomingView(event: event, preview: true).environment(app) }
             .sheet(isPresented: $pickingContact) {
                 ContactPicker { name, phone in safety.addContact(EmergencyContact(name: name, phone: phone)) }
                     .ignoresSafeArea()

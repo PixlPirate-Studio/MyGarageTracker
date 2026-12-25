@@ -58,6 +58,7 @@ struct SOSIncomingView: View {
                                     Circle().fill(Color.red.opacity(0.25)).frame(width: 60, height: 60)
                                     PersonAvatar(driver: Driver(userId: event.userId, name: event.name, avatarUrl: event.avatarUrl, markerColor: nil, seenAt: nil), size: 40, ring: .red)
                                 }
+                                .environment(app)
                             }
                         }
                         .frame(height: 220)

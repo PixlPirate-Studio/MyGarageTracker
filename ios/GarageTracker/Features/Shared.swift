@@ -68,7 +68,9 @@ extension Color {
 
 /// A photo from the signed-in server, with a placeholder while it loads.
 struct ServerImage<Placeholder: View>: View {
-    @Environment(AppModel.self) private var app
+    /// Optional on purpose: map pins and pop-up screens don't always pass the
+    /// app's data along, and a missing photo is better than a crash.
+    @Environment(AppModel.self) private var app: AppModel?
     let path: String?
     var contentMode: ContentMode = .fill
     @ViewBuilder var placeholder: () -> Placeholder
@@ -82,7 +84,7 @@ struct ServerImage<Placeholder: View>: View {
                 placeholder()
             }
         }
-        .task(id: path) { image = await app.image(path) }
+        .task(id: path) { image = await app?.image(path) }
     }
 }
 
