@@ -96,7 +96,7 @@ struct SafetySettingsView: View {
                 } header: {
                     Text("Emergency contacts")
                 } footer: {
-                    Text("People you can text your location to from an SOS, even without a family server.")
+                    Text("People you can text your location to from an SOS, even if they don't use GarageTracker.")
                 }
 
             }
@@ -157,7 +157,7 @@ struct SafetySettingsView: View {
         NavigationStack {
             List {
                 Section {
-                    if app.isConnected || app.isDemo {
+                    if app.hasFamily {
                         Label(note == nil ? "Your family has been alerted" : "Family alert not sent", systemImage: note == nil ? "checkmark.circle.fill" : "xmark.circle")
                             .foregroundStyle(note == nil ? Color.brand : Color.brandDeep)
                     }
@@ -239,26 +239,17 @@ struct SosFamilyPicker: View {
         .task { await load() }
     }
 
-    private struct Contacts: Decodable {
-        let userIds: [Int]
-        enum CodingKeys: String, CodingKey { case userIds = "user_ids" }
-    }
-
     private func load() async {
         defer { loaded = true }
         members = (try? await app.members()) ?? []
-        if app.isDemo { picked = Set(UserDefaults.standard.array(forKey: "sos.family.demo") as? [Int] ?? []); return }
-        guard let client = app.client else { return }
-        if let got: Contacts = try? await client.get("/api/safety/sos-contacts") { picked = Set(got.userIds) }
+        picked = Set(await app.alertPicks("safety"))
         sosFamilyCount = picked.count
     }
 
     private func save() async {
         sosFamilyCount = picked.count
-        if app.isDemo { UserDefaults.standard.set(Array(picked), forKey: "sos.family.demo"); return }
-        guard let client = app.client else { return }
         do {
-            let _: Contacts = try await client.send("PUT", "/api/safety/sos-contacts", body: ["user_ids": Array(picked).sorted()])
+            try await app.saveAlertPicks(Array(picked).sorted(), for: "safety")
             problem = nil
         } catch {
             problem = "Couldn't save that. Check your connection and try again."

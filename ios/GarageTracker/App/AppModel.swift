@@ -1,3 +1,4 @@
+import CloudKit
 import Foundation
 import CoreLocation
 import Observation
@@ -46,6 +47,8 @@ final class AppModel {
     let tracking = TrackingService()
     let drive = DriveService()
     let safety = SafetyCenter()
+    /// Family sharing through iCloud, used whenever there's no server.
+    @ObservationIgnored let cloud = CloudFamily()
 
     /// The garage on this phone, and a throwaway one for Demo mode.
     @ObservationIgnored let localStore = LocalStore.main()
@@ -53,8 +56,12 @@ final class AppModel {
 
     var store: ModelContainer { isDemo ? demoStore : localStore }
 
-    /// Signed in to a family server?
+    /// Signed in to your own server (optional)?
     var isConnected: Bool { client != nil }
+    /// Family features work: through iCloud, your own server, or the demo.
+    var hasFamily: Bool { true }
+    /// Sharing through iCloud (no server)?
+    var usesCloud: Bool { !isDemo && client == nil }
 
     @ObservationIgnored private let images = NSCache<NSString, UIImage>()
     private var defaults: UserDefaults { .standard }
@@ -84,6 +91,10 @@ final class AppModel {
         tracking.extraItems = { [weak self] in self?.drive.telemetryItems() ?? [] }
         safety.app = self
         drive.onPossibleCrash = { [weak self] spot in self?.safety.possibleCrash(at: spot) }
+        tracking.onLocation = { [weak self] location in
+            guard let self, self.usesCloud else { return }
+            Task { await self.cloud.publish(location, sharing: self.profile?.shareLocation ?? true) }
+        }
         drive.onTripSaved = { [weak self] trip in
             guard let self else { return }
             Task { await self.upload(trip) }
@@ -102,7 +113,7 @@ final class AppModel {
         configureTracking()
         drive.attach(localStore.mainContext, demo: false)
         phase = defaults.bool(forKey: Key.onboarded) ? .ready : .welcome
-        if isConnected { Task { await refresh() } }
+        Task { await refresh() }
     }
 
     /// "Get started": use the app on this phone, no server.
@@ -115,6 +126,7 @@ final class AppModel {
     }
 
     private func configureTracking() {
+        tracking.configureCloud(!isDemo)
         guard let serverURL, let identifier = Keychain.get(Key.trackerIdentifier) else {
             tracking.configure(ingestURL: nil, identifier: nil)
             return
@@ -350,7 +362,10 @@ final class AppModel {
             lastRefresh = Date()
             return
         }
-        guard let client else { return }
+        guard let client else {
+            await refreshCloud()
+            return
+        }
         do {
             async let liveCall: LiveResponse = client.get("/api/tracking/live")
             async let garageCall: Dashboard = client.get("/api/dashboard")
@@ -372,9 +387,57 @@ final class AppModel {
         }
     }
 
+    /// Load the family from iCloud.
+    private func refreshCloud() async {
+        await cloud.refresh()
+        let me = cloud.myNumber ?? 0
+        let sharing = defaults.object(forKey: "cloud.sharing") as? Bool ?? true
+        profile = Profile(userId: me, name: cloud.myName, avatarUrl: nil, shareLocation: sharing,
+                          markerStyle: defaults.string(forKey: MyLook.styleKey),
+                          markerIcon: defaults.string(forKey: MyLook.iconKey),
+                          markerColor: defaults.string(forKey: MyLook.colorKey),
+                          isAdmin: true)
+        live = LiveResponse(positions: [], serverTime: Date(), drivers: [:], people: cloud.people())
+        places = cloud.places()
+        lastRefresh = Date()
+        refreshError = cloud.lastError
+    }
+
+    /// Start a family (a first group) in iCloud.
+    func startFamily(named name: String, yourName: String) async throws {
+        let trimmed = yourName.trimmingCharacters(in: .whitespaces)
+        if !trimmed.isEmpty { cloud.myName = trimmed }
+        try await cloud.createGroup(named: name.isEmpty ? "Family" : name)
+        tracking.setEnabled(true)
+        await refresh()
+    }
+
+    /// Someone tapped an iCloud invite link to join a group.
+    func acceptInvite(_ metadata: CKShare.Metadata) {
+        Task {
+            if isDemo { leaveDemo() }
+            defaults.set(true, forKey: Key.onboarded)
+            do {
+                try await cloud.accept(metadata)
+                tracking.setEnabled(true)
+                connectedMessage = "You joined \(metadata.share[CKShare.SystemFieldKey.title] as? String ?? "the family")"
+                phase = .ready
+                await refresh()
+            } catch {
+                refreshError = CloudFamily.describe(error)
+            }
+        }
+    }
+
     func setSharing(_ on: Bool) async throws {
         if isDemo {
             profile?.shareLocation = on
+            return
+        }
+        if usesCloud {
+            defaults.set(on, forKey: "cloud.sharing")
+            profile?.shareLocation = on
+            if let spot = CLLocationManager().location { await cloud.publish(spot, force: true, sharing: on) }
             return
         }
         guard let client else { return }
@@ -401,6 +464,13 @@ final class AppModel {
 
     /// Send a finished drive's safety numbers to the family server.
     func upload(_ trip: Trip) async {
+        if usesCloud, !trip.uploaded, trip.end != nil {
+            let first = cloud.myName.split(separator: " ").first.map(String.init) ?? "Someone"
+            let distance = Units.miles ? String(format: "%.1f mi", trip.distanceKm / 1.609344) : String(format: "%.1f km", trip.distanceKm)
+            await cloud.sendAlert(kind: "drive", title: "\(first) finished a drive", body: "\(distance) · score \(trip.score)", category: "drives")
+            trip.uploaded = true
+            return
+        }
         guard let client, !isDemo, !trip.uploaded, let end = trip.end else { return }
         let iso = ISO8601DateFormatter()
         let body: [String: Any?] = [
@@ -513,6 +583,7 @@ final class AppModel {
             else if let i = places.firstIndex(where: { $0.id == place.id }) { places[i] = copy }
             return
         }
+        if usesCloud { try await cloud.savePlace(place); places = cloud.places(); return }
         let client = try requireClient()
         let body: [String: Any?] = [
             "name": place.name, "latitude": place.latitude, "longitude": place.longitude,
@@ -529,12 +600,14 @@ final class AppModel {
 
     func deletePlace(_ place: Place) async throws {
         if isDemo { places.removeAll { $0.id == place.id }; return }
+        if usesCloud { try await cloud.deletePlace(place); places = cloud.places(); return }
         try await requireClient().sendNoContent("DELETE", "/api/places/\(place.id)")
         await loadPlaces()
     }
 
     func members() async throws -> [FamilyMember] {
         if isDemo { return demoMembers }
+        if usesCloud { return cloud.members() }
         return try await requireClient().get("/api/app/members")
     }
 
@@ -547,13 +620,49 @@ final class AppModel {
             }
             return
         }
+        if usesCloud {
+            try await cloud.removeEverywhere(member.userId)
+            await refresh()
+            return
+        }
         try await requireClient().sendNoContent("DELETE", "/api/app/members/\(member.userId)")
         await refresh()
     }
 
+    // MARK: - Who gets mine
+
+    private struct PicksOut: Decodable { let picks: [String: [Int]] }
+
+    /// The people you picked to get one kind of your alerts (empty = everyone).
+    func alertPicks(_ category: String) async -> [Int] {
+        if isDemo { return AlertPicks.picks(for: "demo.\(category)") }
+        if let client, let got: PicksOut = try? await client.get("/api/alerts/recipients") {
+            let ids = got.picks[category] ?? []
+            AlertPicks.set(ids, for: category)
+            return ids
+        }
+        return AlertPicks.picks(for: category)
+    }
+
+    func saveAlertPicks(_ ids: [Int], for category: String) async throws {
+        if isDemo { AlertPicks.set(ids, for: "demo.\(category)"); return }
+        AlertPicks.set(ids, for: category)
+        if let client {
+            let _: PicksOut = try await client.send("PUT", "/api/alerts/recipients", body: ["picks": [category: ids]])
+        }
+    }
+
+    /// Which group a new invite is for (the one you're looking at).
+    var inviteGroup: Int?
+
     /// Invite someone new by name, or make a new join code for someone already in the family.
     func invite(name: String? = nil, userId: Int? = nil, role: String? = nil) async throws -> Invite {
         if isDemo { return Invite(userId: userId ?? 9, name: name ?? "Jordan Rivera", code: "DEMO2345", expiresIn: 172_800) }
+        if usesCloud {
+            // The link is an iCloud invite to your group; it works until you remove them.
+            let url = try await cloud.inviteLink(for: inviteGroup)
+            return Invite(userId: userId ?? 0, name: name ?? "them", code: url.absoluteString, expiresIn: 0)
+        }
         var body: [String: Any?] = [:]
         if let name { body["name"] = name }
         if let userId { body["user_id"] = userId }
@@ -563,6 +672,7 @@ final class AppModel {
 
     /// The link (and QR code) a family member opens to join.
     func inviteLink(_ invite: Invite) -> URL? {
+        if invite.code.hasPrefix("https://") { return URL(string: invite.code) }
         guard let server = isDemo ? URL(string: "https://garage.example.com") : serverURL else { return nil }
         var parts = URLComponents()
         parts.scheme = "garagetracker"
@@ -589,6 +699,15 @@ final class AppModel {
             demoCircles.append(made)
             return made
         }
+        if usesCloud {
+            if let id {
+                try await cloud.renameGroup(id, to: name)
+            } else {
+                let made = try await cloud.createGroup(named: name)
+                return cloud.circles().first { $0.id == made } ?? CircleInfo(id: made, name: name, members: [])
+            }
+            return cloud.circles().first { $0.id == id } ?? CircleInfo(id: id ?? 0, name: name, members: [])
+        }
         let client = try requireClient()
         var body: [String: Any?] = ["name": name]
         if let sharing { body["sharing"] = sharing }
@@ -600,6 +719,7 @@ final class AppModel {
     func leaveCircle(_ circle: CircleInfo) async throws {
         guard let me = profile?.userId else { return }
         if isDemo { demoCircles.removeAll { $0.id == circle.id }; return }
+        if usesCloud { try await cloud.deleteOrLeave(circle.id); return }
         let _: CircleInfo = try await requireClient().send("DELETE", "/api/circles/\(circle.id)/members/\(me)", body: [:])
     }
 
@@ -792,6 +912,12 @@ final class AppModel {
 
     func ring(_ userId: Int) async throws {
         if isDemo { return }
+        if usesCloud {
+            if let problem = await cloud.sendAlert(kind: "ring", title: "Ring", category: "ring", to: [userId]) {
+                throw CloudError(problem)
+            }
+            return
+        }
         let _: SafetyEvent = try await requireClient().send("POST", "/api/safety/ring", body: ["user_id": userId])
     }
 
@@ -817,6 +943,10 @@ final class AppModel {
             demoCircles[i] = CircleInfo(id: circle.id, name: circle.name, members: list)
             return demoCircles[i]
         }
+        if usesCloud {
+            try await cloud.setHidden(circle.id, person: member.userId, hidden: !inCircle)
+            return cloud.circles().first { $0.id == circle.id } ?? circle
+        }
         let client = try requireClient()
         if inCircle {
             return try await client.send("POST", "/api/circles/\(circle.id)/members", body: ["user_id": member.userId])
@@ -826,6 +956,7 @@ final class AppModel {
 
     func deleteCircle(_ circle: CircleInfo) async throws {
         if isDemo { demoCircles.removeAll { $0.id == circle.id }; return }
+        if usesCloud { try await cloud.deleteOrLeave(circle.id); return }
         try await requireClient().sendNoContent("DELETE", "/api/circles/\(circle.id)")
     }
 
@@ -942,7 +1073,7 @@ final class AppModel {
 
     func circles() async -> [CircleInfo] {
         if isDemo { return demoCircles }
-        guard let client else { return [] }
+        guard let client else { return cloud.circles() }
         return (try? await client.get("/api/circles")) ?? []
     }
 

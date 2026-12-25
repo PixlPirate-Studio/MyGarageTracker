@@ -63,15 +63,22 @@ enum ActivityNotifier {
     private static let seenKey = "activity.seen"
 
     static func check(_ app: AppModel) async {
-        guard let client = app.client, !app.isDemo, let me = app.profile?.userId else { return }
+        guard !app.isDemo, let me = app.profile?.userId else { return }
         let defaults = UserDefaults.standard
         let last = defaults.object(forKey: lastKey) as? Date
-        var path = "/api/activity"
-        if let last {
-            path += "?since=" + (ISO8601DateFormatter().string(from: last.addingTimeInterval(-120))
-                .addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")
+        let items: [ActivityItem]
+        if app.usesCloud {
+            items = app.cloud.activity(since: (last ?? Date()).addingTimeInterval(-120))
+        } else {
+            guard let client = app.client else { return }
+            var path = "/api/activity"
+            if let last {
+                path += "?since=" + (ISO8601DateFormatter().string(from: last.addingTimeInterval(-120))
+                    .addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")
+            }
+            guard let got: [ActivityItem] = try? await client.get(path) else { return }
+            items = got
         }
-        guard let items: [ActivityItem] = try? await client.get(path) else { return }
         var seen = Set(defaults.stringArray(forKey: seenKey) ?? [])
         // The first time, just remember what's there; don't replay old news.
         if last != nil {
@@ -134,7 +141,7 @@ struct MyNotificationsView: View {
                         Label("Family-wide alerts (admin)", systemImage: "person.3.sequence.fill")
                     }
                 } footer: {
-                    Text("Turns a kind of alert off for the whole family server, including the website and any notification services it sends to.")
+                    Text("Turns a kind of alert off for the whole family, including your website and smart home alerts.")
                 }
             }
         }
@@ -218,8 +225,9 @@ struct NotifyCategoryView: View {
                     Text("No one else is in this group yet.").foregroundStyle(.secondary)
                 }
             } header: {
-                Text(groupName)
+                Text("What I hear about")
             }
+            WhoGetsMineSection(category: category.id, members: members)
         }
         .settingsLook()
         .navigationTitle(category.title)
@@ -270,5 +278,60 @@ struct RingPermissionView: View {
         .settingsLook()
         .navigationTitle("Ring my phone")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+
+/// "Who gets mine": pick which people get this kind of your alerts.
+/// Nobody picked means everyone in your groups does.
+struct WhoGetsMineSection: View {
+    @Environment(AppModel.self) private var app
+    let category: String
+    let members: [FamilyMember]
+    @State private var picked: Set<Int> = []
+    @State private var problem: String?
+
+    private var others: [FamilyMember] { members.filter { !$0.isYou } }
+
+    var body: some View {
+        Section {
+            ForEach(others) { member in
+                Button {
+                    if picked.contains(member.userId) { picked.remove(member.userId) } else { picked.insert(member.userId) }
+                    Task { await save() }
+                } label: {
+                    HStack(spacing: 12) {
+                        PersonAvatar(driver: member.asDriver, size: 36)
+                        Text(member.name).font(.rounded(17, .semibold)).foregroundStyle(.primary)
+                        Spacer()
+                        Image(systemName: picked.isEmpty || picked.contains(member.userId) ? "checkmark.circle.fill" : "circle")
+                            .font(.title3)
+                            .foregroundStyle(picked.isEmpty ? Color.brand.opacity(0.45) : picked.contains(member.userId) ? Color.brand : Color.secondary)
+                    }
+                }
+            }
+            if others.isEmpty {
+                Text("Invite someone first.").foregroundStyle(.secondary)
+            }
+            if let problem {
+                Text(problem).foregroundStyle(Color.red)
+            }
+        } header: {
+            Text("Who gets mine")
+        } footer: {
+            Text(picked.isEmpty
+                 ? "Everyone in your groups gets these alerts about you. Tap people to send them only to those people."
+                 : "Only the checked people get these alerts about you.")
+        }
+        .task { picked = Set(await app.alertPicks(category)) }
+    }
+
+    private func save() async {
+        do {
+            try await app.saveAlertPicks(Array(picked).sorted(), for: category)
+            problem = nil
+        } catch {
+            problem = "Couldn't save that. Try again in a moment."
+        }
     }
 }

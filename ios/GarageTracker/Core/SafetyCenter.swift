@@ -190,9 +190,18 @@ final class SafetyCenter {
     func sendSOS(kind: String = "sos", location: CLLocation? = nil, message: String = "") async -> String? {
         let spot: CLLocation?
         if let location { spot = location } else { spot = await currentLocation() }
-        guard let app, let client = app.client, !app.isDemo else {
-            return app?.isDemo == true ? nil : "No family server connected: text your emergency contacts or call 911."
+        guard let app, !app.isDemo else { return nil }
+        if app.usesCloud {
+            let first = app.cloud.myName.split(separator: " ").first.map(String.init) ?? "Someone"
+            let title = kind == "crash" ? "\(first) may have been in a crash" : "\(first) needs help"
+            if let problem = await app.cloud.sendAlert(kind: kind, title: title, body: message, category: "safety", location: spot) {
+                return problem + " Text your emergency contacts or call 911."
+            }
+            await refresh()
+            lastSent = events.first { $0.userId == app.cloud.myNumber && $0.kind == kind }
+            return nil
         }
+        guard let client = app.client else { return "Text your emergency contacts or call 911." }
         do {
             let event: SafetyEvent = try await client.send(
                 "POST", "/api/safety/sos",
@@ -211,7 +220,16 @@ final class SafetyCenter {
 
     /// End your own SOS or crash alert.
     func imOK(_ event: SafetyEvent? = nil) async {
-        guard let target = event ?? lastSent, let client = app?.client else { return }
+        guard let target = event ?? lastSent, let app else { return }
+        if app.usesCloud {
+            await app.cloud.resolve(target.id)
+            let first = app.cloud.myName.split(separator: " ").first.map(String.init) ?? "Someone"
+            await app.cloud.sendAlert(kind: "checkin", title: "\(first) is safe", category: "safety")
+            lastSent = nil
+            await refresh()
+            return
+        }
+        guard let client = app.client else { return }
         let _: SafetyEvent? = try? await client.send("POST", "/api/safety/events/\(target.id)/ok", body: [:])
         lastSent = nil
         await refresh()
@@ -267,11 +285,14 @@ final class SafetyCenter {
             events = Self.demoEvents
             return
         }
-        guard let client = app.client else {
-            events = []
-            return
+        let fresh: [SafetyEvent]
+        if app.usesCloud {
+            fresh = app.cloud.safetyEvents(hours: 48)
+        } else {
+            guard let client = app.client,
+                  let got: [SafetyEvent] = try? await client.get("/api/safety/events?hours=48") else { return }
+            fresh = got
         }
-        guard let fresh: [SafetyEvent] = try? await client.get("/api/safety/events?hours=48") else { return }
         let myId = app.profile?.userId
         // A local notification for new urgent alerts about someone else.
         for event in fresh where event.isUrgent && event.userId != myId && !seen.contains(event.id) && !seen.isEmpty {

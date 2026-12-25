@@ -33,7 +33,7 @@ struct AddPersonFlow: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SheetHeader(title: invite == nil ? "Add a person" : "Invite code") { dismiss() }
+            SheetHeader(title: invite == nil ? "Add a person" : "Invite") { dismiss() }
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if let invite {
@@ -100,7 +100,7 @@ struct AddPersonFlow: View {
                 Text(error).foregroundStyle(.red).font(.footnote)
             }
             Button(action: makeCode) {
-                if working { ProgressView().tint(Color.onStrong) } else { Text("Get an invite code") }
+                if working { ProgressView().tint(Color.onStrong) } else { Text(app.usesCloud ? "Get an invite link" : "Get an invite code") }
             }
             .buttonStyle(.pill(.strong))
             .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || working)
@@ -110,7 +110,46 @@ struct AddPersonFlow: View {
         }
     }
 
-    private func codeStep(_ invite: Invite) -> some View {
+    @ViewBuilder private func codeStep(_ invite: Invite) -> some View {
+        if invite.code.hasPrefix("https://"), let link = URL(string: invite.code) {
+            linkStep(invite, link)
+        } else {
+            serverCodeStep(invite)
+        }
+    }
+
+    /// iCloud: one link they tap to join.
+    private func linkStep(_ invite: Invite, _ link: URL) -> some View {
+        let first = invite.name.split(separator: " ").first.map(String.init) ?? invite.name
+        return VStack(spacing: 18) {
+            Text("Send \(first) your invite")
+                .font(.hubTitle)
+                .multilineTextAlignment(.center)
+            ShareLink(item: link, message: Text("Join me on GarageTracker so we can see each other on the map. Tap this link on your iPhone.")) {
+                Label("Send the invite", systemImage: "square.and.arrow.up")
+            }
+            .buttonStyle(.pill(.strong))
+            Text("\(first) taps the link on their iPhone, and GarageTracker opens and adds them. The link keeps working until you remove them.")
+                .font(.rounded(15))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            if let qr = QRCode.image(for: link.absoluteString) {
+                Image(uiImage: qr)
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 180, height: 180)
+                    .padding(12)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 18))
+                    .accessibilityLabel("QR code to join, for scanning in person")
+                Text("Together? They can scan this with their iPhone's Camera.").font(.rounded(13)).foregroundStyle(.secondary)
+            }
+            Button("Done") { dismiss() }
+                .buttonStyle(.pill(.soft))
+        }
+    }
+
+    private func serverCodeStep(_ invite: Invite) -> some View {
         VStack(spacing: 18) {
             Text("Share this code with \(invite.name.split(separator: " ").first.map(String.init) ?? invite.name)")
                 .font(.hubTitle)
@@ -124,7 +163,7 @@ struct AddPersonFlow: View {
                 .background(Color.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                 .textSelection(.enabled)
                 .accessibilityLabel("Code \(invite.code.map(String.init).joined(separator: " "))")
-            Text("They install GarageTracker, tap \"I have a family server\" and enter it, or just tap the link you send. It works once, for \(invite.expiresIn / 3600) hours.")
+            Text("They install GarageTracker, tap \"Use my own server\" and enter it, or just tap the link you send. It works once, for \(invite.expiresIn / 3600) hours.")
                 .font(.rounded(15))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -349,7 +388,7 @@ struct FamilySettingsSections: View {
     @State private var showSOSIntro = false
     @AppStorage("map.placeSuggestions") private var placeSuggestions = true
 
-    private var connected: Bool { app.isConnected || app.isDemo }
+    private var connected: Bool { app.hasFamily }
 
     var body: some View {
                 Section {
@@ -490,7 +529,7 @@ struct NotificationsSettingsView: View {
                     SettingSwitchRow(title: "Let family ring this phone", detail: "Plays a loud sound for 30 seconds so they can help you find it",
                                      symbol: "bell.and.waves.left.and.right.fill", isOn: $ringAllowed)
                 }
-                Text("The family alerts are for your whole family server: turning one off turns it off for everyone.")
+                Text("These alerts are for your whole family: turning one off turns it off for everyone.")
                     .font(.rounded(13)).foregroundStyle(.secondary).padding(.horizontal, 8)
                 if let error {
                     Text(error).font(.rounded(14, .semibold)).foregroundStyle(Color.important).padding(.horizontal, 8)

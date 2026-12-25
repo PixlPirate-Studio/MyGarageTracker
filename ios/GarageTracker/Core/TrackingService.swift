@@ -38,6 +38,10 @@ final class TrackingService {
 
     /// Extra fields for each report, e.g. OBD2 numbers while the car is on.
     @ObservationIgnored var extraItems: (@MainActor () -> [URLQueryItem])?
+    /// Each useful new spot, for sharing through iCloud.
+    @ObservationIgnored var onLocation: (@MainActor (CLLocation) -> Void)?
+    /// Sharing through iCloud: no server address is needed.
+    private var viaCloud = false
 
     private let manager = CLLocationManager()
     private let proxy = LocationProxy()
@@ -85,8 +89,14 @@ final class TrackingService {
     func configure(ingestURL: URL?, identifier: String?) {
         self.ingestURL = ingestURL
         self.identifier = identifier
-        isConfigured = ingestURL != nil && identifier != nil
+        isConfigured = viaCloud || (ingestURL != nil && identifier != nil)
         if isConfigured && isEnabled { start() } else { stopUpdates() }
+    }
+
+    /// Share through iCloud (with or without a server too).
+    func configureCloud(_ on: Bool) {
+        viaCloud = on
+        configure(ingestURL: ingestURL, identifier: identifier)
     }
 
     func setEnabled(_ on: Bool) {
@@ -230,6 +240,11 @@ final class TrackingService {
             if meters < 25 && seconds < 300 { return }
         }
         lastQueued = location
+        onLocation?(location)
+        if ingestURL == nil {
+            lastSent = Date()
+            return
+        }
         let level = UIDevice.current.batteryLevel
         pending.append(
             TrackPoint(

@@ -339,7 +339,7 @@ struct MyLookSection: View {
         } footer: {
             Text(app.isConnected
                 ? "How you show up on the map. Your family sees it too. Vehicle photo and make show the vehicle you're driving, or the one picked here."
-                : "How you show up on the map. With a family server connected, your family sees it too.")
+                : "How you show up on the map, for you and your family.")
         }
         .onAppear {
             if color.hasPrefix("#"), let c = Color(hex: color) { custom = c }

@@ -33,6 +33,12 @@ targets:
       properties:
         com.apple.security.application-groups:
           - group.com.pixlpirate.garagetracker
+        # Family sharing through iCloud (no server needed).
+        com.apple.developer.icloud-container-identifiers:
+          - iCloud.com.pixlpirate.garagetracker
+        com.apple.developer.icloud-services:
+          - CloudKit
+        aps-environment: production
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.pixlpirate.garagetracker

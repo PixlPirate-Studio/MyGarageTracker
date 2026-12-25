@@ -116,7 +116,7 @@ struct GroupSwitcher: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            row(id: 0, name: "Everyone", subtitle: "All your family on this server", members: app.peopleOnMap.map(\.driver))
+            row(id: 0, name: "Everyone", subtitle: "Everyone in your groups", members: app.peopleOnMap.map(\.driver))
             ForEach(groups) { group in
                 Divider().padding(.leading, 20)
                 HStack(spacing: 0) {
@@ -456,7 +456,7 @@ private struct PeopleTab: View {
     var focus: (CLLocationCoordinate2D) -> Void
 
     var body: some View {
-        if !(app.isConnected || app.isDemo) {
+        if !app.hasFamily {
             VStack(alignment: .leading, spacing: 8) {
                 Label("See your family here", systemImage: "person.2.fill").font(.rounded(17, .bold))
                 Text("Your vehicles, drives, pets, items and places work on this phone by itself. To see each other on the map, connect your family server in Settings.")
@@ -485,7 +485,7 @@ private struct PeopleTab: View {
             }
             .buttonStyle(.plain)
         }
-        if app.isConnected || app.isDemo {
+        if app.hasFamily {
             HubAddRow(title: "Add a person", symbol: "person.badge.plus") { present(.addPerson) }
         }
     }
@@ -569,7 +569,7 @@ private struct PlacesTab: View {
     @AppStorage("map.placeSuggestions") private var showSuggestions = true
 
     var body: some View {
-        if app.isConnected || app.isDemo {
+        if app.hasFamily {
             ForEach(app.places) { place in
                 Button {
                     focus(place.coordinate)

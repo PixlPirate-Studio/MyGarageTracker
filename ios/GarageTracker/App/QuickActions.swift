@@ -1,3 +1,4 @@
+import CloudKit
 import UIKit
 
 // Press and hold the app icon: Add fuel, Log service, Add document, Add a
@@ -12,9 +13,38 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         options: UIScene.ConnectionOptions
     ) -> UISceneConfiguration {
         if let item = options.shortcutItem { QuickActions.pending = URL(string: item.type) }
+        if let share = options.cloudKitShareMetadata { CloudInvites.arrived(share) }
         let config = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
         config.delegateClass = QuickActionSceneDelegate.self
         return config
+    }
+
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        // iCloud tells the app when the family changes, so alerts arrive quickly.
+        application.registerForRemoteNotifications()
+        return true
+    }
+
+    func application(
+        _ application: UIApplication,
+        didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+        fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
+    ) {
+        NotificationCenter.default.post(name: CloudInvites.familyChanged, object: nil)
+        // Give the app a moment to fetch and show any alert.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { completionHandler(.newData) }
+    }
+}
+
+/// iCloud invite links and "the family changed" pings.
+enum CloudInvites {
+    static let accepted = Notification.Name("CloudInviteAccepted")
+    static let familyChanged = Notification.Name("CloudFamilyChanged")
+    nonisolated(unsafe) static var pending: CKShare.Metadata?
+
+    static func arrived(_ metadata: CKShare.Metadata) {
+        pending = metadata
+        NotificationCenter.default.post(name: accepted, object: nil)
     }
 }
 
@@ -27,6 +57,11 @@ final class QuickActionSceneDelegate: NSObject, UIWindowSceneDelegate {
         guard let url = URL(string: shortcutItem.type) else { return completionHandler(false) }
         QuickActions.pending = url
         completionHandler(true)
+    }
+
+    /// Someone tapped an iCloud invite to join a group.
+    func windowScene(_ windowScene: UIWindowScene, userDidAcceptCloudKitShareWith metadata: CKShare.Metadata) {
+        CloudInvites.arrived(metadata)
     }
 }
 

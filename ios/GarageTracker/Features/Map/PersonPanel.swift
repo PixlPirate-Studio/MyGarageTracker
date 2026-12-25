@@ -389,7 +389,7 @@ struct PersonActionBar: View {
                     chip(eta.map { "\(max(1, Int($0 / 60))) min" } ?? "Directions", "arrow.triangle.turn.up.right.diamond")
                 }
             }
-            if !isMe && (app.isConnected || app.isDemo) {
+            if !isMe && app.hasFamily {
                 Button {
                     Task {
                         try? await app.ring(person.driver.userId)

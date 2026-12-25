@@ -19,7 +19,7 @@ struct FamilyScreen: View {
     @State private var newCircle = false
     @State private var newCircleName = ""
 
-    private var hasFamily: Bool { app.isConnected || app.isDemo }
+    private var hasFamily: Bool { app.hasFamily }
 
     var body: some View {
         NavigationStack {
@@ -103,12 +103,12 @@ struct FamilyScreen: View {
             NavigationLink {
                 ConnectView()
             } label: {
-                Label("Connect a family server", systemImage: "server.rack")
+                Label("Use your own server", systemImage: "server.rack")
             }
         } header: {
             Text("Share with your family")
         } footer: {
-            Text("Right now, family sharing goes through a GarageTracker server (free, runs at home). Sharing through iCloud, with no server, is coming in an update.")
+            Text("Optional. Your family already shares through iCloud.")
         }
     }
 
@@ -133,7 +133,7 @@ struct FamilyScreen: View {
         } footer: {
             Text(app.isFamilyAdmin
                 ? "They install GarageTracker, then scan the invite's QR code or open its link. No password needed."
-                : "Ask whoever runs your family server to invite someone.")
+                : "Ask whoever made your group to invite someone.")
         }
     }
 
@@ -444,7 +444,7 @@ struct InviteCodeView: View {
                             .accessibilityLabel("QR code to join")
                         VStack(alignment: .leading, spacing: 10) {
                             step(1, "On their iPhone, install GarageTracker.")
-                            step(2, "Open it and tap \"I have a family server\", then \"Scan QR code\". Point it at this code.")
+                            step(2, invite.code.hasPrefix("https://") ? "Point their iPhone's Camera at this code and tap the link." : "Open it and tap \"Use my own server\", then \"Scan QR code\". Point it at this code.")
                             step(3, "Or send them the link, and they tap it on their iPhone.")
                         }
                         .padding(.horizontal)
@@ -455,12 +455,14 @@ struct InviteCodeView: View {
                         .buttonStyle(.borderedProminent)
                         .controlSize(.large)
                         .padding(.horizontal)
-                        Text("Code: \(invite.code)")
-                            .font(.footnote.monospaced())
-                            .foregroundStyle(.secondary)
-                        Text("Works once, for the next \(invite.expiresIn / 3600) hours.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                        if !invite.code.hasPrefix("https://") {
+                            Text("Code: \(invite.code)")
+                                .font(.footnote.monospaced())
+                                .foregroundStyle(.secondary)
+                            Text("Works once, for the next \(invite.expiresIn / 3600) hours.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
                 .padding(.vertical)

@@ -24,6 +24,23 @@ struct GarageTrackerApp: App {
                 }
                 .onChange(of: app.phase, initial: true) { _, phase in
                     if phase == .ready, let url = QuickActions.take() { app.open(url) }
+                    if phase != .starting, let invite = CloudInvites.pending {
+                        CloudInvites.pending = nil
+                        app.acceptInvite(invite)
+                    }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: CloudInvites.accepted)) { _ in
+                    if app.phase != .starting, let invite = CloudInvites.pending {
+                        CloudInvites.pending = nil
+                        app.acceptInvite(invite)
+                    }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: CloudInvites.familyChanged)) { _ in
+                    guard app.phase == .ready else { return }
+                    Task {
+                        await app.refresh()
+                        await ActivityNotifier.check(app)
+                    }
                 }
         }
     }
@@ -50,7 +67,7 @@ struct RootView: View {
         }
         // Keep the map and garage fresh while the app is on screen.
         .task(id: refreshKey) {
-            guard app.phase == .ready, scenePhase == .active, app.isConnected || app.isDemo else { return }
+            guard app.phase == .ready, scenePhase == .active, app.hasFamily else { return }
             while !Task.isCancelled {
                 await app.refresh()
                 await ActivityNotifier.check(app)

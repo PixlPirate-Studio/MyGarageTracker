@@ -99,7 +99,7 @@ struct CarEditView: View {
                     }
                 }
 
-                if app.isConnected || app.isDemo {
+                if app.hasFamily {
                     Section {
                         WhosePicker(userId: $personUserId, name: $personName)
                             .padding(.vertical, 6)

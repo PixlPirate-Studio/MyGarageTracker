@@ -138,7 +138,7 @@ struct MapScreen: View {
                     groupAvatars: shownPeople.map(\.driver),
                     switcherOpen: $switcherOpen,
                     openSettings: { present(.groupSettings) },
-                    addPerson: { present(app.isConnected || app.isDemo ? .addPerson : .groupSettings) }
+                    addPerson: { present(app.hasFamily ? .addPerson : .groupSettings) }
                 )
                 if switcherOpen {
                     GroupSwitcher(
@@ -201,7 +201,7 @@ struct MapScreen: View {
         .sheet(item: $sheet, onDismiss: reload) { which in
             sheetView(which)
         }
-        .task(id: app.isConnected || app.isDemo) { await reloadAsync() }
+        .task(id: app.hasFamily) { await reloadAsync() }
         // A widget asked to open someone.
         .onChange(of: app.route, initial: true) { _, _ in openRoutedPerson() }
         .onChange(of: app.live.people.count) { _, _ in openRoutedPerson() }
@@ -773,7 +773,7 @@ struct DroppedPinCard: View {
                 .accessibilityLabel("Close")
             }
             HStack(spacing: 12) {
-                if app.isConnected || app.isDemo {
+                if app.hasFamily {
                     Button {
                         save()
                     } label: {
@@ -793,7 +793,7 @@ struct DroppedPinCard: View {
                 .buttonStyle(.bordered)
             }
             .controlSize(.large)
-            if !(app.isConnected || app.isDemo) {
+            if !app.hasFamily {
                 Text("Connect a family server in Settings to save places and get arrive and leave alerts.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)

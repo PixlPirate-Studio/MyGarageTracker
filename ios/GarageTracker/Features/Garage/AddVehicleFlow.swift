@@ -485,7 +485,7 @@ struct AddVehicleFlow: View {
     }
 
     /// With a family server: whose vehicle it is.
-    private var hasFamily: Bool { app.isConnected || app.isDemo }
+    private var hasFamily: Bool { app.hasFamily }
 
     private var whosePage: some View {
         VStack(spacing: 22) {

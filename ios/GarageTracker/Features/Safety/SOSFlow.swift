@@ -24,7 +24,7 @@ struct SOSFlowView: View {
 
     private var safety: SafetyCenter { app.safety }
     private var family: [Driver] { app.peopleOnMap.map(\.driver).filter { $0.userId != app.profile?.userId } }
-    private var reach: Int { (app.isConnected || app.isDemo ? family.count : 0) + safety.contacts.count }
+    private var reach: Int { (app.hasFamily ? family.count : 0) + safety.contacts.count }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -96,11 +96,11 @@ struct SOSFlowView: View {
             .onAppear { withAnimation(.easeInOut(duration: 1.2).repeatForever()) { pulse = true } }
             Spacer()
             VStack(spacing: 10) {
-                if !family.isEmpty && (app.isConnected || app.isDemo) {
+                if !family.isEmpty && app.hasFamily {
                     AvatarStack(drivers: Array(family.prefix(5)), size: 44)
                 }
                 Text(reach == 0
-                     ? "Add emergency contacts or a family server so your SOS reaches someone. You can always call 911."
+                     ? "Invite your family or add emergency contacts so your SOS reaches someone. You can always call 911."
                      : "Your SOS will go to \(reach) \(reach == 1 ? "person" : "people")")
                     .font(.rounded(16)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     .padding(.horizontal, 30)

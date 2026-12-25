@@ -87,7 +87,7 @@ struct PersonDetailView: View {
 
     private var actions: some View {
         HStack(spacing: 10) {
-            if !isMe && (app.isConnected || app.isDemo) {
+            if !isMe && app.hasFamily {
                 actionButton(rang ? "Ringing" : "Ring phone", "speaker.wave.3.fill") {
                     Task {
                         do {
