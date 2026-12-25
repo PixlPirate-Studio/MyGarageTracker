@@ -35,11 +35,11 @@ struct GarageScreen: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    header
-                    if cars.isEmpty && (!app.isConnected || app.vehicles.isEmpty) {
-                        emptyState
-                    } else if !cars.isEmpty {
-                        summaryCard
+                    if cars.isEmpty {
+                        header.padding(.top, 54)
+                        if !app.isConnected || app.vehicles.isEmpty { emptyState }
+                    } else {
+                        fleetHero.padding(.horizontal, -16)
                     }
                     ForEach(cars) { car in
                         CarCard(car: car, path: $path) { code in
@@ -70,6 +70,7 @@ struct GarageScreen: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 30)
             }
+            .ignoresSafeArea(edges: .top)
             .background(Color.hubBackground)
             .refreshable { await app.refresh() }
             .toolbar(.hidden, for: .navigationBar)
@@ -142,6 +143,137 @@ struct GarageScreen: View {
                 Text(found.question)
             }
         }
+    }
+
+    /// A vehicle full width at the top, with the garage's name and buttons
+    /// over it and a glass card of totals for the whole fleet.
+    private var fleetHero: some View {
+        ZStack(alignment: .bottom) {
+            Group {
+                if let data = cars.first(where: { $0.photo != nil })?.photo, let image = UIImage(data: data) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else {
+                    LinearGradient(colors: [Color.brand.opacity(0.9), Color.navy], startPoint: .topLeading, endPoint: .bottomTrailing)
+                        .overlay(VehicleGlyph(type: cars.first?.vehicleType ?? "Car").frame(width: 220, height: 120)
+                            .foregroundStyle(.white.opacity(0.85)).offset(y: -50))
+                }
+            }
+            .frame(height: 440)
+            .frame(maxWidth: .infinity)
+            .clipped()
+            .overlay(LinearGradient(colors: [.black.opacity(0.35), .clear, .clear, Color.hubBackground.opacity(0.85), Color.hubBackground],
+                                    startPoint: .top, endPoint: .bottom))
+            .overlay(alignment: .top) { glassHeader.padding(.top, 56).padding(.horizontal, 16) }
+            fleetCard.padding(.horizontal, 16)
+        }
+    }
+
+    private var familyName: String {
+        app.isDemo ? "Rivera Family" : "Family"
+    }
+
+    private var glassHeader: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Family Garage").font(.rounded(17, .bold))
+                let count = cars.count + (app.isConnected ? serverOnly.count : 0)
+                Text("\(count) \(count == 1 ? "Vehicle" : "Vehicles") • \(familyName) Fleet").font(.rounded(12)).opacity(0.8)
+            }
+            .padding(.horizontal, 16).frame(height: 50)
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay(Capsule().stroke(.white.opacity(0.25), lineWidth: 1))
+            Spacer()
+            Button { path.append(Page.reminders) } label: {
+                Image(systemName: "bell")
+                    .font(.system(size: 17, weight: .semibold))
+                    .frame(width: 46, height: 46)
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay(Circle().stroke(.white.opacity(0.25), lineWidth: 1))
+                    .overlay(alignment: .topTrailing) {
+                        if overdue > 0 {
+                            Text("\(overdue)").font(.rounded(11, .bold)).foregroundStyle(.white)
+                                .frame(minWidth: 18, minHeight: 18).background(Color.red, in: Circle())
+                                .offset(x: 3, y: -3)
+                        }
+                    }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(overdue > 0 ? "Reminders, \(overdue) overdue" : "Reminders")
+            Button { adding = true } label: {
+                Label("Add", systemImage: "plus")
+                    .font(.rounded(16, .semibold))
+                    .padding(.horizontal, 16).frame(height: 46)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .overlay(Capsule().stroke(.white.opacity(0.25), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Add a vehicle")
+        }
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
+    }
+
+    /// "Rivera Family Fleet": combined miles, spent this year, and status chips.
+    private var fleetCard: some View {
+        let calendar = Calendar.current
+        let year = calendar.component(.year, from: Date())
+        let start = calendar.date(from: DateComponents(year: year, month: 1, day: 1)) ?? Date()
+        let all = CostBook.spends(cars)
+        let spent = all.filter { $0.date >= start }.reduce(0) { $0 + $1.amount }
+        let months = max(1.0, Date().timeIntervalSince(start) / (30.44 * 86400))
+        let bars: [Double] = (0..<8).reversed().map { back in
+            guard let month = calendar.date(byAdding: .month, value: -back, to: Date()),
+                  let range = calendar.dateInterval(of: .month, for: month) else { return 0 }
+            return all.filter { range.contains($0.date) }.reduce(0) { $0 + $1.amount }
+        }
+        let top = max(bars.max() ?? 1, 1)
+        let miles = cars.reduce(0) { $0 + $1.odometerKm }
+        let connected = cars.filter { app.drive.activeCarID == $0.id && app.drive.obd.state == .connected }.count
+        let attention = cars.filter { $0.status == .overdue }.count
+        return Button { path.append(Page.costs) } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("\(familyName) Fleet").font(.rounded(22, .bold))
+                Text("Total combined \(Units.distanceUnit == "mi" ? "miles" : "distance"): \(Units.number(Units.displayDistance(km: miles))) \(Units.distanceUnit)")
+                    .font(.rounded(13)).foregroundStyle(.secondary)
+                HStack(alignment: .lastTextBaseline, spacing: 6) {
+                    Text(moneyShort(spent)).font(.rounded(20, .bold))
+                    Text("Spent this year • Avg: \(moneyShort(spent / months)) / month").font(.rounded(13)).foregroundStyle(.secondary)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                    Spacer(minLength: 4)
+                    HStack(alignment: .bottom, spacing: 3) {
+                        ForEach(Array(bars.enumerated()), id: \.offset) { i, value in
+                            RoundedRectangle(cornerRadius: 2)
+                                .fill(i == 5 ? Color.brand : Color.primary.opacity(0.35))
+                                .frame(width: 6, height: max(5, value / top * 30))
+                        }
+                    }
+                    .frame(height: 30, alignment: .bottom)
+                }
+                HStack(spacing: 6) {
+                    pill(connected > 0 ? "\(connected) connected" : "None connected", symbol: "wifi")
+                    pill(attention == 0 ? "All good" : "\(attention) need attention", symbol: nil, alert: attention > 0)
+                    pill("Updated \(Date().formatted(date: .omitted, time: .shortened))", symbol: nil)
+                }
+            }
+            .foregroundStyle(.primary)
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(.white.opacity(0.2), lineWidth: 1))
+            .shadow(color: .black.opacity(0.15), radius: 10, y: 4)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func pill(_ text: String, symbol: String?, alert: Bool = false) -> some View {
+        HStack(spacing: 4) {
+            if let symbol { Image(systemName: symbol).font(.system(size: 11, weight: .semibold)) }
+            Text(text).lineLimit(1)
+        }
+        .font(.rounded(12))
+        .foregroundStyle(alert ? Color.red : .secondary)
+        .padding(.horizontal, 8).frame(height: 24)
+        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Color.primary.opacity(0.2), lineWidth: 1))
     }
 
     private var header: some View {
@@ -443,9 +575,9 @@ struct CarCard: View {
                 }
                 Button(action: fillUp) {
                     Label("Fill up", systemImage: "fuelpump.fill")
-                        .font(.rounded(13, .semibold)).foregroundStyle(Color.brandDeep)
+                        .font(.rounded(13, .semibold)).foregroundStyle(.white)
                         .frame(maxWidth: .infinity).frame(height: 39)
-                        .background(Color.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .background(Color.brand, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }
