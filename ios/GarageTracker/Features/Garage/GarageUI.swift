@@ -194,7 +194,7 @@ enum OdometerReader {
                 let request = VNRecognizeTextRequest()
                 request.recognitionLevel = .accurate
                 request.usesLanguageCorrection = false
-                try? VNImageRequestHandler(cgImage: cg, orientation: orientation(image.imageOrientation)).perform([request])
+                try? VNImageRequestHandler(cgImage: cg, orientation: OdometerReader.orientation(image.imageOrientation)).perform([request])
                 let found = (request.results ?? []).flatMap { $0.topCandidates(3).map(\.string) }
                 done.resume(returning: found)
             }
