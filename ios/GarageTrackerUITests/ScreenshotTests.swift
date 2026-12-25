@@ -26,7 +26,7 @@ final class ScreenshotTests: XCTestCase {
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
 
-        app.tabBars.buttons["Drive"].tap()
+        app.tabBars.buttons["Activity"].tap()
         pause(3)
         snap("4-drive")
 

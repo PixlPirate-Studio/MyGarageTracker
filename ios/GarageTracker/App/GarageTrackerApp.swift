@@ -190,7 +190,7 @@ struct MainTabs: View {
                     .tag(AppModel.Tab.garage)
             }
             DriveScreen()
-                .tabItem { Label { Text("Drive") } icon: { TabIcon(name: "tab-drive", symbol: "gauge.with.dots.needle.67percent") } }
+                .tabItem { Label { Text("Activity") } icon: { TabIcon(name: "tab-drive", symbol: "chart.bar.fill") } }
                 .tag(AppModel.Tab.drive)
         }
         .fontDesign(.rounded)
