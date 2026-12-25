@@ -212,8 +212,13 @@ struct AddVehicleFlow: View {
     private var typePage: some View {
         ScrollView {
             VStack(spacing: 14) {
-                question(Text("What are you adding?"))
-                    .padding(.top, 18).padding(.bottom, 6)
+                VStack(spacing: 6) {
+                    Text("Select Vehicle Type").font(.rounded(30, .heavy))
+                    Text("What kind of vehicle are you adding to your garage?").font(.rounded(16)).opacity(0.7)
+                }
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .padding(.top, 18).padding(.bottom, 6)
                 ForEach(VehicleCatalog.types.indices, id: \.self) { index in
                     let option = VehicleCatalog.types[index]
                     Button {
@@ -222,10 +227,16 @@ struct AddVehicleFlow: View {
                         model = ""
                         go(option.id == "Other" ? .model : .brand)
                     } label: {
-                        TypeCard(type: option, artOnRight: index.isMultiple(of: 2))
+                        TypeCard(type: option, artOnRight: true)
                     }
                     .buttonStyle(PressableStyle())
                 }
+                Label("You can add a nickname, color and license plate next.", systemImage: "lightbulb.fill")
+                    .font(.rounded(14))
+                    .foregroundStyle(.white.opacity(0.75))
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 30)
@@ -672,21 +683,21 @@ private struct TypeCard: View {
     let artOnRight: Bool
 
     var body: some View {
-        HStack {
-            if !artOnRight { VehicleTypeArt(type: type).frame(maxWidth: .infinity, alignment: .leading) }
-            VStack(alignment: artOnRight ? .leading : .trailing, spacing: 4) {
-                Text(type.title).font(.sentient(28, .bold))
-                Text(type.detail).font(.rounded(14)).opacity(0.7).multilineTextAlignment(artOnRight ? .leading : .trailing)
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(type.title).font(.rounded(26, .bold))
+                Text(type.detail).font(.rounded(15)).opacity(0.75).lineLimit(2)
             }
-            .frame(maxWidth: .infinity, alignment: artOnRight ? .leading : .trailing)
-            if artOnRight { VehicleTypeArt(type: type).frame(maxWidth: .infinity, alignment: .trailing) }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VehicleTypeArt(type: type).frame(width: 120, alignment: .trailing)
+            Image(systemName: "chevron.right").font(.system(size: 16, weight: .semibold)).opacity(0.6)
         }
         .foregroundStyle(.white)
-        .padding(20)
-        .frame(height: 124)
+        .padding(.horizontal, 20)
+        .frame(height: 108)
         .background(LinearGradient(colors: type.colors, startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(.white.opacity(0.08)))
+                    in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.15)))
     }
 }
 

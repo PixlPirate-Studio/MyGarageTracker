@@ -215,10 +215,25 @@ struct RemindersHubView: View {
                         .frame(maxWidth: .infinity).padding(.top, 30)
                 }
                 group("Overdue", overdue, .red)
-                group("Coming up", upcoming, Color.strong)
+                group("Coming up", upcoming, Color.brandDeep)
                 group("Turned off", off, .secondary)
                 if let first = shown.first {
-                    HubAddRow(title: "Add a reminder", symbol: "bell.badge") { adding = first }
+                    Button { adding = first } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: "bell.badge")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(Color.brand)
+                                .frame(width: 50, height: 50)
+                                .background(Color.brand.opacity(0.13), in: Circle())
+                            Text("Add a reminder").font(.rounded(18, .semibold)).foregroundStyle(Color.brandDeep)
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                        }
+                        .padding(14)
+                        .background(Color.card.opacity(0.6), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])).foregroundStyle(Color.secondary.opacity(0.4)))
+                    }
+                    .buttonStyle(.plain)
                 }
                 Text("Starred reminders show on the vehicle's page.").font(.rounded(13)).foregroundStyle(.secondary)
             }
@@ -228,6 +243,11 @@ struct RemindersHubView: View {
         .navigationTitle("Reminders")
         .navigationBarTitleDisplayMode(.inline)
         .fontDesign(.rounded)
+        .toolbar {
+            Button { adding = shown.first } label: { Image(systemName: "plus") }
+                .accessibilityLabel("Add a reminder")
+                .disabled(shown.isEmpty)
+        }
         .sheet(item: $editing) { item in
             if let car = item.car { ReminderEditView(car: car, item: item) }
         }
@@ -241,14 +261,15 @@ struct RemindersHubView: View {
     private func group(_ title: String, _ list: [Pair], _ color: Color) -> some View {
         if !list.isEmpty {
             VStack(spacing: 0) {
-                HStack {
-                    Text(title.uppercased()).font(.rounded(13, .heavy)).tracking(1)
+                HStack(spacing: 8) {
+                    if color == .red { Image(systemName: "bell.badge.fill").font(.system(size: 14, weight: .semibold)) }
+                    Text(color == .red ? title.uppercased() : title).font(.rounded(16, .bold)).tracking(color == .red ? 0.8 : 0)
                     Spacer()
-                    Text("\(list.count)").font(.rounded(14, .heavy))
+                    Text("\(list.count) \(list.count == 1 ? "item" : "items")").font(.rounded(15)).opacity(0.85)
                 }
-                .foregroundStyle(color == .secondary ? Color.primary : .white)
-                .padding(.horizontal, 16).padding(.vertical, 10)
-                .background(color == .secondary ? Color.chip : color)
+                .foregroundStyle(color == .secondary ? Color.primary : color == .red ? Color.red : .white)
+                .padding(.horizontal, 16).padding(.vertical, 13)
+                .background(color == .secondary ? Color.chip : color == .red ? Color.red.opacity(0.18) : Color(hex: 0x3A4658))
                 ForEach(list) { pair in
                     ReminderRow(car: pair.car, reminder: pair.reminder, showCar: carID == nil && cars.count > 1,
                                 edit: { editing = pair.reminder },
