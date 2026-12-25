@@ -776,22 +776,7 @@ final class AppModel {
         return setup
     }
 
-    // MARK: - Nudges and ringing
-
-    /// Nudges waiting to be shown on this phone (with their animation).
-    var incomingNudges: [Nudge] = []
-
-    func sendNudge(_ kind: String, to userId: Int) async throws {
-        if isDemo { return }
-        let _: Nudge = try await requireClient().send("POST", "/api/nudges", body: ["to_user_id": userId, "kind": kind])
-    }
-
-    func checkNudges() async {
-        guard let client, !isDemo else { return }
-        guard let waiting: [Nudge] = try? await client.get("/api/nudges/inbox"), !waiting.isEmpty else { return }
-        incomingNudges.append(contentsOf: waiting.filter { new in !incomingNudges.contains { $0.id == new.id } })
-        try? await client.sendNoContent("POST", "/api/nudges/seen", body: [:])
-    }
+    // MARK: - Ringing
 
     func ring(_ userId: Int) async throws {
         if isDemo { return }

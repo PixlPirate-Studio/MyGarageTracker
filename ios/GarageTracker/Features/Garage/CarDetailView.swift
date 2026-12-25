@@ -506,7 +506,7 @@ struct RecordRow: View {
 }
 
 
-/// The oil page: the last oil change with its life gauge, or a nudge to log one.
+/// The oil page: the last oil change with its life gauge, or a prompt to log one.
 struct OilLifeView: View {
     @Bindable var car: Car
     @State private var logging = false

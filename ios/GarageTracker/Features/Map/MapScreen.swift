@@ -29,11 +29,9 @@ struct MapScreen: View {
     @AppStorage("map.showItems") private var showItems = true
     @AppStorage("map.businesses") private var businesses = false
     @AppStorage("map.placeSuggestions") private var showSuggestions = true
-    @AppStorage(FeatureFlag.holidayFun.key) private var holidayFun = true
     @AppStorage("sos.introSeen") private var sosIntroSeen = false
 
     private var currentLook: MapLook { MapLook(rawValue: look) ?? .standard }
-    private var season: Season { holidayFun ? Season.current() : .none }
     private var currentGroup: CircleInfo? { circles.first { $0.id == circleId } }
 
     /// People on the map, narrowed to the chosen group.
@@ -66,11 +64,6 @@ struct MapScreen: View {
             }
             .ignoresSafeArea(edges: .top)
 
-            if season != .none {
-                SeasonalParticles(season: season)
-                    .ignoresSafeArea()
-            }
-
             // Bottom panel, with the floating buttons just above it.
             HubPanel(
                 tab: $tab,
@@ -86,18 +79,15 @@ struct MapScreen: View {
                 closeSelected: closeSelected
             ) {
                 if let person = selectedPerson {
-                    // Street view (where there is one) and nudges ride on top of their card.
+                    // Street view (where there is one) rides just above their card.
                     VStack(alignment: .leading, spacing: 10) {
                         if let streetView {
                             LookAroundPreview(initialScene: streetView, allowsNavigation: false, badgePosition: .bottomTrailing)
-                                .frame(width: 150, height: 104)
+                                .frame(width: 132, height: 92)
                                 .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                                 .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white, lineWidth: 3))
                                 .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
                                 .transition(.scale(scale: 0.6, anchor: .bottomLeading).combined(with: .opacity))
-                        }
-                        if FeatureFlag.nudges.isOn, person.driver.userId != app.profile?.userId, app.isConnected || app.isDemo {
-                            NudgeRow(person: person.driver)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

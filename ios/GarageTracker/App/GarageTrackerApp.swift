@@ -53,7 +53,6 @@ struct RootView: View {
             guard app.phase == .ready, scenePhase == .active, app.isConnected || app.isDemo else { return }
             while !Task.isCancelled {
                 await app.refresh()
-                if FeatureFlag.nudges.isOn { await app.checkNudges() }
                 WidgetWriter.update(app)
                 try? await Task.sleep(for: .seconds(app.isDemo ? 3 : 15))
             }
@@ -108,9 +107,6 @@ struct RootView: View {
             }
         }
         .animation(.spring(duration: 0.4), value: app.safety.safeNow)
-        // Nudges from family, with their little animation.
-        .overlay { IncomingNudges() }
-        .animation(.easeInOut, value: app.incomingNudges.first?.id)
         // Someone is ringing this phone to find it.
         .overlay(alignment: .top) {
             if let who = app.safety.ringingFrom {

@@ -131,8 +131,9 @@ struct DrivePlaybackView: View {
     private var now: (coordinate: CLLocationCoordinate2D, time: Date, speed: Double?, index: Int) {
         let time = drive.start.addingTimeInterval(duration * progress)
         let pts = drive.points
+        guard let firstPoint = pts.first, let lastPoint = pts.last else { return (drive.from, time, nil, 0) }
         guard let next = pts.firstIndex(where: { ($0.timestamp ?? drive.end) >= time }), next > 0 else {
-            let p = progress <= 0 ? pts.first! : pts.last!
+            let p = progress <= 0 ? firstPoint : lastPoint
             return (p.coordinate, time, p.speedKmh, progress <= 0 ? 0 : pts.count - 1)
         }
         let a = pts[next - 1], b = pts[next]

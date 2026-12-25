@@ -346,8 +346,6 @@ struct GroupSettingsView: View {
     @State private var showAddPerson = false
     @State private var showSOSIntro = false
     @AppStorage("map.placeSuggestions") private var placeSuggestions = true
-    @AppStorage(FeatureFlag.holidayFun.key) private var holidayFun = true
-    @AppStorage(FeatureFlag.nudges.key) private var nudgesOn = true
 
     private var connected: Bool { app.isConnected || app.isDemo }
 
@@ -406,12 +404,6 @@ struct GroupSettingsView: View {
                     }
                     Toggle(isOn: $placeSuggestions) {
                         Label("Place suggestions", systemImage: "star.fill")
-                    }
-                    Toggle(isOn: $holidayFun) {
-                        Label("Holiday fun", systemImage: "snowflake")
-                    }
-                    Toggle(isOn: $nudgesOn) {
-                        Label("Nudges", systemImage: "hand.wave.fill")
                     }
                     Button {
                         showSOSIntro = true
@@ -508,10 +500,8 @@ struct NotificationsSettingsView: View {
                         divider
                         row(\.notifyFlights, "Flight landings", "When someone's flight lands", "airplane.arrival")
                     }
-                    SettingsCard(title: "Pets and nudges") {
+                    SettingsCard(title: "Pets") {
                         row(\.notifyPetRoutines, "Pet reminders", "Walks, meals and medicine at their times", "pawprint.fill")
-                        divider
-                        row(\.nudgesEnabled, "Nudges", "Slow down, Love you, Pick me up and Be safe", "hand.wave.fill")
                     }
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(40)

@@ -2,7 +2,7 @@ import MapKit
 import SwiftUI
 
 /// One family member: where they are, their day, their driving, and a few
-/// things you can do (ring their phone, a no-show alert, a nudge).
+/// things you can do (ring their phone, a place alert).
 struct PersonDetailView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -11,7 +11,6 @@ struct PersonDetailView: View {
     @State private var address: String?
     @State private var stops: [HistoryDay.Stop] = []
     @AppStorage(FeatureFlag.timeline.key) private var showTimeline = true
-    @AppStorage(FeatureFlag.nudges.key) private var nudgesOn = true
     @State private var route: [CLLocationCoordinate2D] = []
     @State private var report: DrivingReport?
     @State private var rang = false
@@ -28,12 +27,6 @@ struct PersonDetailView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     header
                     actions
-                    if nudgesOn && !isMe && (app.isConnected || app.isDemo) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Send a nudge").font(.rounded(15, .bold)).foregroundStyle(.secondary)
-                            NudgeRow(person: person.driver)
-                        }
-                    }
                     if let note {
                         Text(note).font(.rounded(14)).foregroundStyle(.secondary)
                     }

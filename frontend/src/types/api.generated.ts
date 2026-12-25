@@ -3868,60 +3868,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/nudges": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Send Nudge */
-        post: operations["send_nudge_api_nudges_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/nudges/inbox": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * My Nudges
-         * @description Nudges sent to you that you haven't seen yet (newest last).
-         */
-        get: operations["my_nudges_api_nudges_inbox_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/nudges/seen": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Nudges Seen */
-        post: operations["nudges_seen_api_nudges_seen_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/pets": {
         parameters: {
             query?: never;
@@ -16556,33 +16502,6 @@ export interface components {
             /** Title */
             title?: string | null;
         };
-        /** NudgeIn */
-        NudgeIn: {
-            /** Kind */
-            kind: string;
-            /** To User Id */
-            to_user_id: number;
-        };
-        /** NudgeOut */
-        NudgeOut: {
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** From Avatar Url */
-            from_avatar_url?: string | null;
-            /** From Name */
-            from_name: string;
-            /** From User Id */
-            from_user_id: number;
-            /** Id */
-            id: number;
-            /** Kind */
-            kind: string;
-            /** To User Id */
-            to_user_id: number;
-        };
         /**
          * OCRStatusResponse
          * @description Schema for OCR status response.
@@ -18751,11 +18670,6 @@ export interface components {
              */
             notify_weather_alerts: boolean;
             /**
-             * Nudges Enabled
-             * @default true
-             */
-            nudges_enabled: boolean;
-            /**
              * Privacy Allow Area
              * @default true
              */
@@ -18801,8 +18715,6 @@ export interface components {
             notify_safety_alerts: boolean;
             /** Notify Weather Alerts */
             notify_weather_alerts?: boolean | null;
-            /** Nudges Enabled */
-            nudges_enabled?: boolean | null;
             /** Privacy Allow Area */
             privacy_allow_area?: boolean | null;
             /** Privacy Allow Pause */
@@ -31234,77 +31146,6 @@ export interface operations {
                         [key: string]: unknown;
                     };
                 };
-            };
-        };
-    };
-    send_nudge_api_nudges_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NudgeIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NudgeOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    my_nudges_api_nudges_inbox_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NudgeOut"][];
-                };
-            };
-        };
-    };
-    nudges_seen_api_nudges_seen_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };

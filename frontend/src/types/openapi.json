@@ -17682,75 +17682,6 @@
         "title": "NoteUpdate",
         "type": "object"
       },
-      "NudgeIn": {
-        "properties": {
-          "kind": {
-            "pattern": "^(love|hug|thumbs_up|drive_safe|come_home|proud|miss_you|snowball|pumpkin|fireworks|flowers|slow_down|pick_me_up|be_safe|on_my_way)$",
-            "title": "Kind",
-            "type": "string"
-          },
-          "to_user_id": {
-            "title": "To User Id",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "to_user_id",
-          "kind"
-        ],
-        "title": "NudgeIn",
-        "type": "object"
-      },
-      "NudgeOut": {
-        "properties": {
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "from_avatar_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "From Avatar Url"
-          },
-          "from_name": {
-            "title": "From Name",
-            "type": "string"
-          },
-          "from_user_id": {
-            "title": "From User Id",
-            "type": "integer"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "to_user_id": {
-            "title": "To User Id",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "from_user_id",
-          "from_name",
-          "to_user_id",
-          "kind",
-          "created_at"
-        ],
-        "title": "NudgeOut",
-        "type": "object"
-      },
       "OCRStatusResponse": {
         "description": "Schema for OCR status response.",
         "properties": {
@@ -23306,11 +23237,6 @@
             "title": "Notify Weather Alerts",
             "type": "boolean"
           },
-          "nudges_enabled": {
-            "default": true,
-            "title": "Nudges Enabled",
-            "type": "boolean"
-          },
           "privacy_allow_area": {
             "default": true,
             "title": "Privacy Allow Area",
@@ -23426,17 +23352,6 @@
               }
             ],
             "title": "Notify Weather Alerts"
-          },
-          "nudges_enabled": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Nudges Enabled"
           },
           "privacy_allow_area": {
             "anyOf": [
@@ -49923,102 +49838,6 @@
         "summary": "Test Telegram Connection",
         "tags": [
           "Notifications"
-        ]
-      }
-    },
-    "/api/nudges": {
-      "post": {
-        "operationId": "send_nudge_api_nudges_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NudgeIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NudgeOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Send Nudge",
-        "tags": [
-          "Nudges"
-        ]
-      }
-    },
-    "/api/nudges/inbox": {
-      "get": {
-        "description": "Nudges sent to you that you haven't seen yet (newest last).",
-        "operationId": "my_nudges_api_nudges_inbox_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/NudgeOut"
-                  },
-                  "title": "Response My Nudges Api Nudges Inbox Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "My Nudges",
-        "tags": [
-          "Nudges"
-        ]
-      }
-    },
-    "/api/nudges/seen": {
-      "post": {
-        "operationId": "nudges_seen_api_nudges_seen_post",
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Nudges Seen",
-        "tags": [
-          "Nudges"
         ]
       }
     },

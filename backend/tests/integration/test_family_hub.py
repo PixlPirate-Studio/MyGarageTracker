@@ -311,29 +311,3 @@ async def test_pet_details_and_routine(client, auth_headers, clean, db_session, 
     assert await routine_service.send_pet_routines(db_session, now=now) == 0
     await db_session.execute(delete(PetRoutine))
     await db_session.commit()
-
-
-@pytest.mark.asyncio
-async def test_nudges(
-    client, auth_headers, non_admin_user, non_admin_headers, test_user, clean, db_session
-):
-    from app.models.garagetracker import Nudge
-
-    sent = await client.post(
-        "/api/nudges",
-        json={"to_user_id": non_admin_user["id"], "kind": "love"},
-        headers=auth_headers,
-    )
-    assert sent.status_code == 201, sent.text
-    bad = await client.post(
-        "/api/nudges",
-        json={"to_user_id": non_admin_user["id"], "kind": "hello there"},
-        headers=auth_headers,
-    )
-    assert bad.status_code == 422
-    inbox = (await client.get("/api/nudges/inbox", headers=non_admin_headers)).json()
-    assert [n["kind"] for n in inbox] == ["love"] and inbox[0]["from_user_id"] == test_user["id"]
-    await client.post("/api/nudges/seen", headers=non_admin_headers)
-    assert (await client.get("/api/nudges/inbox", headers=non_admin_headers)).json() == []
-    await db_session.execute(delete(Nudge))
-    await db_session.commit()

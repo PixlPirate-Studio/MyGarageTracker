@@ -2,7 +2,7 @@
  * The website's family map, laid out for a computer: the map fills the
  * screen and a panel on the left lists everyone. Click someone for their
  * card: where they are and for how long, battery, today's stops and drives
- * (click a drive to play it back on the map), directions, ring and nudges.
+ * (click a drive to play it back on the map), directions and ring.
  */
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { Link } from 'react-router-dom'
@@ -13,7 +13,7 @@ import { liveTrackingQuery } from '../../hooks/queries/useLiveTracking'
 import type { LivePerson } from '../../services/trackingService'
 import { placesService, parseUtc, type HistoryStop } from '../../services/placesService'
 import safetyService, { type SafetyEvent } from '../../services/safetyService'
-import familyHubService, { NUDGES, riskyCount, spotName, splitDrives, ymd, type DayDrive } from '../../services/familyHubService'
+import familyHubService, { riskyCount, spotName, splitDrives, ymd, type DayDrive } from '../../services/familyHubService'
 import { useAccountUnitPreference } from '../../hooks/useUnitPreference'
 import { withBase } from '../../utils/basePath'
 import { initials } from '../../components/maps/markerAppearance'
@@ -220,7 +220,6 @@ function PersonCard({ person, sos, metric, onBack, onDrive, playing, onSince }: 
   const live = Date.now() - parseUtc(person.timestamp).getTime() < LIVE_MS
   const driving = live && (person.speed_kmh ?? 0) >= 8
   const headline = driving ? `Driving · ${speed(person.speed_kmh ?? 0, metric)}` : person.at_place ? `At ${person.at_place}` : current?.place_name ? `At ${current.place_name}` : `Near ${where}`
-  const [sent, setSent] = useState<string | null>(null)
   const [rang, setRang] = useState(false)
   const items = useMemo(
     () => [
@@ -283,18 +282,6 @@ function PersonCard({ person, sos, metric, onBack, onDrive, playing, onSince }: 
         <Link to="/circles" className="flex flex-col items-center gap-1 rounded-tile border border-border bg-surface py-3 text-sm font-semibold text-(--accent-fg) hover:bg-surface-2">
           <Clock size={20} aria-hidden /> Place alert
         </Link>
-      </div>
-
-      <div>
-        <p className="mb-2 text-sm font-semibold text-text-mute">Send a nudge</p>
-        <div className="flex flex-wrap gap-2">
-          {NUDGES.map((n) => (
-            <button key={n.kind} type="button" onClick={() => { void familyHubService.nudge(person.driver.user_id, n.kind).then(() => setSent(n.label)) }} className="inline-flex items-center gap-1.5 rounded-pill border border-border bg-surface px-3.5 py-2 text-sm font-semibold hover:bg-surface-2">
-              <span aria-hidden>{n.emoji}</span> {n.label}
-            </button>
-          ))}
-        </div>
-        {sent ? <p className="mt-2 text-sm text-(--accent-fg)">Sent “{sent}”.</p> : null}
       </div>
 
       {playing ? <Playback drive={playing} metric={metric} onMove={(at) => window.dispatchEvent(new CustomEvent('hub-playhead', { detail: at }))} onClose={() => onDrive(null)} /> : null}

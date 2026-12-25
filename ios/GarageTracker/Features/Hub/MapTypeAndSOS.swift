@@ -34,7 +34,6 @@ struct MapTypeSheet: View {
     @AppStorage("map.showVehicles") private var showVehicles = true
     @AppStorage("map.showItems") private var showItems = true
     @AppStorage("map.businesses") private var businesses = false
-    @AppStorage(FeatureFlag.holidayFun.key) private var holidayFun = true
     let center: CLLocationCoordinate2D?
 
     var body: some View {
@@ -74,8 +73,6 @@ struct MapTypeSheet: View {
                         toggle("Pets and items", "tag.fill", $showItems)
                         Divider().padding(.leading, 54)
                         toggle("Shops and restaurants", "fork.knife", $businesses)
-                        Divider().padding(.leading, 54)
-                        toggle("Holiday fun", "snowflake", $holidayFun)
                     }
                     .background(Color.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 }

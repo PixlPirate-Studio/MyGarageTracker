@@ -533,12 +533,6 @@ DEFAULT_SETTINGS: dict[str, SettingSeed] = {
         "description": "Notify when someone's phone stops checking in for hours (GarageTracker)",
         "encrypted": False,
     },
-    "nudges_enabled": {
-        "value": "true",
-        "category": "general",
-        "description": "Let people send each other nudges (preset reactions, no messages) (GarageTracker)",
-        "encrypted": False,
-    },
     "privacy_allow_pause": {
         "value": "true",
         "category": "general",

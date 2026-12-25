@@ -51,15 +51,7 @@ export interface AlertSettings {
   notify_flights: boolean
   notify_pet_routines: boolean
   notify_inactivity: boolean
-  nudges_enabled: boolean
 }
-
-export const NUDGES = [
-  { kind: 'slow_down', label: 'Slow down', emoji: '🚸' },
-  { kind: 'love', label: 'Love you', emoji: '❤️' },
-  { kind: 'pick_me_up', label: 'Pick me up', emoji: '✋' },
-  { kind: 'be_safe', label: 'Be safe', emoji: '🙏' },
-] as const
 
 export const familyHubService = {
   async week(weeksAgo: number): Promise<FamilyWeek> {
@@ -68,9 +60,6 @@ export const familyHubService = {
   async recentDrives(userId: number): Promise<DriveSummary[]> {
     const report = (await api.get<{ recent?: DriveSummary[] }>('/driving/report', { params: { user_id: userId, days: 30 } })).data
     return report.recent ?? []
-  },
-  async nudge(userId: number, kind: string): Promise<void> {
-    await api.post('/nudges', { to_user_id: userId, kind })
   },
   async ring(userId: number): Promise<void> {
     await api.post('/safety/ring', { user_id: userId })

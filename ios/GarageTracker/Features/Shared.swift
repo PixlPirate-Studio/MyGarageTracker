@@ -252,7 +252,7 @@ struct LabeledField: View {
 
 /// Features people can turn off in Settings > Features (this phone only).
 enum FeatureFlag: String, CaseIterable, Identifiable {
-    case timeline, mileageLog, driveCost, recalls, onMyWay, holidayFun, nudges, bluetoothTags
+    case timeline, mileageLog, driveCost, recalls, onMyWay, bluetoothTags
 
     var id: String { rawValue }
     var key: String { "feature.\(rawValue)" }
@@ -264,8 +264,6 @@ enum FeatureFlag: String, CaseIterable, Identifiable {
         case .driveCost: return "Fuel cost of each drive"
         case .recalls: return "Recall alerts"
         case .onMyWay: return "\"On my way\" button"
-        case .holidayFun: return "Holiday fun"
-        case .nudges: return "Nudges"
         case .bluetoothTags: return "Bluetooth tags"
         }
     }
@@ -277,8 +275,6 @@ enum FeatureFlag: String, CaseIterable, Identifiable {
         case .driveCost: return "Roughly what each drive cost in fuel, from your fill-ups."
         case .recalls: return "Checks your vehicles for safety recalls (US government list) about once a week."
         case .onMyWay: return "Tell your family you're heading somewhere, with when you'll get there."
-        case .holidayFun: return "Snow in winter, hearts on Valentine's Day and other little touches."
-        case .nudges: return "Send and get little reactions like a hug or \"drive safe\", with an animation. No typing, no chat."
         case .bluetoothTags: return "Use cheap Bluetooth key finders to ring your things and get a left-behind alert."
         }
     }

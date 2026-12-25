@@ -617,7 +617,6 @@ struct FamilyAlertSettings: Codable, Hashable {
     var notifyFlights = true
     var notifyPetRoutines = true
     var notifyInactivity = true
-    var nudgesEnabled = true
     var allowPause = true
     var allowArea = true
     var viewLog = true
@@ -641,7 +640,6 @@ struct FamilyAlertSettings: Codable, Hashable {
         notifyFlights = try c.decodeIfPresent(Bool.self, forKey: .notifyFlights) ?? true
         notifyPetRoutines = try c.decodeIfPresent(Bool.self, forKey: .notifyPetRoutines) ?? true
         notifyInactivity = try c.decodeIfPresent(Bool.self, forKey: .notifyInactivity) ?? true
-        nudgesEnabled = try c.decodeIfPresent(Bool.self, forKey: .nudgesEnabled) ?? true
         allowPause = try c.decodeIfPresent(Bool.self, forKey: .allowPause) ?? true
         allowArea = try c.decodeIfPresent(Bool.self, forKey: .allowArea) ?? true
         viewLog = try c.decodeIfPresent(Bool.self, forKey: .viewLog) ?? true
@@ -660,7 +658,6 @@ struct FamilyAlertSettings: Codable, Hashable {
             "notify_flights": notifyFlights,
             "notify_pet_routines": notifyPetRoutines,
             "notify_inactivity": notifyInactivity,
-            "nudges_enabled": nudgesEnabled,
             "privacy_allow_pause": allowPause,
             "privacy_allow_area": allowArea,
             "privacy_view_log": viewLog,
@@ -679,7 +676,6 @@ struct FamilyAlertSettings: Codable, Hashable {
         case notifyFlights = "notify_flights"
         case notifyPetRoutines = "notify_pet_routines"
         case notifyInactivity = "notify_inactivity"
-        case nudgesEnabled = "nudges_enabled"
         case allowPause = "privacy_allow_pause"
         case allowArea = "privacy_allow_area"
         case viewLog = "privacy_view_log"
@@ -998,26 +994,7 @@ struct ItemTrackerSetup: Decodable, Hashable {
     }
 }
 
-// MARK: - Nudges and suggestions
-
-struct Nudge: Decodable, Hashable, Identifiable {
-    let id: Int
-    let fromUserId: Int
-    let fromName: String
-    let fromAvatarUrl: String?
-    let toUserId: Int
-    let kind: String
-    let createdAt: Date
-
-    enum CodingKeys: String, CodingKey {
-        case id, kind
-        case fromUserId = "from_user_id"
-        case fromName = "from_name"
-        case fromAvatarUrl = "from_avatar_url"
-        case toUserId = "to_user_id"
-        case createdAt = "created_at"
-    }
-}
+// MARK: - Suggestions
 
 struct PlaceSuggestion: Decodable, Hashable, Identifiable {
     let latitude: Double

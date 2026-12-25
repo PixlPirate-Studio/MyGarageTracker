@@ -281,22 +281,7 @@ struct HubPanel<Accessory: View>: View {
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 10)
                 .contentShape(Rectangle())
-                .gesture(
-                    DragGesture()
-                        .updating($drag) { value, state, _ in state = value.translation.height }
-                        .onEnded { value in
-                            let end = target - value.predictedEndTranslation.height
-                            // Swiping someone's card down past the bottom closes it.
-                            if selected != nil, end < panelHeight(.low, full: full) - 60 {
-                                withAnimation(.spring(duration: 0.35)) { height = .middle }
-                                closeSelected()
-                                return
-                            }
-                            let options: [Height] = [.low, .middle, .high]
-                            let best = options.min { abs(panelHeight($0, full: full) - end) < abs(panelHeight($1, full: full) - end) } ?? .middle
-                            withAnimation(.spring(duration: 0.35)) { height = best }
-                        }
-                )
+                .gesture(panelDrag(target: target, full: full))
 
                 ScrollView {
                     VStack(spacing: 10) {
@@ -315,7 +300,10 @@ struct HubPanel<Accessory: View>: View {
                     .padding(.top, 4)
                     .padding(.bottom, 120)
                 }
-                .scrollDisabled(height == .low)
+                // Until it's fully open, dragging anywhere on the panel moves
+                // it (like pulling up a sheet); fully open, the list scrolls.
+                .scrollDisabled(height != .high)
+                .simultaneousGesture(panelDrag(target: target, full: full), including: height == .high ? .subviews : .all)
             }
             .frame(height: shown, alignment: .top)
             .frame(maxWidth: .infinity)
@@ -342,7 +330,7 @@ struct HubPanel<Accessory: View>: View {
                     .padding(.horizontal)
                     .alignmentGuide(.top) { $0[.bottom] + 12 }
                     .opacity(shown > full * 0.7 ? 0 : 1)
-                    .offset(y: selected == nil ? 0 : -86)
+                    .offset(y: selected == nil ? 0 : -6)
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
             .animation(.interactiveSpring, value: drag)
@@ -350,6 +338,23 @@ struct HubPanel<Accessory: View>: View {
         .onChange(of: selected?.id) { _, _ in
             withAnimation(.spring(duration: 0.4)) { height = .middle }
         }
+    }
+
+    private func panelDrag(target: CGFloat, full: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 8)
+            .updating($drag) { value, state, _ in state = value.translation.height }
+            .onEnded { value in
+                let end = target - value.predictedEndTranslation.height
+                // Swiping someone's card down past the bottom closes it.
+                if selected != nil, end < panelHeight(.low, full: full) - 60 {
+                    withAnimation(.spring(duration: 0.35)) { height = .middle }
+                    closeSelected()
+                    return
+                }
+                let options: [Height] = [.low, .middle, .high]
+                let best = options.min { abs(panelHeight($0, full: full) - end) < abs(panelHeight($1, full: full) - end) } ?? .middle
+                withAnimation(.spring(duration: 0.35)) { height = best }
+            }
     }
 
     private func panelHeight(_ height: Height, full: CGFloat) -> CGFloat {

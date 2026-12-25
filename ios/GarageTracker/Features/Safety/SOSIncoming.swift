@@ -4,8 +4,8 @@ import SwiftUI
 
 /// What family sees when someone sends an SOS (or may have crashed): the whole
 /// screen, an alarm sound, where they are on a map with the address, their
-/// note (battery, etc.), and big buttons: directions, "I'm on my way" and
-/// call 911. Closing it keeps the red banner on the map until they're safe.
+/// note (battery, etc.), and big buttons: directions and call 911. Closing it
+/// keeps the red banner on the map until they're safe.
 struct SOSIncomingView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
@@ -14,7 +14,6 @@ struct SOSIncomingView: View {
     /// A practice look at this screen: nothing is sent.
     var preview = false
     @State private var address: String?
-    @State private var onMyWaySent = false
     @State private var problem: String?
 
     private var first: String { event.name.split(separator: " ").first.map(String.init) ?? event.name }
@@ -81,20 +80,6 @@ struct SOSIncomingView: View {
                             bigButton("Get directions", "arrow.triangle.turn.up.right.diamond.fill", fill: Color.brand, text: .white)
                         }
                     }
-                    Button {
-                        if preview { onMyWaySent = true; return }
-                        Task {
-                            do {
-                                try await app.sendNudge("on_my_way", to: event.userId)
-                                onMyWaySent = true
-                            } catch { problem = errorText(error) }
-                        }
-                    } label: {
-                        bigButton(onMyWaySent ? "\(first) can see you're coming" : "I'm on my way",
-                                  onMyWaySent ? "checkmark.circle.fill" : "car.fill",
-                                  fill: Color.brandDeep, text: .white)
-                    }
-                    .disabled(onMyWaySent)
                     Button {
                         if preview { problem = "Preview: this would call 911."; return }
                         if let url = URL(string: "tel://911") { openURL(url) }

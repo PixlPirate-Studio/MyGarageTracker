@@ -452,23 +452,3 @@ class PetRoutine(Base):
     notes: Mapped[str] = mapped_column(String(200), nullable=False, default="")
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     last_sent: Mapped[str | None] = mapped_column(String(10))
-
-
-class Nudge(Base):
-    """A little preset reaction ("Love you!", a snowball) from one person to
-    another, shown with an animation in their app. Never free text."""
-
-    __tablename__ = "gt_nudges"
-    __table_args__ = (Index("ix_gt_nudges_to_seen", "to_user_id", "seen_at"),)
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    from_user_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
-    )
-    to_user_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
-    )
-    #: One of the app's preset reactions (NUDGE_KINDS).
-    kind: Mapped[str] = mapped_column(String(16), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
-    seen_at: Mapped[datetime | None] = mapped_column(DateTime)

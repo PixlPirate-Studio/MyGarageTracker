@@ -40,12 +40,15 @@ struct ServiceEditView: View {
     enum When: String, CaseIterable { case today = "Today", yesterday = "Yesterday", other = "Other date" }
 
     private var needsName: Bool { ["other_service", "general_repair", "modification"].contains(kind.code) }
+    /// The job was already picked (on the "What did you do?" page), so it's
+    /// just the title here, not a choice again.
+    private var jobChosen: Bool { entry == nil && preset != nil }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    whatCard
+                    if jobChosen { chosenHeader } else { whatCard }
                     whenCard
                     detailsCard
                     whoCard
@@ -165,6 +168,26 @@ struct ServiceEditView: View {
             }
         }
         .card()
+    }
+
+    private var chosenHeader: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 14) {
+                GTIcon(name: "svc-\(kind.code)", symbol: kind.symbol, size: 34)
+                    .foregroundStyle(kind.color)
+                Text(kind.name)
+                    .font(.sentient(30, .bold))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+            }
+            if needsName {
+                TextField(kind.code == "modification" ? "What did you add? Like a lift kit" : "What was done?", text: $customName)
+                    .font(.rounded(17))
+                    .padding(14)
+                    .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+        }
+        .padding(.horizontal, 4)
     }
 
     private var quickKinds: [ServiceCatalog.Kind] {

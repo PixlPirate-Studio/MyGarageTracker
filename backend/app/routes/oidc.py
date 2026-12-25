@@ -92,7 +92,7 @@ def _warn_if_redirect_uri_blank(config: dict[str, str]) -> None:
     X-Forwarded-Host or Host (``_external_base``) and ``create_authorization_url``
     only appends the callback path, so a forged header becomes the redirect_uri
     the IdP is asked to send the code to. Only an IdP that skips exact matching
-    accepts that, so it's a nudge to pin the setting, not a refusal.
+    accepts that, so it's a reminder to pin the setting, not a refusal.
     """
     global _warned_blank_redirect_uri
     if _warned_blank_redirect_uri or config.get("redirect_uri", "").strip():

@@ -74,14 +74,10 @@ struct LogServiceSheet: View {
     private func tile(name: String, symbol: String, color: Color, custom: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 10) {
-                ZStack {
-                    Circle()
-                        .fill(LinearGradient(colors: [color.opacity(0.95), color.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .frame(width: 58, height: 58)
-                        .shadow(color: color.opacity(0.4), radius: 6, y: 3)
-                    GTIcon(name: custom, symbol: symbol, size: 24)
-                        .foregroundStyle(.white)
-                }
+                // Just the icon, big, on the tile (no circle behind it).
+                GTIcon(name: custom, symbol: symbol, size: 40)
+                    .foregroundStyle(color)
+                    .frame(width: 58, height: 58)
                 Text(name)
                     .font(.rounded(13, .bold))
                     .multilineTextAlignment(.center)

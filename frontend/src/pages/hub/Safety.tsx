@@ -7,7 +7,7 @@
 import { useEffect, useState, type ReactElement } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Battery, Bell, Car, CloudLightning, MapPin, Moon, PawPrint, Plane, Hand, Siren, Timer, TriangleAlert } from 'lucide-react'
+import { Battery, Bell, Car, CloudLightning, MapPin, Moon, PawPrint, Plane, Siren, Timer, TriangleAlert } from 'lucide-react'
 import safetyService, { type SafetyEvent } from '../../services/safetyService'
 import familyHubService, { spotName, type AlertSettings } from '../../services/familyHubService'
 import { useAuth } from '../../contexts/AuthContext'
@@ -17,7 +17,6 @@ import HomeAssistantCard from './HomeAssistantCard'
 
 function AlertCard({ event, mine }: { event: SafetyEvent; mine: boolean }): ReactElement {
   const [address, setAddress] = useState<string | null>(null)
-  const [coming, setComing] = useState(false)
   const client = useQueryClient()
   useEffect(() => {
     if (event.latitude == null || event.longitude == null) return
@@ -42,11 +41,7 @@ function AlertCard({ event, mine }: { event: SafetyEvent; mine: boolean }): Reac
           ) : null}
           {mine ? (
             <button type="button" onClick={() => { void safetyService.imOk(event.id).then(() => client.invalidateQueries({ queryKey: ['hub', 'alerts'] })) }} className="flex h-12 items-center justify-center rounded-pill bg-(--accent-solid) font-bold text-(--accent-on-solid)">I'm safe</button>
-          ) : (
-            <button type="button" disabled={coming} onClick={() => { void familyHubService.nudge(event.user_id, 'on_my_way').then(() => setComing(true)) }} className="flex h-12 items-center justify-center rounded-pill bg-[#2f5fc4] font-bold text-white disabled:opacity-80">
-              {coming ? `${first} sees you're coming` : "I'm on my way"}
-            </button>
-          )}
+          ) : null}
           <a href="tel:911" className="flex h-12 items-center justify-center rounded-pill bg-danger font-bold text-white">Call 911</a>
         </div>
       </div>
@@ -67,9 +62,8 @@ const SWITCHES: { group: string; rows: { key: keyof AlertSettings; title: string
     { key: 'notify_weather_alerts', title: 'Severe weather', detail: 'National Weather Service warnings where your family is', icon: CloudLightning },
     { key: 'notify_flights', title: 'Flight landings', detail: "When someone's flight lands", icon: Plane },
   ] },
-  { group: 'Pets and nudges', rows: [
+  { group: 'Pets', rows: [
     { key: 'notify_pet_routines', title: 'Pet reminders', detail: 'Walks, meals and medicine at their times', icon: PawPrint },
-    { key: 'nudges_enabled', title: 'Nudges', detail: 'Slow down, Love you, Pick me up and Be safe', icon: Hand },
   ] },
 ]
 
