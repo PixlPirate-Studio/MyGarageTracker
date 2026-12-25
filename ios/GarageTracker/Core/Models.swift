@@ -122,6 +122,8 @@ struct LivePerson: Decodable, Identifiable, Hashable {
     let batteryPct: Double?
     let atPlace: String?
     let inVin: String?
+    /// Their own vehicle (Garage: "Whose is it?"), for the vehicle looks.
+    var carVin: String? = nil
     /// They paused sharing; the spot is only a rough area from before.
     var paused: Bool? = nil
     var pausedUntil: Date? = nil
@@ -150,6 +152,7 @@ struct LivePerson: Decodable, Identifiable, Hashable {
         case batteryPct = "battery_pct"
         case atPlace = "at_place"
         case inVin = "in_vin"
+        case carVin = "car_vin"
         case pausedUntil = "paused_until"
     }
 }
@@ -217,6 +220,8 @@ struct GarageVehicle: Decodable, Identifiable, Hashable {
     let upcomingMaintenanceCount: Int
     let overdueMaintenanceCount: Int
     let averageLPer100km: FlexNumber?
+    /// Whose vehicle it is on the family map.
+    var personUserId: Int? = nil
 
     var id: String { vin }
 
@@ -244,6 +249,7 @@ struct GarageVehicle: Decodable, Identifiable, Hashable {
         case upcomingMaintenanceCount = "upcoming_maintenance_count"
         case overdueMaintenanceCount = "overdue_maintenance_count"
         case averageLPer100km = "average_l_per_100km"
+        case personUserId = "person_user_id"
     }
 
     init(

@@ -109,6 +109,8 @@ class LivePerson(BaseModel):
     at_place: str | None = None
     #: The vehicle their last report also counted for, if any.
     in_vin: str | None = None
+    #: Their own vehicle (Garage: "Whose is it?"), for the vehicle looks.
+    car_vin: str | None = None
     #: They paused sharing: the position is only a rough area from before.
     paused: bool = False
     paused_until: datetime | None = None
@@ -264,6 +266,14 @@ async def get_live_positions(
     # whoever carries its phone tracker, otherwise its owner.
     usual: dict[str, int] = {}
     waiting = [v.vin for v, _ in vehicles if v.vin not in last]
+    # Whose vehicle it is (picked in the garage) comes first.
+    from app.models.garagetracker import VehiclePerson
+
+    if waiting:
+        for row in (
+            await db.scalars(select(VehiclePerson).where(VehiclePerson.vin.in_(waiting)))
+        ).all():
+            usual[row.vin] = row.user_id
     if waiting:
         tracker_rows = (
             await db.execute(
@@ -375,6 +385,7 @@ async def _live_people(db: AsyncSession, current_user: User | None) -> list[Live
         )
     ).all():
         places_now.setdefault(row.user_id, row.name)
+    from app.models.garagetracker import VehiclePerson
     from app.services.privacy_service import (
         FOREVER,
         Sharing,
@@ -384,6 +395,11 @@ async def _live_people(db: AsyncSession, current_user: User | None) -> list[Live
     )
 
     states = await sharing_states(db, set(latest))
+    own_car: dict[int, str] = {}
+    for row in (
+        await db.scalars(select(VehiclePerson).where(VehiclePerson.user_id.in_(list(latest))))
+    ).all():
+        own_car.setdefault(row.user_id, row.vin)
     await record_views(db, current_user.id if current_user else None, set(latest))
     out = []
     for uid, point in latest.items():
@@ -401,6 +417,7 @@ async def _live_people(db: AsyncSession, current_user: User | None) -> list[Live
                 battery_pct=point.battery_pct,
                 at_place=None if hidden else places_now.get(uid),
                 in_vin=None if hidden else point.vin,
+                car_vin=own_car.get(uid),
                 paused=state.paused,
                 paused_until=(
                     state.paused_until

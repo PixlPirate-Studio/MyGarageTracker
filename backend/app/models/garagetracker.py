@@ -85,6 +85,24 @@ class VehicleLastDriver(Base):
     seen_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
 
 
+class VehiclePerson(Base):
+    """Whose vehicle it is: the person it belongs to on the family map.
+
+    Picked in the garage ("Whose is it?"). The vehicle shows that person as its
+    usual driver, and that person's map look can use it (photo or make).
+    """
+
+    __tablename__ = "gt_vehicle_people"
+
+    vin: Mapped[str] = mapped_column(
+        String(17), ForeignKey("vehicles.vin", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+
+
 class Place(Base):
     """A named spot (home, work, school) with a radius, for arrive/leave alerts."""
 

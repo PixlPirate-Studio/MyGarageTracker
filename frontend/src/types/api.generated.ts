@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Activity */
+        get: operations["activity_api_activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/address-book": {
         parameters: {
             query?: never;
@@ -4682,23 +4699,6 @@ export interface paths {
         patch: operations["rename_reminder_pack_api_reminder_packs__pack_id__patch"];
         trace?: never;
     };
-    "/api/safety/checkin": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Check In */
-        post: operations["check_in_api_safety_checkin_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/safety/events": {
         parameters: {
             query?: never;
@@ -7347,6 +7347,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicles/{vin}/person": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Vehicle Person */
+        get: operations["get_vehicle_person_api_vehicles__vin__person_get"];
+        /** Set Vehicle Person */
+        put: operations["set_vehicle_person_api_vehicles__vin__person_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicles/{vin}/phone-trackers": {
         parameters: {
             query?: never;
@@ -9526,6 +9544,26 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActivityItem */
+        ActivityItem: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Body */
+            body: string;
+            /** Category */
+            category: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+            /** User Id */
+            user_id: number;
+        };
         /**
          * AddressBookEntryCreate
          * @description Schema for creating an address book entry.
@@ -11108,18 +11146,6 @@ export interface components {
              * @default 0.00
              */
             period2_value: string;
-        };
-        /** CheckInIn */
-        CheckInIn: {
-            /** Latitude */
-            latitude?: number | null;
-            /** Longitude */
-            longitude?: number | null;
-            /**
-             * Message
-             * @default
-             */
-            message: string;
         };
         /** CircleIn */
         CircleIn: {
@@ -15574,6 +15600,8 @@ export interface components {
             at_place?: string | null;
             /** Battery Pct */
             battery_pct?: number | null;
+            /** Car Vin */
+            car_vin?: string | null;
             driver: components["schemas"]["Driver"];
             /** In Vin */
             in_vin?: string | null;
@@ -16167,7 +16195,7 @@ export interface components {
              * Marker Style
              * @enum {string}
              */
-            marker_style: "photo" | "avatar" | "vehicle_photo" | "icon" | "custom";
+            marker_style: "photo" | "avatar" | "vehicle_photo" | "make" | "icon" | "custom";
         };
         /**
          * MonthlyCostSummary
@@ -23356,6 +23384,20 @@ export interface components {
             /** Vin */
             vin: string;
         };
+        /** VehiclePersonIn */
+        VehiclePersonIn: {
+            /** User Id */
+            user_id?: number | null;
+        };
+        /** VehiclePersonOut */
+        VehiclePersonOut: {
+            /** Name */
+            name?: string | null;
+            /** User Id */
+            user_id?: number | null;
+            /** Vin */
+            vin: string;
+        };
         /**
          * VehicleResponse
          * @description Schema for vehicle response.
@@ -23860,6 +23902,8 @@ export interface components {
             owner_relationship?: string | null;
             /** Owner Relationship Custom */
             owner_relationship_custom?: string | null;
+            /** Person User Id */
+            person_user_id?: number | null;
             /** Propane L Per Month */
             propane_l_per_month?: string | null;
             /** Recent L Per 100Km */
@@ -25279,6 +25323,37 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    activity_api_activity_get: {
+        parameters: {
+            query?: {
+                since?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_entries_api_address_book_get: {
         parameters: {
             query?: {
@@ -32702,39 +32777,6 @@ export interface operations {
             };
         };
     };
-    check_in_api_safety_checkin_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CheckInIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SafetyEventOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     recent_events_api_safety_events_get: {
         parameters: {
             query?: {
@@ -37165,6 +37207,72 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_vehicle_person_api_vehicles__vin__person_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vin: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehiclePersonOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_vehicle_person_api_vehicles__vin__person_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vin: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehiclePersonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehiclePersonOut"];
+                };
             };
             /** @description Validation Error */
             422: {

@@ -24,6 +24,8 @@ class VehicleStatistics(BaseModel):
 
     vin: str
     license_plate: str | None = None
+    #: Whose vehicle it is on the family map (Garage: "Whose is it?").
+    person_user_id: int | None = None
     year: int | None = None
     make: str | None = None
     model: str | None = None

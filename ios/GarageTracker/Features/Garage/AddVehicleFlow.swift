@@ -8,11 +8,12 @@ import SwiftUI
 /// reminders, so the garage is useful straight away. Every step after the
 /// model can be skipped. Nothing here needs your server.
 struct AddVehicleFlow: View {
+    @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
 
     enum Step: Int, CaseIterable {
-        case type, brand, model, year, odometer, oil, airFilter, tires, driving, nickname, photo, done
+        case type, brand, model, year, odometer, oil, airFilter, tires, driving, nickname, whose, photo, done
     }
 
     enum Ago: Hashable { case recent, middle, long, unsure }
@@ -32,6 +33,8 @@ struct AddVehicleFlow: View {
     @State private var tires: Ago?
     @State private var driving: Driving?
     @State private var nickname = ""
+    @State private var personUserId: Int?
+    @State private var personName = ""
     @State private var plate = ""
     @State private var photo: Data?
     @State private var vin = ""
@@ -153,6 +156,7 @@ struct AddVehicleFlow: View {
         case .tires: return "arrow.triangle.2.circlepath"
         case .driving: return "road.lanes"
         case .nickname: return "character.cursor.ibeam"
+        case .whose: return "person.fill"
         case .photo: return "camera.fill"
         case .done: return "checkmark"
         }
@@ -181,6 +185,7 @@ struct AddVehicleFlow: View {
                        options: agoOptions(2000, 5000), selection: $tires, next: .driving)
         case .driving: drivingPage
         case .nickname: nicknamePage
+        case .whose: whosePage
         case .photo: photoPage
         case .done: donePage
         }
@@ -472,6 +477,24 @@ struct AddVehicleFlow: View {
                 .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .padding(.horizontal, 60)
             Spacer()
+            Button("Continue") { go(hasFamily ? .whose : .photo) }
+                .buttonStyle(.pill(.strong))
+                .padding(.horizontal, 20)
+                .padding(.bottom, 20)
+        }
+    }
+
+    /// With a family server: whose vehicle it is.
+    private var hasFamily: Bool { app.isConnected || app.isDemo }
+
+    private var whosePage: some View {
+        VStack(spacing: 22) {
+            Spacer()
+            question(Text("Whose ") + bold(shortName) + Text(" is it?"),
+                     hint: "It shows up with them on the family map. You can change it later.")
+            WhosePicker(userId: $personUserId, name: $personName, onDark: true)
+                .padding(.horizontal, 20)
+            Spacer()
             Button("Continue") { go(.photo) }
                 .buttonStyle(.pill(.strong))
                 .padding(.horizontal, 20)
@@ -562,6 +585,7 @@ struct AddVehicleFlow: View {
 
     private func back() {
         var previous = Step(rawValue: step.rawValue - 1) ?? .type
+        if previous == .whose && !hasFamily { previous = .nickname }
         if previous == .brand && type.id == "Other" { previous = .type }
         if previous == .model && !vin.isEmpty && step == .odometer { previous = .brand }
         forward = false
@@ -569,7 +593,9 @@ struct AddVehicleFlow: View {
     }
 
     private func skip() {
-        go(Step(rawValue: step.rawValue + 1) ?? .done)
+        var next = Step(rawValue: step.rawValue + 1) ?? .done
+        if next == .whose && !hasFamily { next = .photo }
+        go(next)
     }
 
     // MARK: - Saving
@@ -582,6 +608,9 @@ struct AddVehicleFlow: View {
         car.engine = engine
         car.fuelType = fuelType
         car.photo = photo
+        car.personUserId = personUserId
+        car.personName = personName
+        car.personSynced = personUserId == nil
         let odometerDisplay = parseNumber(odometer)
         if let odometerDisplay {
             car.odometerKm = Units.km(fromDisplay: odometerDisplay)

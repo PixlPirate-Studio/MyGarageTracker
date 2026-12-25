@@ -484,6 +484,23 @@ async def get_dashboard(
             stats = await calculate_vehicle_stats(db, vehicle)
             vehicle_stats.append(stats)
 
+    # Whose each vehicle is (GarageTracker).
+    if vehicle_stats:
+        from app.models.garagetracker import VehiclePerson
+
+        people = {
+            row.vin: row.user_id
+            for row in (
+                await db.scalars(
+                    select(VehiclePerson).where(
+                        VehiclePerson.vin.in_([v.vin for v in vehicle_stats])
+                    )
+                )
+            ).all()
+        }
+        for stats in vehicle_stats:
+            stats.person_user_id = people.get(stats.vin)
+
     # Calculate garage-wide totals
     total_service = sum(v.total_service_records for v in vehicle_stats)
     total_fuel = sum(v.total_fuel_records for v in vehicle_stats)

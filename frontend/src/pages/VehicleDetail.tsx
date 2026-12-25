@@ -73,6 +73,7 @@ import VehicleActionsToolbar from '../components/vehicle-detail/VehicleActionsTo
 import VehiclePrimaryTabs from '../components/vehicle-detail/VehiclePrimaryTabs'
 import VehicleOverviewTab from '../components/vehicle-detail/VehicleOverviewTab'
 import VehicleMobileActionsSheet from '../components/vehicle-detail/VehicleMobileActionsSheet'
+import WhoseCard from '../components/vehicle-detail/WhoseCard'
 import VehicleKeyFacts from '../components/vehicle-detail/VehicleKeyFacts'
 import { livelinkService } from '../services/livelinkService'
 import WindowStickerUpload from '../components/WindowStickerUpload'
@@ -702,6 +703,7 @@ function VehicleDetailPage() {
 
         {/* Key-facts strip (P5 Task 5) */}
         {detailStats && <VehicleKeyFacts stats={detailStats} />}
+        {vin ? <WhoseCard vin={vin} /> : null}
 
         {/* Primary tabs */}
         <VehiclePrimaryTabs tabs={primaryTabs} activeTab={activePrimaryTab} onTabClick={handlePrimaryTabClick} />

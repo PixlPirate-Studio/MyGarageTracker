@@ -46,6 +46,11 @@ final class Car {
 
     /// The VIN of the same vehicle on a connected server, for syncing.
     var serverVIN: String?
+    /// Whose vehicle it is (a family member's id) and their name, picked in
+    /// "Whose is it?". Sent to the family server once it's linked there.
+    var personUserId: Int?
+    var personName: String = ""
+    var personSynced: Bool = true
     var createdAt: Date = Date()
 
     @Relationship(deleteRule: .cascade, inverse: \ServiceEntry.car) var services: [ServiceEntry]? = []

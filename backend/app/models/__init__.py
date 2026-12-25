@@ -34,6 +34,7 @@ from app.models.garagetracker import (
     TrackedItem,
     UserMapProfile,
     VehicleLastDriver,
+    VehiclePerson,
     WeatherNotice,
 )
 from app.models.hours import HoursRecord
@@ -162,6 +163,7 @@ __all__ = [
     "PlacePresence",
     "UserMapProfile",
     "VehicleLastDriver",
+    "VehiclePerson",
     "AppDevice",
     "AppPairCode",
     "Circle",

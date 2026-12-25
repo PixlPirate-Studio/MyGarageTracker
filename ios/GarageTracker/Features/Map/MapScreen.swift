@@ -678,7 +678,7 @@ struct PersonMarker: View {
                         .offset(x: -11, y: 11)
                         .onAppear { withAnimation(.easeInOut(duration: 0.8).repeatForever()) { pulse = true } }
                 }
-                DriverMapIcon(driver: person.driver, size: isSelected ? 58 : 40, vin: person.inVin)
+                DriverMapIcon(driver: person.driver, size: isSelected ? 58 : 40, vin: person.inVin ?? person.carVin)
                     .overlay(Circle().stroke(Color.red, lineWidth: inTrouble ? 3 : 0))
                 if isSelected, let battery = person.batteryPct {
                     BatteryChip(percent: battery)

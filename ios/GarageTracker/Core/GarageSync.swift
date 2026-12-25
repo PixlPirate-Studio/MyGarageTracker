@@ -57,8 +57,34 @@ enum GarageSync {
         UserDefaults.standard.set(left, forKey: deletesKey)
 
         let cars = (try? context.fetch(FetchDescriptor<Car>())) ?? []
+        // A vehicle you said belongs to someone goes onto the family server
+        // (it needs its VIN there), so it shows up with them on the map.
+        for car in cars where car.serverVIN == nil && car.personUserId != nil && car.vin.count == 17 && !car.vin.hasPrefix("DEMO") {
+            let known = ["Car", "Truck", "SUV", "Motorcycle", "ATV", "RV"]
+            let body: [String: Any?] = [
+                "vin": car.vin.uppercased(), "nickname": car.title,
+                "year": car.year, "make": car.make.isEmpty ? nil : car.make, "model": car.model.isEmpty ? nil : car.model,
+                "vehicle_type": known.contains(car.vehicleType) ? car.vehicleType : "Car",
+                "license_plate": car.plate.isEmpty ? nil : car.plate,
+            ]
+            struct Made: Decodable { let vin: String }
+            do {
+                let made: Made = try await client.send("POST", "/api/vehicles", body: body)
+                car.serverVIN = made.vin
+            } catch let error as APIError where error.status == 400 || error.status == 409 {
+                // Already on the server: use that one.
+                car.serverVIN = car.vin.uppercased()
+            } catch {}
+        }
         for car in cars {
             guard let vin = car.serverVIN, vin.count == 17 else { continue }
+            if !car.personSynced {
+                struct Out: Decodable {}
+                let body: [String: Any?] = ["user_id": car.personUserId]
+                if (try? await client.send("PUT", "/api/vehicles/\(vin)/person", body: body) as Out) != nil {
+                    car.personSynced = true
+                }
+            }
             for entry in car.services ?? [] where entry.needsSync {
                 await send(entry, vin: vin, client: client)
             }

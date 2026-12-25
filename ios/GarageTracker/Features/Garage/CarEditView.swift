@@ -22,6 +22,7 @@ func numberText(_ value: Double?, digits: Int = 0) -> String {
 
 /// Add or edit a vehicle: VIN lookup, photo, name, odometer.
 struct CarEditView: View {
+    @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     let car: Car?
@@ -40,6 +41,8 @@ struct CarEditView: View {
     @State private var oilInterval = ""
     @State private var photo: Data?
     @State private var cardColor = ""
+    @State private var personUserId: Int?
+    @State private var personName = ""
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var lookingUp = false
     @State private var message: String?
@@ -93,6 +96,17 @@ struct CarEditView: View {
                     LabeledField("License plate", prompt: "Optional", text: $plate)
                     Picker("Type", selection: $vehicleType) {
                         ForEach(types, id: \.self) { Text($0).tag($0) }
+                    }
+                }
+
+                if app.isConnected || app.isDemo {
+                    Section {
+                        WhosePicker(userId: $personUserId, name: $personName)
+                            .padding(.vertical, 6)
+                    } header: {
+                        Text("Whose is it?")
+                    } footer: {
+                        Text("It shows up with them on the family map, and their map look can use its photo or make.")
                     }
                 }
 
@@ -174,6 +188,8 @@ struct CarEditView: View {
         odometer = car.odometerKm > 0 ? numberText(Units.displayDistance(km: car.odometerKm)) : ""
         photo = car.photo
         cardColor = car.cardColor
+        personUserId = car.personUserId
+        personName = car.personName
     }
 
     private func lookUp() async {
@@ -217,6 +233,9 @@ struct CarEditView: View {
         }
         target.photo = photo
         target.cardColor = cardColor
+        if target.personUserId != personUserId { target.personSynced = false }
+        target.personUserId = personUserId
+        target.personName = personName
         try? context.save()
         dismiss()
     }

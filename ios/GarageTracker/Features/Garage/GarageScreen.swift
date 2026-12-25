@@ -342,6 +342,9 @@ struct CarCard: View {
                         HStack(spacing: 6) {
                             if let year = car.year { InfoChip(text: String(year), onDark: true) }
                             if !car.plate.isEmpty { InfoChip(text: car.plate.uppercased(), onDark: true) }
+                            if !car.personName.isEmpty, car.personUserId != app.profile?.userId {
+                                InfoChip(text: "\(car.personName.split(separator: " ").first.map(String.init) ?? car.personName)'s", symbol: "person.fill", onDark: true)
+                            }
                             if app.isConnected && car.serverVIN != nil { InfoChip(text: "Synced", symbol: "checkmark.icloud.fill", onDark: true) }
                         }
                         Text(car.title).font(.rounded(22, .heavy)).foregroundStyle(.white).lineLimit(1)

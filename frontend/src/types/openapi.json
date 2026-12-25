@@ -1,6 +1,50 @@
 {
   "components": {
     "schemas": {
+      "ActivityItem": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "user_id",
+          "name",
+          "title",
+          "body",
+          "at"
+        ],
+        "title": "ActivityItem",
+        "type": "object"
+      },
       "AddressBookEntryCreate": {
         "description": "Schema for creating an address book entry.",
         "properties": {
@@ -4396,44 +4440,6 @@
           "category"
         ],
         "title": "CategoryChange",
-        "type": "object"
-      },
-      "CheckInIn": {
-        "properties": {
-          "latitude": {
-            "anyOf": [
-              {
-                "maximum": 90.0,
-                "minimum": -90.0,
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Latitude"
-          },
-          "longitude": {
-            "anyOf": [
-              {
-                "maximum": 180.0,
-                "minimum": -180.0,
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Longitude"
-          },
-          "message": {
-            "default": "",
-            "maxLength": 300,
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "title": "CheckInIn",
         "type": "object"
       },
       "CircleIn": {
@@ -15354,6 +15360,17 @@
             ],
             "title": "Battery Pct"
           },
+          "car_vin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Car Vin"
+          },
           "driver": {
             "$ref": "#/components/schemas/Driver"
           },
@@ -16815,6 +16832,7 @@
               "photo",
               "avatar",
               "vehicle_photo",
+              "make",
               "icon",
               "custom"
             ],
@@ -34963,6 +34981,58 @@
         "title": "VehicleLiveLinkStatus",
         "type": "object"
       },
+      "VehiclePersonIn": {
+        "properties": {
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "title": "VehiclePersonIn",
+        "type": "object"
+      },
+      "VehiclePersonOut": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "vin": {
+            "title": "Vin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vin"
+        ],
+        "title": "VehiclePersonOut",
+        "type": "object"
+      },
       "VehicleResponse": {
         "description": "Schema for vehicle response.",
         "examples": [
@@ -36432,6 +36502,17 @@
               }
             ],
             "title": "Owner Relationship Custom"
+          },
+          "person_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person User Id"
           },
           "propane_l_per_month": {
             "anyOf": [
@@ -40552,6 +40633,65 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/activity": {
+      "get": {
+        "operationId": "activity_api_activity_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ActivityItem"
+                  },
+                  "title": "Response Activity Api Activity Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Activity",
+        "tags": [
+          "Activity"
+        ]
+      }
+    },
     "/api/address-book": {
       "get": {
         "description": "List all address book entries with optional search and filtering.",
@@ -52220,52 +52360,6 @@
         ]
       }
     },
-    "/api/safety/checkin": {
-      "post": {
-        "operationId": "check_in_api_safety_checkin_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CheckInIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SafetyEventOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Check In",
-        "tags": [
-          "Safety and circles"
-        ]
-      }
-    },
     "/api/safety/events": {
       "get": {
         "operationId": "recent_events_api_safety_events_get",
@@ -59675,6 +59769,108 @@
         "summary": "Update Odometer Record",
         "tags": [
           "Odometer Records"
+        ]
+      }
+    },
+    "/api/vehicles/{vin}/person": {
+      "get": {
+        "operationId": "get_vehicle_person_api_vehicles__vin__person_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vin",
+            "required": true,
+            "schema": {
+              "title": "Vin",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehiclePersonOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Vehicle Person",
+        "tags": [
+          "Vehicle person"
+        ]
+      },
+      "put": {
+        "operationId": "set_vehicle_person_api_vehicles__vin__person_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vin",
+            "required": true,
+            "schema": {
+              "title": "Vin",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VehiclePersonIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehiclePersonOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Vehicle Person",
+        "tags": [
+          "Vehicle person"
         ]
       }
     },
