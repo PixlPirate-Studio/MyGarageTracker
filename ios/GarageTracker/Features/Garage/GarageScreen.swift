@@ -145,29 +145,37 @@ struct GarageScreen: View {
     }
 
     private var header: some View {
-        HStack(spacing: 10) {
-            Text(app.isDemo ? "Garage (demo)" : "Garage").font(.hubTitle)
+        HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(app.isDemo ? "Family Garage" : "Garage").font(.rounded(30, .heavy))
+                let count = cars.count + (app.isConnected ? serverOnly.count : 0)
+                Text("\(count) \(count == 1 ? "vehicle" : "vehicles")").font(.rounded(15)).foregroundStyle(.secondary)
+            }
             Spacer()
             Button { path.append(Page.reminders) } label: {
-                Image(systemName: "bell.fill")
-                    .font(.system(size: 17, weight: .semibold))
-                    .frame(width: 44, height: 44)
+                Image(systemName: "bell")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: 46, height: 46)
                     .background(Color.card, in: Circle())
+                    .shadow(color: .black.opacity(0.08), radius: 5, y: 2)
                     .overlay(alignment: .topTrailing) {
                         if overdue > 0 {
                             Text("\(overdue)").font(.rounded(11, .heavy)).foregroundStyle(.white)
                                 .frame(minWidth: 18, minHeight: 18).background(Color.red, in: Circle())
+                                .offset(x: 3, y: -3)
                         }
                     }
             }
             .buttonStyle(.plain)
             .accessibilityLabel(overdue > 0 ? "Reminders, \(overdue) overdue" : "Reminders")
             Button { adding = true } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 17, weight: .bold))
-                    .frame(width: 44, height: 44)
-                    .foregroundStyle(Color.onStrong)
-                    .background(Color.strong, in: Circle())
+                Label("Add", systemImage: "plus")
+                    .font(.rounded(16, .semibold))
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 16).frame(height: 46)
+                    .background(Color.card, in: Capsule())
+                    .shadow(color: .black.opacity(0.08), radius: 5, y: 2)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Add a vehicle")
@@ -188,25 +196,44 @@ struct GarageScreen: View {
         .padding(.top, 20)
     }
 
-    /// "Spent this year $2,654 · about $230 a month" and what's due next.
+    /// "Spent this year $3,110 · Avg. $264 / month", with the last few months as bars.
     private var summaryCard: some View {
-        let year = Calendar.current.component(.year, from: Date())
-        let start = Calendar.current.date(from: DateComponents(year: year, month: 1, day: 1)) ?? Date()
-        let spent = CostBook.spends(cars).filter { $0.date >= start }.reduce(0) { $0 + $1.amount }
+        let calendar = Calendar.current
+        let year = calendar.component(.year, from: Date())
+        let start = calendar.date(from: DateComponents(year: year, month: 1, day: 1)) ?? Date()
+        let all = CostBook.spends(cars)
+        let spent = all.filter { $0.date >= start }.reduce(0) { $0 + $1.amount }
         let months = max(1.0, Date().timeIntervalSince(start) / (30.44 * 86400))
+        let bars: [Double] = (0..<4).reversed().map { back in
+            guard let month = calendar.date(byAdding: .month, value: -back, to: Date()),
+                  let range = calendar.dateInterval(of: .month, for: month) else { return 0 }
+            return all.filter { range.contains($0.date) }.reduce(0) { $0 + $1.amount }
+        }
+        let top = max(bars.max() ?? 1, 1)
         return Button { path.append(Page.costs) } label: {
             HStack(alignment: .center, spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("SPENT THIS YEAR").font(.rounded(12, .heavy)).tracking(1).foregroundStyle(.secondary)
-                    Text(moneyShort(spent)).font(.rounded(30, .heavy))
-                    Text(spent > 0 ? "About \(moneyShort(spent / months)) a month" : "Fill-ups and services add up here")
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Spent this year", systemImage: "dollarsign.circle")
+                        .font(.rounded(16, .semibold))
+                    Text(moneyShort(spent)).font(.rounded(36, .heavy))
+                    Text("Avg. \(moneyShort(spent / months)) / month • \(cars.count) \(cars.count == 1 ? "vehicle" : "vehicles")")
                         .font(.rounded(14)).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Image(systemName: "chart.bar.fill").font(.title2).foregroundStyle(Color.brand)
+                HStack(alignment: .bottom, spacing: 6) {
+                    ForEach(Array(bars.enumerated()), id: \.offset) { _, value in
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(LinearGradient(colors: [Color.brand, Color.brandDeep], startPoint: .top, endPoint: .bottom))
+                            .frame(width: 16, height: max(8, value / top * 64))
+                    }
+                }
+                .frame(height: 64, alignment: .bottom)
                 Image(systemName: "chevron.right").foregroundStyle(.tertiary)
             }
-            .card()
+            .padding(18)
+            .background(Color.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.primary.opacity(0.06), lineWidth: 1))
+            .shadow(color: .black.opacity(0.06), radius: 8, y: 2)
         }
         .buttonStyle(.plain)
     }
@@ -333,93 +360,157 @@ struct CarCard: View {
     var body: some View {
         let urgent = car.mostUrgent
         let status = urgent?.status(odometerKm: car.odometerKm) ?? .good
-        VStack(alignment: .leading, spacing: 0) {
+        let live = app.drive.activeCarID == car.id && app.drive.obd.state == .connected
+        VStack(alignment: .leading, spacing: 14) {
             Button { path.append(car.id) } label: {
-                ZStack(alignment: .bottomLeading) {
-                    CarPhoto(car: car, height: 170)
-                    LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 6) {
-                            if let year = car.year { InfoChip(text: String(year), onDark: true) }
-                            if !car.plate.isEmpty { InfoChip(text: car.plate.uppercased(), onDark: true) }
-                            if !car.personName.isEmpty, car.personUserId != app.profile?.userId {
-                                InfoChip(text: "\(car.personName.split(separator: " ").first.map(String.init) ?? car.personName)'s", symbol: "person.fill", onDark: true)
-                            }
-                            if app.isConnected && car.serverVIN != nil { InfoChip(text: "Synced", symbol: "checkmark.icloud.fill", onDark: true) }
-                        }
-                        Text(car.title).font(.rounded(22, .heavy)).foregroundStyle(.white).lineLimit(1)
-                        if let subtitle = car.subtitle {
-                            Text(subtitle).font(.rounded(14, .semibold)).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
-                        }
-                    }
-                    .padding(14)
-                }
-                .overlay(alignment: .topTrailing) {
+                VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 6) {
-                        if app.drive.activeCarID == car.id && app.drive.obd.state == .connected {
-                            Label("Live", systemImage: "dot.radiowaves.left.and.right")
-                                .font(.rounded(12, .bold)).padding(.horizontal, 8).padding(.vertical, 4)
-                                .background(Color.brand, in: Capsule()).foregroundStyle(.white)
+                        if live {
+                            tag("Connected • Live", symbol: "dot.radiowaves.left.and.right", color: Color.brand)
                         }
-                        if urgent != nil { StatusTag(status: status) }
+                        switch status {
+                        case .overdue: tag("Needs attention", symbol: "exclamationmark.triangle.fill", color: .red)
+                        case .soon: tag("Due soon", symbol: "clock.fill", color: .orange)
+                        default: tag("Good status", symbol: nil, color: Color.brandDeep)
+                        }
+                        Spacer(minLength: 4)
+                        if let year = car.year { plainChip(String(year)) }
+                        if !car.plate.isEmpty { plainChip(car.plate.uppercased()) }
                     }
-                    .padding(12)
+                    HStack(alignment: .center, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(car.title).font(.rounded(26, .heavy)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
+                            if let subtitle = car.subtitle {
+                                Text(subtitle).font(.rounded(15)).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            if !car.personName.isEmpty, car.personUserId != app.profile?.userId {
+                                Label("\(car.personName.split(separator: " ").first.map(String.init) ?? car.personName)'s", systemImage: "person.fill")
+                                    .font(.rounded(13, .semibold)).foregroundStyle(Color.brandDeep)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        CarThumb(car: car)
+                    }
                 }
             }
             .buttonStyle(.plain)
 
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .top) {
+            HStack(spacing: 10) {
+                infoTile(symbol: "oilcan.fill", title: urgent?.title ?? "Next service") {
                     if let urgent {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(urgent.title.uppercased()).font(.rounded(12, .heavy)).tracking(0.8).foregroundStyle(.secondary)
-                            Text(urgent.nextText(odometerKm: car.odometerKm).replacingOccurrences(of: "Next in about ", with: "In "))
-                                .font(.rounded(17, .bold))
-                                .foregroundStyle(status == .good ? Color.primary : status.color)
-                                .lineLimit(2)
+                        let text = urgent.nextText(odometerKm: car.odometerKm).replacingOccurrences(of: "Next in about ", with: "In ")
+                        HStack(spacing: 5) {
+                            if status == .overdue { Circle().fill(Color.red).frame(width: 8, height: 8) }
+                            Text(text).font(.rounded(15, .bold))
+                                .foregroundStyle(status == .overdue ? Color.red : .primary)
+                                .lineLimit(2).minimumScaleFactor(0.8)
                         }
                     } else {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("NEXT UP").font(.rounded(12, .heavy)).tracking(0.8).foregroundStyle(.secondary)
-                            Text("Log an oil change to start reminders").font(.rounded(15, .semibold)).foregroundStyle(.secondary)
-                        }
-                    }
-                    Spacer()
-                    if car.odometerKm > 0 {
-                        VStack(alignment: .trailing, spacing: 3) {
-                            Text("ODOMETER").font(.rounded(12, .heavy)).tracking(0.8).foregroundStyle(.secondary)
-                            BigNumber(value: Units.number(Units.displayDistance(km: car.odometerKm)), unit: Units.distanceUnit, size: 20)
-                        }
+                        Text("Log a service to start").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
                     }
                 }
-                HStack(spacing: 8) {
-                    if let urgent, status == .overdue || status == .soon {
-                        Button { log(urgent.code.isEmpty ? urgent.title : urgent.code) } label: {
-                            Text("Log \(urgent.title.lowercased()) now").lineLimit(1)
-                        }
-                        .buttonStyle(PillButtonStyle(kind: status == .overdue ? .danger : .strong))
-                    } else {
-                        Button { log(nil) } label: { Label("Log service", systemImage: "wrench.adjustable") }
-                            .buttonStyle(.pill(.soft))
-                    }
-                    Button(action: fillUp) { Label("Fill up", systemImage: "fuelpump.fill") }
-                        .buttonStyle(.pill(.brand))
-                        .frame(maxWidth: 130)
-                }
-                if !car.troubleCodes.isEmpty {
-                    Label("Check engine light: \(car.troubleCodes.replacingOccurrences(of: ",", with: ", "))", systemImage: "engine.combustion.fill")
-                        .font(.rounded(13, .bold)).foregroundStyle(Color.brandDeep)
+                infoTile(symbol: "gauge.with.dots.needle.33percent", title: "Odometer") {
+                    Text(car.odometerKm > 0 ? "\(Units.number(Units.displayDistance(km: car.odometerKm))) \(Units.distanceUnit)" : "–")
+                        .font(.rounded(15, .bold))
                 }
             }
-            .padding(14)
-        }
-        .background(Color.card)
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .overlay(alignment: .leading) {
-            if status == .overdue {
-                RoundedRectangle(cornerRadius: 2).fill(Color.red).frame(width: 4).padding(.vertical, 24)
+
+            if !car.troubleCodes.isEmpty {
+                Label("Check engine light: \(car.troubleCodes.replacingOccurrences(of: ",", with: ", "))", systemImage: "exclamationmark.triangle.fill")
+                    .font(.rounded(15, .medium))
+                    .foregroundStyle(Color.orange)
+                    .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .background(Color.orange.opacity(0.13), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+
+            HStack(spacing: 10) {
+                if let urgent, status == .overdue {
+                    Button { log(urgent.code.isEmpty ? urgent.title : urgent.code) } label: {
+                        Label("Service due • Log", systemImage: "wrench.adjustable")
+                            .font(.rounded(16, .semibold)).foregroundStyle(.red)
+                            .frame(maxWidth: .infinity).frame(height: 48)
+                            .background(Color.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Button { log(nil) } label: {
+                        Label("Log service", systemImage: "wrench.adjustable")
+                            .font(.rounded(16, .semibold)).foregroundStyle(.primary)
+                            .frame(maxWidth: .infinity).frame(height: 48)
+                            .background(Color.chip, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+                Button(action: fillUp) {
+                    Label("Fill up", systemImage: "fuelpump.fill")
+                        .font(.rounded(16, .semibold)).foregroundStyle(Color.brandDeep)
+                        .frame(maxWidth: .infinity).frame(height: 48)
+                        .background(Color.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
             }
         }
+        .padding(18)
+        .background(Color.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(Color.primary.opacity(0.06), lineWidth: 1))
         .shadow(color: .black.opacity(0.07), radius: 10, y: 4)
+    }
+
+    private func tag(_ text: String, symbol: String?, color: Color) -> some View {
+        HStack(spacing: 4) {
+            if let symbol { Image(systemName: symbol).font(.system(size: 11, weight: .bold)) }
+            Text(text).font(.rounded(13, .semibold)).lineLimit(1)
+        }
+        .foregroundStyle(color)
+        .padding(.horizontal, 10).frame(height: 28)
+        .background(color.opacity(0.13), in: Capsule())
+    }
+
+    private func plainChip(_ text: String) -> some View {
+        Text(text).font(.rounded(13, .semibold)).foregroundStyle(.secondary)
+            .padding(.horizontal, 8).frame(height: 26)
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Color.primary.opacity(0.15), lineWidth: 1))
+    }
+
+    private func infoTile<Value: View>(symbol: String, title: String, @ViewBuilder value: () -> Value) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
+                .padding(.top, 2)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.rounded(14)).foregroundStyle(.secondary).lineLimit(1)
+                value()
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.primary.opacity(0.12), lineWidth: 1))
+    }
+}
+
+/// The vehicle's photo, or its picture on its color, to the right of its name.
+struct CarThumb: View {
+    let car: Car
+    var width: CGFloat = 130
+    var height: CGFloat = 80
+
+    var body: some View {
+        Group {
+            if let data = car.photo, let image = UIImage(data: data) {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                LinearGradient(
+                    colors: car.cardColor.isEmpty ? [Color.brand.opacity(0.85), Color.brand.opacity(0.45)] : CardPalette.colors(car.cardColor, kind: "car"),
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                )
+                .overlay(
+                    VehicleGlyph(type: car.vehicleType)
+                        .frame(width: width * 0.6, height: height * 0.55)
+                        .foregroundStyle(.white.opacity(0.9))
+                )
+            }
+        }
+        .frame(width: width, height: height)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
