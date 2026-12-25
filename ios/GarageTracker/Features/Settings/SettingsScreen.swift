@@ -28,35 +28,46 @@ struct SettingsScreen: View {
 
                 Section {
                     if let current {
-                        row("person.3.fill", "Group management") {
+                        row("person.3.fill", "Group management", "Members, who sees what, remove people") {
                             GroupManageView(group: current) { await reload() }
                         }
                     }
                     Button { addingPerson = true } label: {
-                        SettingsRow(symbol: "person.badge.plus", title: "Add people", chevron: false)
+                        SettingsRow(symbol: "person.badge.plus", title: "Add new member", subtitle: "Invite with a link or QR code", chevron: true)
                     }
-                    row("bell.badge.fill", "Smart notifications") { MyNotificationsView(group: current) }
-                    row("location.fill", "Location sharing") { LocationSharingView() }
-                    row("mappin.and.ellipse", "Places") { FamilyScreen() }
+                    row("bell.badge.fill", "Smart notifications", "Arrivals, departures, driving and who gets mine") { MyNotificationsView(group: current) }
+                    row("location.fill", "Location sharing", "Share, pause, battery saver, guest links") { LocationSharingView() }
+                    row("mappin.and.ellipse", "Saved places", "Home, work, school and your own spots") { FamilyScreen() }
                 } header: {
-                    Text("\(current?.name ?? "Group") settings")
+                    Text("Group & family")
                 }
 
                 Section {
-                    row("person.crop.circle.fill", "Account") { AccountSettingsView() }
-                    row("car.fill", "Driving and vehicles") { DrivingSettingsView() }
-                    row("sos", "SOS and emergency contacts") { SafetySettingsView() }
-                    row("map.fill", "Map and appearance") { MapAppearanceView() }
-                    row("lock.shield.fill", "Privacy and security") { PrivacySecurityView() }
-                    row("server.rack", "Your own server (optional)") { OwnServerView() }
-                    row("info.circle.fill", "About") { AboutSettingsView() }
+                    row("person.crop.circle.fill", "Account & profile", "Your name and how you look on the map") { AccountSettingsView() }
+                    row("car.fill", "Driving & vehicles", "Crash detection, features, your usual vehicle") { DrivingSettingsView() }
+                    row("sos", "SOS & emergency contacts", "Who gets your SOS, crash alerts, contacts", tint: .red) { SafetySettingsView() }
+                    row("map.fill", "Map style & appearance", "Light and dark map, app look, suggestions") { MapAppearanceView() }
+                    row("lock.shield.fill", "Privacy & data security", "Our promise, who looked, erase this phone") { PrivacySecurityView() }
+                    row("server.rack", "Your own server", "Website and smart home (optional)") { OwnServerView() }
+                    row("info.circle.fill", "About", "Version, source code, credits") { AboutSettingsView() }
                 } header: {
-                    Text("Everyone settings")
+                    Text("Preferences & safety")
                 }
 
                 Section {
-                    Button(app.isDemo ? "Leave the demo" : "Sign out", role: .destructive) { confirmSignOut = true }
-                        .frame(maxWidth: .infinity)
+                    VStack(spacing: 12) {
+                        Text("Version \(Self.version) • Private family sharing • Free & open")
+                            .font(.rounded(13)).foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                        Button(app.isDemo ? "Leave the demo" : "Sign out") { confirmSignOut = true }
+                            .font(.rounded(15, .semibold))
+                            .foregroundStyle(.primary)
+                            .padding(.horizontal, 18).frame(height: 36)
+                            .background(Color.chip, in: Capsule())
+                            .buttonStyle(.plain)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
                 }
             }
             .settingsLook()
@@ -81,33 +92,46 @@ struct SettingsScreen: View {
         }
     }
 
-    /// The group at the top, with a switcher when you're in more than one.
+    /// The group at the top: who's in it, an invite button, and a switcher.
     @ViewBuilder private var groupHeader: some View {
         Section {
-            HStack(spacing: 12) {
-                AvatarStack(drivers: shownMembers.map(\.asDriver), size: 38)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(current?.name ?? "Your family").font(.rounded(20, .heavy))
-                    Text(shownMembers.count == 1 ? "1 person" : "\(shownMembers.count) people")
-                        .font(.rounded(14)).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-                if groups.count > 1 {
-                    Menu {
-                        ForEach(groups) { g in
-                            Button(g.name) { picked = g }
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) {
+                    AvatarStack(drivers: shownMembers.map(\.asDriver), size: 40)
+                    VStack(alignment: .leading, spacing: 2) {
+                        if groups.count > 1 {
+                            Menu {
+                                ForEach(groups) { g in Button(g.name) { picked = g } }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Text(current?.name ?? "Your family").font(.rounded(18, .bold))
+                                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .heavy))
+                                }
+                                .foregroundStyle(.primary)
+                            }
+                        } else {
+                            Text(current?.name ?? "Your family").font(.rounded(18, .bold))
                         }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text("Switch")
-                            Image(systemName: "chevron.down")
-                        }
-                        .font(.rounded(15, .semibold))
-                        .foregroundStyle(Color.brand)
+                        Text("\(shownMembers.count) \(shownMembers.count == 1 ? "member" : "members") • Active")
+                            .font(.rounded(14)).foregroundStyle(.secondary)
                     }
+                    Spacer(minLength: 4)
+                    Button { addingPerson = true } label: {
+                        Label("Invite", systemImage: "plus")
+                            .font(.rounded(15, .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14).frame(height: 38)
+                            .background(Color.brand, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
                 }
+                Divider()
+                Label(app.tracking.isEnabled || app.isDemo ? "Location sharing is on" : "Location sharing is off",
+                      systemImage: app.tracking.isEnabled || app.isDemo ? "checkmark" : "exclamationmark.triangle.fill")
+                    .font(.rounded(14))
+                    .foregroundStyle(app.tracking.isEnabled || app.isDemo ? Color.secondary : Color.red)
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, 6)
         }
     }
 
@@ -117,11 +141,12 @@ struct SettingsScreen: View {
         return members.filter { ids.contains($0.userId) }
     }
 
-    private func row<Destination: View>(_ symbol: String, _ title: String, @ViewBuilder destination: @escaping () -> Destination) -> some View {
+    private func row<Destination: View>(_ symbol: String, _ title: String, _ subtitle: String, tint: Color = Color.brand,
+                                        @ViewBuilder destination: @escaping () -> Destination) -> some View {
         NavigationLink {
             destination()
         } label: {
-            SettingsRow(symbol: symbol, title: title, chevron: false)
+            SettingsRow(symbol: symbol, title: title, subtitle: subtitle, tint: tint, chevron: false)
         }
     }
 
@@ -140,25 +165,33 @@ struct SettingsScreen: View {
     }
 }
 
-/// One settings row: a blue icon and a title.
+/// One settings row: an icon on a soft tile, a title and a short description.
 struct SettingsRow: View {
     let symbol: String
     let title: String
+    var subtitle: String? = nil
+    var tint: Color = Color.brand
     var chevron = true
 
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: symbol)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(Color.brand)
-                .frame(width: 28)
-            Text(title).foregroundStyle(.primary)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 40, height: 40)
+                .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.rounded(17)).foregroundStyle(.primary)
+                if let subtitle {
+                    Text(subtitle).font(.rounded(13)).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
             Spacer(minLength: 0)
             if chevron {
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 2)
     }
 }
 
