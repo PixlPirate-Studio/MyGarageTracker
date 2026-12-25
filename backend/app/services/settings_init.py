@@ -509,6 +509,18 @@ DEFAULT_SETTINGS: dict[str, SettingSeed] = {
         "description": "Notify about severe weather warnings where family members are (US, GarageTracker)",
         "encrypted": False,
     },
+    "notify_drive_completed": {
+        "value": "false",
+        "category": "notifications",
+        "description": "Notify when someone finishes a drive (GarageTracker)",
+        "encrypted": False,
+    },
+    "notify_flights": {
+        "value": "true",
+        "category": "notifications",
+        "description": "Notify when someone's flight lands (GarageTracker)",
+        "encrypted": False,
+    },
     "privacy_allow_pause": {
         "value": "true",
         "category": "general",

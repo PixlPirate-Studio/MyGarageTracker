@@ -95,6 +95,19 @@ async def _ingest(params: Mapping[str, str], db: AsyncSession) -> Response:
             vin=device.vin if follow else None,
         )
 
+    # A GPS tracker on one of the family's items (keys, a bag, a bike).
+    if link is None and not device.vin:
+        from app.routes.pets_items import record_item_report
+
+        await record_item_report(
+            db,
+            device.device_id,
+            position.latitude,
+            position.longitude,
+            timestamp,
+            position.phone_battery_pct,
+        )
+
     outcome = None
     if follow and device.vin:
         # The carrier becomes the vehicle's last driver, before the point is

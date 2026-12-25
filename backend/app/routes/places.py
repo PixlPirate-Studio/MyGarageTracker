@@ -20,6 +20,7 @@ from app.routes.tracking import _visible_vehicles
 from app.services.auth import get_vehicle_or_403, require_auth
 from app.services.driver_profile_service import DriverProfileService
 from app.services.places_service import distance_m
+from app.utils.datetime_utils import utc_now
 
 router = APIRouter(tags=["Places"])
 
@@ -366,6 +367,12 @@ async def get_history(
         if user_id not in await _visible_people(db, current_user):
             raise HTTPException(status_code=403, detail="This person isn't sharing their location")
         from app.services.privacy_service import record_views, sharing_state
+        from app.services.safety_service import full_sharing_with
+
+        if not await full_sharing_with(db, current_user, user_id):
+            raise HTTPException(
+                status_code=403, detail="Location history isn't shared in your group"
+            )
 
         if (await sharing_state(db, user_id)).paused and (
             current_user is None or current_user.id != user_id
@@ -478,3 +485,80 @@ async def get_history(
         moving_seconds=moving,
         top_speed_kmh=round(top, 1) if top is not None else None,
     )
+
+
+class PlaceSuggestion(BaseModel):
+    latitude: float
+    longitude: float
+    #: Days someone stayed there in the last 30.
+    days: int
+    #: Who was there.
+    names: list[str]
+
+
+@router.get("/api/places/suggestions", response_model=list[PlaceSuggestion])
+async def place_suggestions(
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> list[PlaceSuggestion]:
+    """Spots the family keeps going to that aren't saved places yet."""
+    from app.models.garagetracker import PersonPoint
+    from app.services.places_service import distance_m
+    from app.services.safety_service import full_sharing_with
+
+    people = [
+        uid
+        for uid in await _visible_people(db, current_user)
+        if await full_sharing_with(db, current_user, uid)
+    ]
+    if not people:
+        return []
+    since = utc_now().replace(tzinfo=None) - timedelta(days=30)
+    rows = (
+        await db.execute(
+            select(
+                PersonPoint.user_id,
+                PersonPoint.latitude,
+                PersonPoint.longitude,
+                PersonPoint.timestamp,
+            )
+            .where(
+                PersonPoint.user_id.in_(people),
+                PersonPoint.timestamp >= since,
+                (PersonPoint.speed_kmh.is_(None)) | (PersonPoint.speed_kmh < 3),
+            )
+            .limit(50_000)
+        )
+    ).all()
+    # About 200 m squares: which days, and who, stayed in each.
+    cells: dict[tuple[int, int], dict] = {}
+    for uid, lat, lon, ts in rows:
+        key = (round(lat / 0.002), round(lon / 0.0025))
+        cell = cells.setdefault(
+            key, {"days": set(), "users": set(), "lat": 0.0, "lon": 0.0, "n": 0}
+        )
+        cell["days"].add(ts.date())
+        cell["users"].add(uid)
+        cell["lat"] += lat
+        cell["lon"] += lon
+        cell["n"] += 1
+    places = (await db.scalars(select(Place))).all()
+    found = []
+    for cell in cells.values():
+        if len(cell["days"]) < 3:
+            continue
+        lat, lon = cell["lat"] / cell["n"], cell["lon"] / cell["n"]
+        if any(distance_m(lat, lon, p.latitude, p.longitude) <= p.radius_m + 150 for p in places):
+            continue
+        found.append((len(cell["days"]), lat, lon, cell["users"]))
+    found.sort(key=lambda f: -f[0])
+    infos = await DriverProfileService(db).driver_infos({u for f in found[:8] for u in f[3]})
+    return [
+        PlaceSuggestion(
+            latitude=round(lat, 5),
+            longitude=round(lon, 5),
+            days=days,
+            names=sorted(infos[u].name for u in users if u in infos),
+        )
+        for days, lat, lon, users in found[:8]
+    ]

@@ -59,6 +59,8 @@ EVENT_SETTINGS_MAP = {
     # GarageTracker: someone didn't arrive / missed a curfew; severe weather
     "arrival_alert": ("ntfy_enabled", "notify_arrival_alerts"),
     "weather_alert": ("ntfy_enabled", "notify_weather_alerts"),
+    "drive_completed": ("ntfy_enabled", "notify_drive_completed"),
+    "flight_landed": ("ntfy_enabled", "notify_flights"),
 }
 
 # Priority mapping for different event types
@@ -80,6 +82,8 @@ EVENT_PRIORITY_MAP = {
     "low_battery": "default",
     "arrival_alert": "high",
     "weather_alert": "high",
+    "drive_completed": "low",
+    "flight_landed": "default",
 }
 
 # Tags mapping for different event types (emoji names for ntfy)
@@ -101,6 +105,8 @@ EVENT_TAGS_MAP = {
     "low_battery": ["battery", "warning"],
     "arrival_alert": ["clock", "house"],
     "weather_alert": ["cloud_with_lightning_and_rain", "warning"],
+    "drive_completed": ["car"],
+    "flight_landed": ["airplane"],
 }
 
 

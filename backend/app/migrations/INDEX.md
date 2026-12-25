@@ -181,3 +181,4 @@ migrations must swallow their own operational errors.
 | `903_garagetracker_display_name` | **FATAL**: GarageTracker: a display name separate from the login. |
 | `904_garagetracker_marker_image` | **FATAL**: GarageTracker: your own map icon. |
 | `905_garagetracker_privacy_and_schedules` | **FATAL**: GarageTracker: pausing and area-only sharing, and place alert schedules. |
+| `906_garagetracker_group_sharing` | **FATAL**: GarageTracker: group sharing levels and temporary groups. |

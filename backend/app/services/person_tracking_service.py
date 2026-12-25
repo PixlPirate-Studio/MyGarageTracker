@@ -25,6 +25,9 @@ DRIVING_KMH = 15.0
 #: Keep following the vehicle this long after the last driving-speed report,
 #: so red lights and parking still land on the vehicle.
 FOLLOW_TAIL = timedelta(minutes=2)
+#: A jump at least this far, this fast, between two reports is a flight.
+FLIGHT_MIN_KM = 150.0
+FLIGHT_MIN_KMH = 250.0
 
 
 class PersonTrackingService:
@@ -51,14 +54,17 @@ class PersonTrackingService:
             return
         if sharing.approximate:
             latitude, longitude = round_area(latitude), round_area(longitude)
-        previous = (
+        last = (
             await self.db.execute(
-                select(PersonPoint.battery_pct)
+                select(PersonPoint)
                 .where(PersonPoint.user_id == user_id)
                 .order_by(PersonPoint.timestamp.desc())
                 .limit(1)
             )
         ).scalar()
+        previous = last.battery_pct if last is not None else None
+        if last is not None and not sharing.approximate:
+            await self._check_flight(user_id, last, latitude, longitude, timestamp)
         self.db.add(
             PersonPoint(
                 user_id=user_id,
@@ -95,6 +101,38 @@ class PersonTrackingService:
                 )
         except Exception:
             logger.exception("Safety check failed for user %s", user_id)
+
+    async def _check_flight(
+        self, user_id: int, last: PersonPoint, latitude: float, longitude: float, at: datetime
+    ) -> None:
+        """Phones go quiet in flight. A report far away soon after the last one
+        means a flight just landed: tell the family."""
+        from app.services.places_service import distance_m
+
+        hours = (at - last.timestamp).total_seconds() / 3600
+        if hours <= 0 or hours > 20:
+            return
+        km = distance_m(last.latitude, last.longitude, latitude, longitude) / 1000
+        if km < FLIGHT_MIN_KM or km / hours < FLIGHT_MIN_KMH:
+            return
+        from app.models.user import User
+        from app.services.driver_profile_service import shown_name
+        from app.services.post_commit import after_commit
+
+        user = await self.db.get(User, user_id)
+        name = await shown_name(self.db, user) if user else "Someone"
+        miles = km / 1.609344
+
+        async def _send(own: AsyncSession) -> None:
+            from app.services.notifications.dispatcher import NotificationDispatcher
+
+            await NotificationDispatcher(own).dispatch(
+                event_type="flight_landed",
+                title=f"{name} landed",
+                message=f"{name}'s phone is back on, about {miles:,.0f} mi from where it was. Looks like a flight landed.",
+            )
+
+        after_commit(self.db, _send, label=f"flight landed for user {user_id}")
 
     async def should_follow_vehicle(
         self,

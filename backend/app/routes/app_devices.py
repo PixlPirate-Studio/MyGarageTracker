@@ -304,6 +304,8 @@ class FamilyMember(BaseModel):
     share_location: bool = True
     #: Phones signed in with the GarageTracker app.
     phones: int = 0
+    #: "Mom", "Partner", "Friend"... or None.
+    role: str | None = None
 
 
 class InviteIn(BaseModel):
@@ -311,6 +313,39 @@ class InviteIn(BaseModel):
     #: someone who already has an account.
     name: str | None = Field(default=None, min_length=1, max_length=80)
     user_id: int | None = None
+    #: Who they are to the family: mom, dad, child, grandparent, partner,
+    #: friend or other. Optional.
+    role: str | None = Field(
+        default=None, pattern="^(mom|dad|child|grandparent|partner|friend|other)$"
+    )
+
+
+#: The app's role choices, stored in the account's relationship fields.
+ROLES: dict[str, tuple[str, str | None]] = {
+    "mom": ("parent", "Mom"),
+    "dad": ("parent", "Dad"),
+    "child": ("child", None),
+    "grandparent": ("grandparent", None),
+    "partner": ("spouse", None),
+    "friend": ("friend", None),
+    "other": ("other", None),
+}
+ROLE_LABELS = {
+    "spouse": "Partner",
+    "child": "Child",
+    "parent": "Parent",
+    "sibling": "Sibling",
+    "grandparent": "Grandparent",
+    "grandchild": "Grandchild",
+    "in_law": "In-law",
+    "friend": "Friend",
+}
+
+
+def role_label(user: User) -> str | None:
+    if user.relationship_custom:
+        return user.relationship_custom
+    return ROLE_LABELS.get(user.relationship or "")
 
 
 class Invite(BaseModel):
@@ -332,11 +367,8 @@ async def family_members(
         ids = set(await visible_user_ids(db, user))
     ids.add(user.id)
     infos = await DriverProfileService(db).driver_infos(ids)
-    admins = {
-        u.id
-        for u in (await db.scalars(select(User).where(User.id.in_(ids)))).all()
-        if acts_as_admin(u)
-    }
+    people = {u.id: u for u in (await db.scalars(select(User).where(User.id.in_(ids)))).all()}
+    admins = {uid for uid, u in people.items() if acts_as_admin(u)}
     phone_rows = await db.execute(
         select(AppDevice.user_id, func.count())
         .where(AppDevice.user_id.in_(ids))
@@ -352,6 +384,7 @@ async def family_members(
             is_you=info.user_id == user.id,
             share_location=info.share_location,
             phones=phones.get(info.user_id, 0),
+            role=role_label(people[info.user_id]) if info.user_id in people else None,
         )
         for info in infos.values()
     ]
@@ -380,6 +413,8 @@ async def invite(
         member = await db.get(User, payload.user_id)
         if member is None or not member.is_active:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "That person wasn't found.")
+        if payload.role:
+            member.relationship, member.relationship_custom = ROLES[payload.role]
     elif payload.name:
         name = payload.name.strip()
         if not name:
@@ -396,6 +431,7 @@ async def invite(
             n += 1
             username = f"{base}{n}"
         unit_kwargs = await new_user_unit_kwargs(db)
+        role = ROLES.get(payload.role or "", (None, None))
         member = User(
             username=username,
             email=f"{username}@family.example.com",
@@ -405,7 +441,8 @@ async def invite(
             hashed_password=hash_password(secrets.token_urlsafe(32)),
             is_active=True,
             is_admin=False,
-            relationship=None,
+            relationship=role[0],
+            relationship_custom=role[1],
             show_on_family_dashboard=True,
             **unit_kwargs,
         )

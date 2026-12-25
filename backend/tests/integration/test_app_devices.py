@@ -147,8 +147,8 @@ async def test_admin_invites_someone_who_joins_by_code(
 
 
 @pytest.mark.asyncio
-async def test_only_an_admin_can_invite(client, non_admin_user):
-    web = await _web_headers(client, non_admin_user["username"])
+async def test_only_an_admin_can_invite(client, non_admin_headers):
+    web = non_admin_headers
     refused = await client.post("/api/app/invite", json={"name": "Nope"}, headers=web)
     assert refused.status_code == 403
     me = (await client.get("/api/profile/me", headers=web)).json()

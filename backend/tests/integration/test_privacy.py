@@ -157,7 +157,9 @@ async def test_family_can_turn_pausing_off(client, auth_headers, clean):
 
 
 @pytest.mark.asyncio
-async def test_who_looked(client, auth_headers, test_user, non_admin_user, clean, db_session):
+async def test_who_looked(
+    client, auth_headers, test_user, non_admin_user, non_admin_headers, clean, db_session
+):
     db_session.add(
         PersonPoint(
             user_id=non_admin_user["id"],
@@ -177,14 +179,7 @@ async def test_who_looked(client, auth_headers, test_user, non_admin_user, clean
     ).all()
     assert len(views) == 1 and views[0].viewer_id == test_user["id"]
 
-    login = await client.post(
-        "/api/auth/login",
-        json={"username": non_admin_user["username"], "password": "testpassword123"},
-    )
-    other = {
-        "Authorization": f"Bearer {login.json()['access_token']}",
-        "X-CSRF-Token": login.json()["csrf_token"],
-    }
+    other = non_admin_headers
     seen = (await client.get("/api/privacy/views", headers=other)).json()
     assert [v["user_id"] for v in seen] == [test_user["id"]]
 

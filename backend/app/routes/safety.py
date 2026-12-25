@@ -11,7 +11,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -22,7 +22,7 @@ from app.database import get_db
 from app.models.garagetracker import Circle, CircleMember, DriveSummary, SafetyEvent
 from app.models.user import User
 from app.services.auth import acts_as_admin, require_auth
-from app.services.driver_profile_service import DriverProfileService
+from app.services.driver_profile_service import DriverProfileService, shown_name
 from app.services.safety_service import SafetyService, visible_user_ids
 from app.utils.datetime_utils import utc_now
 
@@ -132,6 +132,31 @@ async def check_in(
     return (await _events_out(db, [event]))[0]
 
 
+class RingIn(BaseModel):
+    user_id: int
+
+
+@router.post("/api/safety/ring", response_model=SafetyEventOut)
+async def ring_phone(
+    payload: RingIn,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> SafetyEventOut:
+    """Ring someone's phone: their GarageTracker app plays a loud alert, and the
+    family's alert service sends it too."""
+    user = _signed_in(current_user)
+    if payload.user_id == user.id or payload.user_id not in await visible_user_ids(db, user):
+        raise HTTPException(status_code=404, detail="Person not found")
+    target = await db.get(User, payload.user_id)
+    target_name = await shown_name(db, target) if target else "someone"
+    event = await SafetyService(db).record(
+        user.id, "ring", message=f"@{payload.user_id} {target_name}"
+    )
+    await db.commit()
+    assert event is not None
+    return (await _events_out(db, [event]))[0]
+
+
 @router.post("/api/safety/events/{event_id}/ok", response_model=SafetyEventOut)
 async def im_ok(
     event_id: int,
@@ -230,6 +255,7 @@ async def save_drive(
             DriveSummary.user_id == user.id, DriveSummary.client_id == payload.client_id
         )
     )
+    is_new = row is None
     if row is None:
         row = DriveSummary(user_id=user.id, client_id=payload.client_id)
         db.add(row)
@@ -248,9 +274,132 @@ async def save_drive(
     row.speeding_seconds = payload.speeding_seconds
     row.phone_seconds = payload.phone_seconds
     row.score = payload.score
+    if is_new and payload.distance_km >= 1:
+        _drive_alert(db, await shown_name(db, user), payload.distance_km, payload.score)
     await db.commit()
     await db.refresh(row)
     return DriveOut.model_validate(row, from_attributes=True)
+
+
+def _drive_alert(db: AsyncSession, name: str, distance_km: float, score: int) -> None:
+    """ "Jared finished a drive: 14.7 mi, score 92" (if the family turned it on)."""
+    from app.services.post_commit import after_commit
+
+    miles = distance_km / 1.609344
+
+    async def _send(own: AsyncSession) -> None:
+        from app.services.notifications.dispatcher import NotificationDispatcher
+
+        await NotificationDispatcher(own).dispatch(
+            event_type="drive_completed",
+            title=f"{name} finished a drive",
+            message=f"{name} drove {miles:.1f} mi ({distance_km:.1f} km). Score {score}.",
+        )
+
+    after_commit(db, _send, label="drive completed")
+
+
+class FamilyDriver(BaseModel):
+    user_id: int
+    name: str
+    avatar_url: str | None = None
+    drives: int
+    distance_km: float
+    max_speed_kmh: float
+    hard_brakes: int
+    rapid_accels: int
+    speeding_seconds: int
+    phone_seconds: int
+    score: int | None
+
+
+class FamilyWeek(BaseModel):
+    #: Monday of the week (household calendar).
+    week_start: date
+    drives: int
+    distance_km: float
+    hard_brakes: int
+    rapid_accels: int
+    speeding_seconds: int
+    phone_seconds: int
+    #: Who drove fastest this week, and how fast.
+    top_speed_kmh: float
+    top_speed_user_id: int | None
+    people: list[FamilyDriver]
+
+
+@router.get("/api/driving/family", response_model=FamilyWeek)
+async def family_week(
+    weeks_ago: int = Query(0, ge=0, le=52),
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> FamilyWeek:
+    """Everyone's driving for one week (Monday to Sunday), for the weekly report."""
+    from app.services.safety_service import full_sharing_with
+    from app.utils.household_time import household_zone
+
+    me = _signed_in(current_user)
+    zone = household_zone()
+    today = datetime.now(UTC).astimezone(zone).date()
+    monday = today - timedelta(days=today.weekday()) - timedelta(weeks=weeks_ago)
+    start = (
+        datetime.combine(monday, datetime.min.time(), tzinfo=zone)
+        .astimezone(UTC)
+        .replace(tzinfo=None)
+    )
+    end = start + timedelta(days=7)
+    people = [
+        uid
+        for uid in sorted(await visible_user_ids(db, me))
+        if await full_sharing_with(db, me, uid)
+    ]
+    rows = list(
+        (
+            await db.scalars(
+                select(DriveSummary).where(
+                    DriveSummary.user_id.in_(people),
+                    DriveSummary.started_at >= start,
+                    DriveSummary.started_at < end,
+                )
+            )
+        ).all()
+    )
+    infos = await DriverProfileService(db).driver_infos(set(people))
+    out: list[FamilyDriver] = []
+    for uid in people:
+        mine = [r for r in rows if r.user_id == uid]
+        weight = sum(max(r.distance_km, 0.1) for r in mine)
+        out.append(
+            FamilyDriver(
+                user_id=uid,
+                name=infos[uid].name if uid in infos else "",
+                avatar_url=infos[uid].avatar_url if uid in infos else None,
+                drives=len(mine),
+                distance_km=round(sum(r.distance_km for r in mine), 1),
+                max_speed_kmh=max((r.max_speed_kmh for r in mine), default=0),
+                hard_brakes=sum(r.hard_brakes for r in mine),
+                rapid_accels=sum(r.rapid_accels for r in mine),
+                speeding_seconds=sum(r.speeding_seconds for r in mine),
+                phone_seconds=sum(r.phone_seconds for r in mine),
+                score=round(sum(r.score * max(r.distance_km, 0.1) for r in mine) / weight)
+                if mine
+                else None,
+            )
+        )
+    out.sort(key=lambda d: (-d.drives, d.name.lower()))
+    fastest = max(out, key=lambda d: d.max_speed_kmh, default=None)
+    return FamilyWeek(
+        week_start=monday,
+        drives=sum(d.drives for d in out),
+        distance_km=round(sum(d.distance_km for d in out), 1),
+        hard_brakes=sum(d.hard_brakes for d in out),
+        rapid_accels=sum(d.rapid_accels for d in out),
+        speeding_seconds=sum(d.speeding_seconds for d in out),
+        phone_seconds=sum(d.phone_seconds for d in out),
+        top_speed_kmh=fastest.max_speed_kmh if fastest else 0,
+        top_speed_user_id=fastest.user_id if fastest and fastest.max_speed_kmh > 0 else None,
+        people=out,
+    )
 
 
 @router.get("/api/driving/report", response_model=DrivingReport)
@@ -264,6 +413,10 @@ async def driving_report(
     who = user_id or me.id
     if who not in await visible_user_ids(db, current_user):
         raise HTTPException(status_code=404, detail="Person not found")
+    from app.services.safety_service import full_sharing_with
+
+    if not await full_sharing_with(db, current_user, who):
+        raise HTTPException(status_code=403, detail="Driving reports aren't shared in your group")
     rows = list(
         (
             await db.scalars(
@@ -307,6 +460,10 @@ async def driving_report(
 
 class CircleIn(BaseModel):
     name: str = Field(min_length=1, max_length=60)
+    #: "full" or "light". Left out = unchanged (new groups: full).
+    sharing: str | None = Field(default=None, pattern="^(full|light)$")
+    #: When a temporary group ends; null for never. Left out = unchanged.
+    ends_at: datetime | None = None
 
 
 class CircleMemberIn(BaseModel):
@@ -323,6 +480,17 @@ class CircleOut(BaseModel):
     id: int
     name: str
     members: list[CircleMemberOut]
+    sharing: str = "full"
+    ends_at: datetime | None = None
+
+
+def _naive(value: datetime | None) -> datetime | None:
+    """Stored times are naive UTC."""
+    if value is None:
+        return None
+    if value.tzinfo is not None:
+        value = value.astimezone(UTC).replace(tzinfo=None)
+    return value
 
 
 async def _circles_out(db: AsyncSession, circles: list[Circle]) -> list[CircleOut]:
@@ -345,7 +513,11 @@ async def _circles_out(db: AsyncSession, circles: list[Circle]) -> list[CircleOu
             )
     return [
         CircleOut(
-            id=c.id, name=c.name, members=sorted(by_circle[c.id], key=lambda m: m.name.lower())
+            id=c.id,
+            name=c.name,
+            members=sorted(by_circle[c.id], key=lambda m: m.name.lower()),
+            sharing=c.sharing or "full",
+            ends_at=c.ends_at,
         )
         for c in circles
     ]
@@ -364,7 +536,13 @@ async def my_circles(
     db: AsyncSession = Depends(get_db), current_user: User | None = Depends(require_auth)
 ) -> list[CircleOut]:
     user = _signed_in(current_user)
-    query = select(Circle).order_by(Circle.name)
+    now = utc_now().replace(tzinfo=None)
+    # Temporary groups disappear once they end.
+    query = (
+        select(Circle)
+        .where((Circle.ends_at.is_(None)) | (Circle.ends_at > now))
+        .order_by(Circle.name)
+    )
     if not acts_as_admin(user):
         query = query.join(CircleMember, CircleMember.circle_id == Circle.id).where(
             CircleMember.user_id == user.id
@@ -379,7 +557,12 @@ async def create_circle(
     current_user: User | None = Depends(require_auth),
 ) -> CircleOut:
     user = _signed_in(current_user)
-    circle = Circle(name=payload.name.strip(), created_by=user.id)
+    circle = Circle(
+        name=payload.name.strip(),
+        created_by=user.id,
+        sharing=payload.sharing or "full",
+        ends_at=_naive(payload.ends_at),
+    )
     db.add(circle)
     await db.flush()
     db.add(CircleMember(circle_id=circle.id, user_id=user.id))
@@ -396,6 +579,10 @@ async def rename_circle(
 ) -> CircleOut:
     circle = await _my_circle(db, _signed_in(current_user), circle_id)
     circle.name = payload.name.strip()
+    if payload.sharing is not None:
+        circle.sharing = payload.sharing
+    if "ends_at" in payload.model_fields_set:
+        circle.ends_at = _naive(payload.ends_at)
     await db.commit()
     return (await _circles_out(db, [circle]))[0]
 
@@ -456,6 +643,8 @@ FAMILY_SWITCHES = {
     "notify_place_alerts": True,
     "notify_arrival_alerts": True,
     "notify_weather_alerts": True,
+    "notify_drive_completed": False,
+    "notify_flights": True,
     "privacy_allow_pause": True,
     "privacy_allow_area": True,
     "privacy_view_log": True,
@@ -471,6 +660,8 @@ class SafetySettings(BaseModel):
     notify_place_alerts: bool = True
     notify_arrival_alerts: bool = True
     notify_weather_alerts: bool = True
+    notify_drive_completed: bool = False
+    notify_flights: bool = True
     privacy_allow_pause: bool = True
     privacy_allow_area: bool = True
     privacy_view_log: bool = True
@@ -485,6 +676,8 @@ class SafetySettingsIn(BaseModel):
     notify_place_alerts: bool | None = None
     notify_arrival_alerts: bool | None = None
     notify_weather_alerts: bool | None = None
+    notify_drive_completed: bool | None = None
+    notify_flights: bool | None = None
     privacy_allow_pause: bool | None = None
     privacy_allow_area: bool | None = None
     privacy_view_log: bool | None = None

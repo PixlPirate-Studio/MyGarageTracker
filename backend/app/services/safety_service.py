@@ -31,12 +31,45 @@ REPEAT_AFTER = {
 }
 
 
+def _live_group():
+    """Groups that still count: not temporary, or not ended yet."""
+    now = utc_now().replace(tzinfo=None)
+    return (Circle.ends_at.is_(None)) | (Circle.ends_at > now)
+
+
 async def circle_ids(db: AsyncSession, user_id: int) -> set[int]:
     return set(
         (
-            await db.execute(select(CircleMember.circle_id).where(CircleMember.user_id == user_id))
+            await db.execute(
+                select(CircleMember.circle_id)
+                .join(Circle, Circle.id == CircleMember.circle_id)
+                .where(CircleMember.user_id == user_id, _live_group())
+            )
         ).scalars()
     )
+
+
+async def full_sharing_with(db: AsyncSession, viewer: User | None, target_id: int) -> bool:
+    """May viewer see target's history and driving reports? Yes with no groups,
+    for yourself, or when you share a "full sharing" group; a "light sharing"
+    group shows live location only."""
+    if viewer is None or viewer.id == target_id:
+        return True
+    if not await db.scalar(select(exists().where(Circle.id.is_not(None), _live_group()))):
+        return True
+    mine = await circle_ids(db, viewer.id)
+    if not mine:
+        return False
+    shared = await db.scalar(
+        select(
+            exists().where(
+                CircleMember.user_id == target_id,
+                CircleMember.circle_id.in_(mine),
+                CircleMember.circle_id.in_(select(Circle.id).where(Circle.sharing == "full")),
+            )
+        )
+    )
+    return bool(shared)
 
 
 async def visible_user_ids(db: AsyncSession, current_user: User | None) -> set[int]:
@@ -50,7 +83,7 @@ async def visible_user_ids(db: AsyncSession, current_user: User | None) -> set[i
     active = set((await db.execute(select(User.id).where(User.is_active.is_(True)))).scalars())
     visible = await PersonTrackingService(db).sharing_user_ids(active)
     if current_user is not None:
-        any_circles = await db.scalar(select(exists().where(Circle.id.is_not(None))))
+        any_circles = await db.scalar(select(exists().where(Circle.id.is_not(None), _live_group())))
         if any_circles:
             mine = await circle_ids(db, current_user.id)
             members = (
@@ -147,6 +180,13 @@ class SafetyService:
             return (
                 f"Possible crash: {name}",
                 f"{name}'s phone felt a hard impact while driving and they didn't answer.{extra}{where}",
+            )
+        if kind == "ring":
+            # message is "@<their id> <their name>".
+            target = message.split(" ", 1)[1] if " " in message else "someone"
+            return (
+                f"{name} is ringing {target}'s phone",
+                f"{target}, {name} is trying to reach you. Please check in.",
             )
         if kind == "checkin":
             return f"{name} checked in", f"{name} checked in.{extra}{where}"

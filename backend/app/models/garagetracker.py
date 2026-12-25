@@ -242,6 +242,11 @@ class Circle(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(60), nullable=False)
+    #: "full" (live location, history, driving reports) or "light" (live
+    #: location only).
+    sharing: Mapped[str] = mapped_column(String(8), nullable=False, default="full")
+    #: A temporary group (a road trip) stops counting after this; None for never.
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_by: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="SET NULL")
     )
@@ -376,3 +381,49 @@ class WeatherNotice(Base):
         Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
     sent_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+
+
+class Pet(Base):
+    """A family pet: a photo and details ready to send if it gets lost."""
+
+    __tablename__ = "gt_pets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    #: "dog", "cat", "bird", "other".
+    kind: Mapped[str] = mapped_column(String(10), nullable=False, default="dog")
+    #: Breed, colour, collar, microchip... whatever helps someone recognise it.
+    description: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    #: PNG/JPEG under <data>/avatars, or None.
+    photo_filename: Mapped[str | None] = mapped_column(String(100))
+    #: Lost since then (None when home safe), and where it was last seen.
+    lost_since: Mapped[datetime | None] = mapped_column(DateTime)
+    lost_latitude: Mapped[float | None] = mapped_column(Float)
+    lost_longitude: Mapped[float | None] = mapped_column(Float)
+    created_by: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+
+
+class TrackedItem(Base):
+    """Keys, a bag, a bike: where it is, from a GPS tracker on it (any
+    Traccar-compatible one), or where someone last marked it."""
+
+    __tablename__ = "gt_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    #: "keys", "bag", "wallet", "bike", "luggage", "other".
+    icon: Mapped[str] = mapped_column(String(10), nullable=False, default="other")
+    device_id: Mapped[str | None] = mapped_column(
+        String(20), ForeignKey("livelink_devices.device_id", ondelete="SET NULL")
+    )
+    latitude: Mapped[float | None] = mapped_column(Float)
+    longitude: Mapped[float | None] = mapped_column(Float)
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime)
+    battery_pct: Mapped[float | None] = mapped_column(Float)
+    created_by: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
