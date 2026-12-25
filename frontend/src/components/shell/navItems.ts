@@ -1,4 +1,4 @@
-import { BarChart3, BookUser, Calendar, Home, MapPin, MapPinned, Navigation, Package, Route, Settings, Shield, Users } from 'lucide-react'
+import { BarChart3, BookUser, Calendar, Car, Map, MapPin, MapPinned, Navigation, Package, Route, Settings, Shield, ShieldAlert, Users } from 'lucide-react'
 import type { IconType } from '../ui/types'
 
 export interface NavItem {
@@ -14,7 +14,9 @@ export interface NavItem {
 
 /** Desktop / inline / hamburger nav — DESKTOP keys. Order per digest §A1. */
 export const DESKTOP_NAV_ITEMS: NavItem[] = [
-  { to: '/', icon: Home, labelKey: 'nav:dashboard' },
+  { to: '/map', icon: Map, labelKey: 'nav:familyMap' },
+  { to: '/', icon: Car, labelKey: 'nav:garage' },
+  { to: '/safety', icon: ShieldAlert, labelKey: 'nav:safety' },
   { to: '/analytics', icon: BarChart3, labelKey: 'nav:analytics' },
   { to: '/address-book', icon: BookUser, labelKey: 'nav:addressBook' },
   { to: '/supplies', icon: Package, labelKey: 'nav:supplies' },
@@ -30,14 +32,16 @@ export const DESKTOP_NAV_ITEMS: NavItem[] = [
 /** Phone tab bar (D1): four tabs, then More. Mobile keys, so do NOT harmonize
  *  with the desktop ones (G6). Eight tabs never fit a 360px phone. */
 export const MOBILE_NAV_ITEMS: NavItem[] = [
-  { to: '/', icon: Home, labelKey: 'nav:home' },
+  { to: '/map', icon: Map, labelKey: 'nav:map' },
+  { to: '/', icon: Car, labelKey: 'nav:garage' },
+  { to: '/safety', icon: ShieldAlert, labelKey: 'nav:safety' },
   { to: '/calendar', icon: Calendar, labelKey: 'nav:calendar' },
-  { to: '/supplies', icon: Package, labelKey: 'nav:supplies' },
-  { to: '/analytics', icon: BarChart3, labelKey: 'nav:analytics' },
 ]
 
 /** What the phone bar's More drawer lists. More lights up on any of these. */
 export const MOBILE_MORE_ITEMS: NavItem[] = [
+  { to: '/analytics', icon: BarChart3, labelKey: 'nav:analytics' },
+  { to: '/supplies', icon: Package, labelKey: 'nav:supplies' },
   { to: '/address-book', icon: BookUser, labelKey: 'nav:contacts' },
   { to: '/insurance', icon: Shield, labelKey: 'nav:insurance' },
   { to: '/poi-finder', icon: MapPin, labelKey: 'nav:poi' },

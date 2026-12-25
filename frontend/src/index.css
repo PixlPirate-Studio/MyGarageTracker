@@ -5,11 +5,11 @@
    * Semantic palette — the prototype's vocabulary. Dark is the default;
    * html.light overrides these same names further down.
    * ------------------------------------------------------------------- */
-  --color-bg:          #07090c;
-  --color-nav:         rgba(11, 14, 19, .9);
-  --color-surface:     #0f1319;
-  --color-surface-2:   #141922;
-  --color-surface-3:   #12161d;
+  --color-bg:          #0b0d12;
+  --color-nav:         rgba(16, 19, 26, .88);
+  --color-surface:     #161a22;
+  --color-surface-2:   #1d222c;
+  --color-surface-3:   #1a1e27;
   --color-border:      rgba(255, 255, 255, .08);
   --color-border-soft: rgba(255, 255, 255, .06);
   --color-hair:        rgba(255, 255, 255, .07);
@@ -64,17 +64,18 @@
    * Without re-pointing these the app is a two-palette hybrid after P0,
    * worst on overdue badges, alerts and delete buttons.
    * ------------------------------------------------------------------- */
-  --color-success-500: #34d399;
-  --color-success-600: #2bb98a;
-  --color-success-700: #229a72;
-  --color-success:     #34d399;
+  /* GarageTracker: shades of blue for most status color; red only for what's important. */
+  --color-success-500: #5aa2f5;
+  --color-success-600: #3f86e3;
+  --color-success-700: #2c6cc4;
+  --color-success:     #5aa2f5;
 
-  --color-warning-500: #f0a53a;
-  --color-warning-600: #d98d24;
-  --color-warning-700: #b8741b;
+  --color-warning-500: #7fb2f5;
+  --color-warning-600: #4c84e6;
+  --color-warning-700: #2f5fc4;
   /* Bare alias. Its absence made `bg-warning`/`text-warning` — 103 sites across
    * 29 files — silent no-ops on main. Task 2 restored it; keep it. */
-  --color-warning:     #f0a53a;
+  --color-warning:     #7fb2f5;
 
   --color-danger-500:  #f0503a;
   --color-danger-600:  #d63d29;
@@ -83,7 +84,7 @@
 
   /* Bare alias, same omission as --color-warning: `bg-info`/`text-info` is live
    * at 12 sites across 5 files and was a silent no-op on main. Task 2 restored it. */
-  --color-info:        #22d3ee;
+  --color-info:        #7fb2f5;
 
   /* Foreground for the FIXED status fills (success/warning/danger/info).
      Deliberately not theme-dependent: those fills do not change between
@@ -105,13 +106,13 @@
    * Radii — one value per role. The prototype drifts 1-2px on identical
    * components; these are the dominant values.
    * ------------------------------------------------------------------- */
-  --radius-card:    16px;
-  --radius-panel:   14px;
-  --radius-row:     12px;
-  --radius-tile:    11px;
-  --radius-control: 10px;
-  --radius-icon:     9px;
-  --radius-chip:     8px;
+  --radius-card:    24px;
+  --radius-panel:   22px;
+  --radius-row:     16px;
+  --radius-tile:    18px;
+  --radius-control: 14px;
+  --radius-icon:    12px;
+  --radius-chip:    12px;
   --radius-pill:   999px;
 
   /* Shadows — the only elevation anything gets. */
@@ -160,7 +161,9 @@
 
   /* Fonts — v4 token names. The old --font-family-* names were inert, which is
    * why font-mono fell through to Tailwind's default ui-monospace stack. */
-  --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
+  --font-sans: ui-rounded, 'SF Pro Rounded', 'Inter Variable', Inter, system-ui, sans-serif;
+  /* Titles and big numbers, like the app (Sentient, self-hosted). */
+  --font-display: Sentient, 'Iowan Old Style', Georgia, serif;
   /* GarageTracker: numbers use Inter, not a coding font. Tabular figures
    * (below) keep columns of numbers lined up the way monospace did. */
   --font-mono: 'Inter Variable', Inter, system-ui, sans-serif;
@@ -200,13 +203,13 @@
    *   (2.82/2.17/2.69 on white), so those need relief: keep the legends.
    * chart-other is a neutral grey for the fold, not a hue: dark 5.02 on
    * #0f1319, light 3.87 on #ffffff. */
-  --color-chart-1: #3987e5;
-  --color-chart-2: #d95926;
-  --color-chart-3: #199e70;
-  --color-chart-4: #c98500;
-  --color-chart-5: #d55181;
-  --color-chart-6: #0ca30c;
-  --color-chart-7: #9085e9;
+  --color-chart-1: #4c84e6;
+  --color-chart-2: #7fb2f5;
+  --color-chart-3: #2f5fc4;
+  --color-chart-4: #a9cbf8;
+  --color-chart-5: #1d3f86;
+  --color-chart-6: #5aa2f5;
+  --color-chart-7: #93a8c9;
   --color-chart-8: #e66767;
   --color-chart-other: #7d8594;
 
@@ -262,6 +265,12 @@
   body {
     @apply bg-garage-bg text-garage-text;
     font-family: var(--font-sans);
+  }
+  h1, h2, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+  body {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
@@ -299,7 +308,7 @@
    * declare these on a descendant: an inline custom property on a child beats
    * this rule for its whole subtree and would kill light mode. */
   html.light {
-    --color-bg:          #eef1f6;
+    --color-bg:          #f2f3f7;
     --color-nav:         rgba(255, 255, 255, .92);
     --color-surface:     #ffffff;
     --color-surface-2:   #f6f8fb;
@@ -327,13 +336,13 @@
     --color-toggle-track-off: #64748b;
 
     /* Light steps of the chart palette (validator notes on @theme static). */
-    --color-chart-1:     #2a78d6;
-    --color-chart-2:     #eb6834;
-    --color-chart-3:     #1baf7a;
-    --color-chart-4:     #eda100;
-    --color-chart-5:     #e87ba4;
-    --color-chart-6:     #008300;
-    --color-chart-7:     #6250d6;
+    --color-chart-1:     #2f6fd6;
+    --color-chart-2:     #6aa3ee;
+    --color-chart-3:     #1d4a9e;
+    --color-chart-4:     #9cc0f2;
+    --color-chart-5:     #173978;
+    --color-chart-6:     #4a8fe8;
+    --color-chart-7:     #7d93b6;
     --color-chart-8:     #e34948;
     --color-chart-other: #7a8291;
   }

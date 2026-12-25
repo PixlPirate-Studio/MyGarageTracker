@@ -162,6 +162,28 @@ class SafetyService:
             )
 
         after_commit(self.db, _send, label=f"{kind} alert for user {user_id}")
+        if kind in ("sos", "crash"):
+            from app.services.home_webhook import notify_home
+
+            notify_home(
+                self.db,
+                {
+                    "event": kind,
+                    "active": True,
+                    "user_id": user_id,
+                    "name": name,
+                    "title": title,
+                    "message": message,
+                    "latitude": latitude,
+                    "longitude": longitude,
+                    "map_url": (
+                        f"https://maps.apple.com/?ll={latitude:.5f},{longitude:.5f}"
+                        if latitude is not None and longitude is not None
+                        else None
+                    ),
+                    "at": now.isoformat() + "Z",
+                },
+            )
         return event
 
     @staticmethod

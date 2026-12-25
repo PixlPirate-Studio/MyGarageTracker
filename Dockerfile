@@ -30,6 +30,9 @@ RUN bun install --frozen-lockfile
 # Copy frontend source
 COPY frontend/ ./
 
+# Sentient, the title font (free from Fontshare, not kept in git)
+RUN bun run scripts/fetch-sentient.ts || true
+
 # Build production bundle
 # Bun runs Vite, which produces identical output to Node.js version
 RUN bun run build

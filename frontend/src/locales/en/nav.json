@@ -52,5 +52,9 @@
   "shareLocation": "Share Location",
   "timeline": "Timeline",
   "places": "Places",
-  "circles": "Groups"
+  "circles": "Groups",
+  "familyMap": "Family map",
+  "map": "Map",
+  "garage": "Garage",
+  "safety": "Safety"
 }

@@ -185,3 +185,4 @@ frontend/src/__tests__/__selftest_fixture__.test.ts
 ios/GarageTracker/Resources/Fonts/
 ios/GarageTracker/Resources/VehicleModels.json
 ios/GarageTracker/Resources/BrandLogos/
+frontend/src/styles/fonts/sentient/

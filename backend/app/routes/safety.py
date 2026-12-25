@@ -172,6 +172,17 @@ async def im_ok(
         event.resolved_at = _now()
         if event.kind in ("sos", "crash"):
             await SafetyService(db).record(user.id, "checkin", message="I'm OK.")
+            from app.services.home_webhook import notify_home
+
+            notify_home(
+                db,
+                {
+                    "event": "safe",
+                    "active": False,
+                    "user_id": user.id,
+                    "name": user.full_name or user.username,
+                },
+            )
     await db.commit()
     return (await _events_out(db, [event]))[0]
 

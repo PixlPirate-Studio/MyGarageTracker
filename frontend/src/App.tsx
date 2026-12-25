@@ -30,6 +30,7 @@ const MobileQuickEntryGate = lazy(() => import('./components/MobileQuickEntryGat
 const QuickEntry = lazy(() => import('./pages/QuickEntry'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const SharedLocation = lazy(() => import('./pages/SharedLocation'))
+const WallDisplay = lazy(() => import('./pages/wall/WallDisplay'))
 const AddressBook = lazy(() => import('./pages/AddressBook'))
 const Supplies = lazy(() => import('./pages/Supplies'))
 const Insurance = lazy(() => import('./pages/Insurance'))
@@ -46,6 +47,9 @@ const DriverProfile = lazy(() => import('./pages/DriverProfile'))
 const Places = lazy(() => import('./pages/Places'))
 const Timeline = lazy(() => import('./pages/Timeline'))
 const Circles = lazy(() => import('./pages/Circles'))
+const FamilyMap = lazy(() => import('./pages/hub/FamilyMap'))
+const DrivingReport = lazy(() => import('./pages/hub/DrivingReport'))
+const Safety = lazy(() => import('./pages/hub/Safety'))
 
 // Dev-only primitive gallery. `import.meta.env.DEV` is statically replaced at
 // build time, so Rollup drops this chunk entirely from production bundles —
@@ -95,6 +99,7 @@ function App() {
                 <Route path="/auth/link-account" element={<LinkAccount />} />
                 {/* GarageTracker guest links: no sign-in, the link is the key. */}
                 <Route path="/share/:token" element={<SharedLocation />} />
+                <Route path="/wall" element={<WallDisplay />} />
                 {UIGallery ? <Route path="/__ui" element={<UIGallery />} /> : null}
 
                 {/* Protected routes */}
@@ -125,6 +130,9 @@ function App() {
                     <Route path="places" element={<Places />} />
                     <Route path="timeline" element={<Timeline />} />
                     <Route path="circles" element={<Circles />} />
+                    <Route path="map" element={<FamilyMap />} />
+                    <Route path="driving/:userId" element={<DrivingReport />} />
+                    <Route path="safety" element={<Safety />} />
                     <Route path="family" element={<FamilyRedirect />} />
                   </Route>
                 </Route>

@@ -463,6 +463,7 @@ from app.routes import (
 from app.routes.app_devices import router as app_devices_router
 from app.routes.auth import router as auth_router
 from app.routes.family import router as family_router
+from app.routes.home_automation import router as home_automation_router
 from app.routes.livelink import router as livelink_ingest_router
 from app.routes.livelink_admin import router as livelink_admin_router
 from app.routes.livelink_vehicle import router as livelink_vehicle_router
@@ -557,6 +558,7 @@ app.include_router(quick_entry_router)
 app.include_router(widget_router)
 app.include_router(widget_keys_router)
 app.include_router(widget_v2_router)
+app.include_router(home_automation_router)
 app.include_router(webhooks_router)
 app.include_router(search_router)
 

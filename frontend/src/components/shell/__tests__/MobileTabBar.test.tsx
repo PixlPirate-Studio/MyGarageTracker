@@ -28,23 +28,23 @@ function bar(): HTMLElement {
 }
 
 describe('MobileTabBar', () => {
-  it('puts exactly Home, Calendar, Supplies, Analytics and More on the bar', () => {
-    at('/supplies')
+  it('puts exactly Map, Garage, Safety, Calendar and More on the bar', () => {
+    at('/calendar')
     const links = within(bar()).getAllByRole('link')
     expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
-      ['Home', '/'],
+      ['Map', '/map'],
+      ['Garage', '/'],
+      ['Safety', '/safety'],
       ['Calendar', '/calendar'],
-      ['Supplies', '/supplies'],
-      ['Analytics', '/analytics'],
     ])
     const buttons = within(bar()).getAllByRole('button')
     expect(buttons).toHaveLength(1)
     expect(buttons[0]).toHaveAccessibleName('More')
-    // More is the last slot, after Analytics.
+    // More is the last slot, after Calendar.
     expect(links[3].compareDocumentPosition(buttons[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('opens a More drawer with Contacts, Insurance, POI, Share Location and Settings', () => {
+  it('opens a More drawer with Analytics, Supplies, Contacts, Insurance, POI, Share Location and Settings', () => {
     at('/')
     expect(screen.queryByRole('dialog')).toBeNull()
     const more = screen.getByRole('button', { name: 'More' })
@@ -53,6 +53,8 @@ describe('MobileTabBar', () => {
     expect(more).toHaveAttribute('aria-expanded', 'true')
     const sheet = screen.getByRole('dialog', { name: 'More' })
     expect(within(sheet).getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
+      ['Analytics', '/analytics'],
+      ['Supplies', '/supplies'],
       ['Contacts', '/address-book'],
       ['Insurance', '/insurance'],
       ['POI', '/poi-finder'],
@@ -82,19 +84,19 @@ describe('MobileTabBar', () => {
   })
 
   it('More is not active on a bar route', () => {
-    at('/supplies')
+    at('/calendar')
     expect(screen.getByRole('button', { name: 'More' })).not.toHaveClass('bg-(--accent-soft)')
     expect(screen.getByRole('button', { name: 'More' })).not.toHaveAttribute('aria-current')
   })
 
   it('applies the retokenized accent active class on the current route', () => {
-    at('/supplies')
-    expect(screen.getByRole('link', { name: 'Supplies' })).toHaveClass('text-(--accent-fg)', 'bg-(--accent-soft)')
+    at('/calendar')
+    expect(screen.getByRole('link', { name: 'Calendar' })).toHaveClass('text-(--accent-fg)', 'bg-(--accent-soft)')
   })
 
   it('does not apply the active class to a non-current route', () => {
-    at('/supplies')
-    expect(screen.getByRole('link', { name: 'Home' })).not.toHaveClass('bg-(--accent-soft)')
+    at('/calendar')
+    expect(screen.getByRole('link', { name: 'Garage' })).not.toHaveClass('bg-(--accent-soft)')
   })
 
   // jsdom has no layout, so this only pins the classes; e2e/nav-fit.spec.ts

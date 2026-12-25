@@ -562,3 +562,69 @@ async def place_suggestions(
         )
         for days, lat, lon, users in found[:8]
     ]
+
+
+# ---------------------------------------------------------------------------
+# Spot names (the website's "Kroger → Home")
+# ---------------------------------------------------------------------------
+
+
+class SpotName(BaseModel):
+    name: str
+    address: str | None = None
+
+
+_spot_names: dict[str, SpotName] = {}
+
+
+@router.get("/api/places/name", response_model=SpotName)
+async def spot_name(
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> SpotName:
+    """A name for a spot: a saved place, else the business or street there.
+
+    Looked up by the server (OpenStreetMap), so browsers never send family
+    locations anywhere else. Remembered, and rate limited like the POI search.
+    """
+    for place in (await db.execute(select(Place))).scalars().all():
+        if distance_m(lat, lon, place.latitude, place.longitude) <= place.radius_m:
+            return SpotName(name=place.name)
+    key = f"{lat:.4f},{lon:.4f}"
+    if key in _spot_names:
+        return _spot_names[key]
+    import asyncio
+    import time
+
+    import httpx
+
+    from app.routes import poi
+
+    async with poi._nominatim_lock:
+        wait_for = poi._NOMINATIM_MIN_INTERVAL_S - (time.monotonic() - poi._nominatim_last_call)
+        if wait_for > 0:
+            await asyncio.sleep(wait_for)
+        poi._nominatim_last_call = time.monotonic()
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            response = await client.get(
+                "https://nominatim.openstreetmap.org/reverse",
+                params={"lat": f"{lat:.5f}", "lon": f"{lon:.5f}", "format": "jsonv2", "zoom": "18"},
+                headers={"User-Agent": poi.OSM_USER_AGENT},
+            )
+            response.raise_for_status()
+            data = response.json()
+    except httpx.HTTPError, ValueError:
+        return SpotName(name="A stop")
+    a = data.get("address") or {}
+    street = " ".join(str(x) for x in (a.get("house_number"), a.get("road")) if x)
+    town = a.get("town") or a.get("city") or a.get("village")
+    name = data.get("name") or street or a.get("neighbourhood") or town or "A stop"
+    address = ", ".join(x for x in (street, town, a.get("state")) if x) or None
+    result = SpotName(name=name, address=address)
+    if len(_spot_names) > 5000:
+        _spot_names.clear()
+    _spot_names[key] = result
+    return result
