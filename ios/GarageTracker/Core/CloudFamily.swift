@@ -20,6 +20,29 @@ final class CloudFamily {
     static let zonePrefix = "group-"
 
     private lazy var container = CKContainer(identifier: Self.containerID)
+
+    /// Whether this copy of the app is set up for iCloud. Touching iCloud
+    /// without it stops the app, so everything checks this first.
+    static let isEntitled: Bool = {
+        #if targetEnvironment(simulator)
+        return ProcessInfo.processInfo.environment["GT_CLOUD"] == "1"
+        #else
+        // App Store copies have no profile file and always have iCloud.
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+              let data = try? Data(contentsOf: url),
+              let text = String(data: data, encoding: .isoLatin1),
+              let start = text.range(of: "<?xml"),
+              let end = text.range(of: "</plist>", range: start.lowerBound..<text.endIndex),
+              let plistData = String(text[start.lowerBound..<end.upperBound]).data(using: .isoLatin1),
+              let plist = try? PropertyListSerialization.propertyList(from: plistData, format: nil) as? [String: Any],
+              let entitlements = plist["Entitlements"] as? [String: Any]
+        else {
+            return Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision") == nil
+        }
+        let containers = entitlements["com.apple.developer.icloud-container-identifiers"] as? [String] ?? []
+        return containers.contains { $0 == containerID || $0.hasSuffix("*") }
+        #endif
+    }()
     private var privateDB: CKDatabase { container.privateCloudDatabase }
     private var sharedDB: CKDatabase { container.sharedCloudDatabase }
 
@@ -79,6 +102,11 @@ final class CloudFamily {
 
     /// Check iCloud, then load every group. Safe to call often.
     func refresh() async {
+        guard Self.isEntitled else {
+            available = false
+            lastError = "Family sharing through iCloud isn't available on this phone right now."
+            return
+        }
         do {
             guard try await container.accountStatus() == .available else {
                 available = false
@@ -240,6 +268,7 @@ final class CloudFamily {
 
     /// Someone tapped an invite link: join that group.
     func accept(_ metadata: CKShare.Metadata) async throws {
+        try await requireAccount()
         _ = try await container.accept(metadata)
         await refresh()
         if let location = CLLocationManager().location { await publish(location) }
@@ -548,6 +577,7 @@ final class CloudFamily {
     // MARK: - Helpers
 
     private func requireAccount() async throws {
+        guard Self.isEntitled else { throw CloudError("Family sharing through iCloud isn't available on this phone right now.") }
         if !available { await refresh() }
         guard available else { throw CloudError(lastError ?? "Sign in to iCloud in iPhone Settings first.") }
     }
