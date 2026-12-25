@@ -18,6 +18,9 @@ struct SafetyScreen: View {
     @AppStorage("onMyWay.auto") private var onMyWayAuto = false
     @State private var sendingWay = false
     @State private var sosOpen = false
+    @State private var practiceOpen = false
+    @State private var previewEvent: SafetyEvent?
+    @State private var previewCountdown: Int?
 
     private var safety: SafetyCenter { app.safety }
 
@@ -35,6 +38,27 @@ struct SafetyScreen: View {
                     Text(app.isConnected
                         ? "Tap to start a 10-second countdown you can slide away. Then your family gets an alert with your location, and you can text your emergency contacts or call 911."
                         : "Tap to start a 10-second countdown, then text your emergency contacts your location or call 911. With a family server, your family gets an alert too.")
+                }
+
+                // Try it out safely: nothing here is sent to anyone.
+                Section {
+                    Button { practiceOpen = true } label: {
+                        Label("Practice an SOS (nothing is sent)", systemImage: "figure.run")
+                    }
+                    Button {
+                        Task { await showPreview() }
+                    } label: {
+                        HStack {
+                            Label("See what your family would see", systemImage: "eye")
+                            Spacer()
+                            if let previewCountdown { Text("in \(previewCountdown)…").foregroundStyle(.secondary) }
+                        }
+                    }
+                    .disabled(previewCountdown != nil)
+                } header: {
+                    Text("Test it")
+                } footer: {
+                    Text("The preview opens after a few seconds, like it would pop up on their phone. Lock your screen or switch apps to see the notification too.")
                 }
 
                 if let mine = safety.lastSent, mine.resolvedAt == nil {
@@ -151,6 +175,8 @@ struct SafetyScreen: View {
             .refreshable { await safety.refresh() }
             .sheet(isPresented: $sentSheet) { afterSOS }
             .fullScreenCover(isPresented: $sosOpen) { SOSFlowView() }
+            .fullScreenCover(isPresented: $practiceOpen) { SOSFlowView(practice: true) }
+            .fullScreenCover(item: $previewEvent) { event in SOSIncomingView(event: event, preview: true) }
             .sheet(isPresented: $pickingContact) {
                 ContactPicker { name, phone in safety.addContact(EmergencyContact(name: name, phone: phone)) }
                     .ignoresSafeArea()
@@ -169,6 +195,27 @@ struct SafetyScreen: View {
 
     private var textingBinding: Binding<TextItem?> {
         Binding(get: { texting.map(TextItem.init) }, set: { texting = $0?.value })
+    }
+
+    /// After a few seconds, show the family's SOS screen about you, with a
+    /// notification too (if you've left the app, it shows like the real one).
+    private func showPreview() async {
+        let spot = await safety.currentLocation()
+        let note = await safety.sosNote(at: spot)
+        let me = app.profile
+        let name = me?.name ?? "You"
+        Notifier.now(id: "sos-preview-\(Date().timeIntervalSince1970)", title: "SOS from \(name) (preview)",
+                     body: "\(name) needs help now.\(note.isEmpty ? "" : "\n" + note)", after: 4)
+        for n in stride(from: 4, through: 1, by: -1) {
+            previewCountdown = n
+            try? await Task.sleep(for: .seconds(1))
+        }
+        previewCountdown = nil
+        previewEvent = SafetyEvent(
+            id: -1, userId: me?.userId ?? 0, name: name, avatarUrl: me?.avatarUrl, kind: "sos",
+            latitude: spot?.coordinate.latitude, longitude: spot?.coordinate.longitude,
+            message: note, createdAt: Date(), resolvedAt: nil
+        )
     }
 
     private func sendSOS() async {

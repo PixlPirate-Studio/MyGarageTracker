@@ -10,6 +10,8 @@ struct SOSFlowView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    /// Practice: the countdown and buzzing happen, but nothing is sent.
+    var practice = false
 
     enum Stage { case ready, counting, sent }
     @State private var stage: Stage = .ready
@@ -165,6 +167,13 @@ struct SOSFlowView: View {
     }
 
     private func send() async {
+        if practice {
+            problem = nil
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { stage = .sent }
+            textBody = await safety.emergencyText(kind: "sos", at: await safety.currentLocation())
+            return
+        }
         let spot = await safety.currentLocation()
         // Family sees the address and battery, not just a map pin.
         let note = await safety.sosNote(at: spot)
@@ -173,7 +182,7 @@ struct SOSFlowView: View {
         withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { stage = .sent }
         // Have the text ready: one tap sends it.
         textBody = await safety.emergencyText(kind: "sos", at: spot)
-        if !safety.contacts.isEmpty && MFMessageComposeViewController.canSendText() { texting = true }
+        if !practice && !safety.contacts.isEmpty && MFMessageComposeViewController.canSendText() { texting = true }
     }
 
     // MARK: Sent
@@ -184,14 +193,15 @@ struct SOSFlowView: View {
                 .font(.system(size: 64))
                 .foregroundStyle(problem == nil ? Color.brand : Color.important)
                 .padding(.top, 30)
-            Text(problem == nil ? "Your family has been alerted" : "Your family alert didn't send")
+            Text(practice ? "Practice done: nothing was sent" : problem == nil ? "Your family has been alerted" : "Your family alert didn't send")
                 .font(.sentient(28, .bold)).multilineTextAlignment(.center)
-            Text(problem ?? "They can see where you are. Stay where you are if it's safe.")
+            Text(practice ? "For real, your family would get an alert now, and your emergency contacts' text would be ready to send." : problem ?? "They can see where you are. Stay where you are if it's safe.")
                 .font(.rounded(16)).foregroundStyle(problem == nil ? Color.secondary : Color.important)
                 .multilineTextAlignment(.center).padding(.horizontal, 26)
             Spacer()
             VStack(spacing: 12) {
                 Button {
+                    if practice { problem = "Practice: this would call 911."; return }
                     if let url = URL(string: "tel://911") { openURL(url) }
                 } label: {
                     Label("Call 911", systemImage: "phone.fill")
@@ -210,7 +220,7 @@ struct SOSFlowView: View {
                 }
                 Button {
                     Task {
-                        await safety.imOK()
+                        if !practice { await safety.imOK() }
                         dismiss()
                     }
                 } label: {

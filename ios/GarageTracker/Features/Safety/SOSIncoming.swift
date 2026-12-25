@@ -9,7 +9,10 @@ import SwiftUI
 struct SOSIncomingView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
+    @Environment(\.dismiss) private var dismiss
     let event: SafetyEvent
+    /// A practice look at this screen: nothing is sent.
+    var preview = false
     @State private var address: String?
     @State private var onMyWaySent = false
     @State private var problem: String?
@@ -25,6 +28,13 @@ struct SOSIncomingView: View {
         ScrollView {
             VStack(spacing: 18) {
                 VStack(spacing: 10) {
+                    if preview {
+                        Text("PREVIEW · this is what your family would see")
+                            .font(.rounded(12, .heavy)).tracking(0.5)
+                            .padding(.horizontal, 12).padding(.vertical, 6)
+                            .background(.white.opacity(0.25), in: Capsule())
+                            .padding(.top, 20)
+                    }
                     PersonAvatar(driver: Driver(userId: event.userId, name: event.name, avatarUrl: event.avatarUrl, markerColor: nil, seenAt: nil), size: 96, ring: .white)
                     Text(isCrash ? "\(first) may have been in a crash" : "\(first) needs help")
                         .font(.sentient(32, .bold))
@@ -71,6 +81,7 @@ struct SOSIncomingView: View {
                         }
                     }
                     Button {
+                        if preview { onMyWaySent = true; return }
                         Task {
                             do {
                                 try await app.sendNudge("on_my_way", to: event.userId)
@@ -84,6 +95,7 @@ struct SOSIncomingView: View {
                     }
                     .disabled(onMyWaySent)
                     Button {
+                        if preview { problem = "Preview: this would call 911."; return }
                         if let url = URL(string: "tel://911") { openURL(url) }
                     } label: {
                         bigButton("Call 911", "phone.fill", fill: Color.red, text: .white)
@@ -94,7 +106,7 @@ struct SOSIncomingView: View {
                         Text(problem).font(.rounded(14, .semibold)).foregroundStyle(Color.important)
                     }
                     Button {
-                        app.safety.closeIncoming()
+                        if preview { dismiss() } else { app.safety.closeIncoming() }
                     } label: {
                         Text("Close").font(.rounded(17, .bold)).foregroundStyle(.primary)
                             .frame(maxWidth: .infinity, minHeight: 54)
@@ -112,6 +124,10 @@ struct SOSIncomingView: View {
         .fontDesign(.rounded)
         .interactiveDismissDisabled()
         .task {
+            if preview {
+                // A short buzz, like the real alarm would start.
+                PhoneRinger.shared.start(seconds: 3)
+            }
             guard let lat = event.latitude, let lon = event.longitude else { return }
             address = await SafetyCenter.addressLine(for: CLLocation(latitude: lat, longitude: lon))
         }
