@@ -3,7 +3,7 @@
  * Provides centered card with logo header and version footer.
  */
 
-import { Car } from 'lucide-react'
+import MarkerMark from './shell/MarkerMark'
 import { useTranslation } from 'react-i18next'
 import { useAppVersion } from '../hooks/useAppVersion'
 
@@ -33,9 +33,7 @@ export default function AuthPageLayout({
         {/* Logo and Header */}
         <div className="text-center mb-8">
           <div className="flex justify-center mb-4">
-            <div className="flex h-20 w-20 items-center justify-center rounded-[26px] bg-(--accent-solid) text-(--accent-on-solid) shadow-accent">
-              <Car className="h-11 w-11" strokeWidth={1.8} />
-            </div>
+            <MarkerMark size={88} className="drop-shadow-xl" />
           </div>
           <h1 className="font-display text-4xl font-bold text-garage-text mb-2">
             {/* Accent falls on "Garage", matching the wordmark in shell/Logo.tsx. */}

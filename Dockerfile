@@ -84,6 +84,7 @@ LABEL org.opencontainers.image.url="https://github.com/PixlPirate-Studio/MyGarag
 LABEL org.opencontainers.image.source="https://github.com/PixlPirate-Studio/MyGarageTracker"
 LABEL org.opencontainers.image.licenses="MIT"
 LABEL org.opencontainers.image.description="Self-hosted vehicle maintenance and live GPS tracking"
+LABEL net.unraid.docker.icon="https://raw.githubusercontent.com/PixlPirate-Studio/MyGarageTracker/main/frontend/public/container-icon.png"
 LABEL org.opencontainers.image.frontend.builder="bun-${BUN_VERSION}"
 
 WORKDIR /app
