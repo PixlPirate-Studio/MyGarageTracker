@@ -203,14 +203,19 @@ struct ServiceEditView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Parts and labour").font(.rounded(14, .semibold)).foregroundStyle(.secondary)
                     ForEach($items) { $item in
-                        HStack(spacing: 8) {
-                            TextField("Item, like Oil filter", text: $item.name).font(.rounded(16))
-                            TextField("Qty", value: $item.quantity, format: .number).keyboardType(.decimalPad).frame(width: 44)
-                            TextField("Price", value: $item.unitPrice, format: .number.precision(.fractionLength(2))).keyboardType(.decimalPad).frame(width: 76)
-                            Button {
-                                items.removeAll { $0.id == item.id }
-                            } label: { Image(systemName: "minus.circle.fill").foregroundStyle(.red) }
-                            .buttonStyle(.plain)
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 8) {
+                                TextField("Item, like Oil filter", text: $item.name).font(.rounded(16))
+                                TextField("Qty", value: $item.quantity, format: .number).keyboardType(.decimalPad).frame(width: 44)
+                                TextField("Price", value: $item.unitPrice, format: .number.precision(.fractionLength(2))).keyboardType(.decimalPad).frame(width: 76)
+                                Button {
+                                    items.removeAll { $0.id == item.id }
+                                } label: { Image(systemName: "minus.circle.fill").foregroundStyle(.red) }
+                                .buttonStyle(.plain)
+                            }
+                            TextField("Part number (optional)", text: Binding(get: { item.partNumber ?? "" }, set: { item.partNumber = $0.isEmpty ? nil : $0 }))
+                                .font(.rounded(13)).foregroundStyle(.secondary)
+                                .textInputAutocapitalization(.characters).autocorrectionDisabled()
                         }
                         .padding(10)
                         .background(Color.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -556,6 +561,9 @@ struct ServiceDetailView: View {
                         if item.quantity != 1 {
                             Text("Qty \(Units.number(item.quantity, digits: item.quantity.rounded() == item.quantity ? 0 : 2)) · \(Units.money(item.unitPrice)) each")
                                 .font(.rounded(13)).foregroundStyle(.secondary)
+                        }
+                        if let number = item.partNumber, !number.isEmpty {
+                            Text("Part # \(number)").font(.rounded(12).monospaced()).foregroundStyle(.secondary)
                         }
                     }
                     Spacer()

@@ -145,6 +145,8 @@ final class ServiceEntry {
         var name: String
         var quantity: Double = 1
         var unitPrice: Double = 0
+        /// The part's number, like "PH7317" (optional).
+        var partNumber: String?
         var total: Double { quantity * unitPrice }
     }
 

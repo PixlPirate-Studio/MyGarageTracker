@@ -60,6 +60,41 @@
 		<string>location</string>
 		<string>bluetooth-central</string>
 	</array>
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>garagetracker://fuel</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Add fuel</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>fuelpump.fill</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>garagetracker://log</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Log service</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>wrench.and.screwdriver.fill</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>garagetracker://document</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Add document</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>doc.badge.plus</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>garagetracker://addvehicle</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Add a vehicle</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>car.fill</string>
+		</dict>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

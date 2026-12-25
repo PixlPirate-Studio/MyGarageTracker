@@ -15,7 +15,7 @@ struct CarDetailView: View {
     @AppStorage(FeatureFlag.recalls.key) private var recallsOn = true
 
     enum Sheet: Identifiable {
-        case edit, service, fuel, reminder, odometer
+        case edit, service, fuel, reminder, odometer, export
         case document(String)
         case editReminder(ReminderItem)
         case log(String)
@@ -27,6 +27,7 @@ struct CarDetailView: View {
             case .fuel: return "fuel"
             case .reminder: return "reminder"
             case .odometer: return "odometer"
+            case .export: return "export"
             case let .document(kind): return "doc-\(kind)"
             case let .editReminder(item): return "r-\(item.id)"
             case let .log(code): return "log-\(code)"
@@ -67,6 +68,11 @@ struct CarDetailView: View {
         .toolbarBackground(.hidden, for: .navigationBar)
         .fontDesign(.rounded)
         .toolbar {
+            Button { sheet = .export } label: { Image(systemName: "square.and.arrow.up") }
+                .font(.rounded(15, .bold))
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(.ultraThinMaterial, in: Capsule())
+                .accessibilityLabel("Export records")
             Button("Edit") { sheet = .edit }
                 .font(.rounded(15, .bold))
                 .padding(.horizontal, 12).padding(.vertical, 6)
@@ -79,6 +85,7 @@ struct CarDetailView: View {
             case .fuel: FuelEditView(car: car, entry: nil)
             case .reminder: ReminderEditView(car: car, item: nil)
             case .odometer: OdometerUpdateView(car: car).presentationDetents([.medium])
+            case .export: ExportSheet(car: car)
             case let .document(kind): DocumentEditView(car: car, document: nil, kind: kind)
             case let .editReminder(item): ReminderEditView(car: car, item: item)
             case let .log(code): ServiceEditView(car: car, entry: nil, preset: code)
@@ -107,7 +114,7 @@ struct CarDetailView: View {
                     if !car.plate.isEmpty { InfoChip(text: car.plate.uppercased(), onDark: true) }
                     if car.status != .good { StatusTag(status: car.status) }
                 }
-                Text(car.title).font(.system(size: 30, weight: .heavy, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7)
+                Text(car.title).font(.hubTitle).lineLimit(1).minimumScaleFactor(0.7)
                 if let subtitle = car.subtitle {
                     Text(subtitle).font(.rounded(16, .semibold)).foregroundStyle(.secondary)
                 }

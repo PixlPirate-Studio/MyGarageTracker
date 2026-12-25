@@ -161,6 +161,12 @@ final class AppModel {
         case "fuel":
             selectedTab = .garage
             route = .fuel(query("car").flatMap(UUID.init(uuidString:)))
+        case "document":
+            selectedTab = .garage
+            route = .document(query("car").flatMap(UUID.init(uuidString:)))
+        case "addvehicle":
+            selectedTab = .garage
+            route = .addVehicle
         case "garage":
             selectedTab = .garage
         case "map":
@@ -176,6 +182,8 @@ final class AppModel {
         case car(UUID)
         case log(UUID?, String?)
         case fuel(UUID?)
+        case document(UUID?)
+        case addVehicle
     }
 
     var route: Route?

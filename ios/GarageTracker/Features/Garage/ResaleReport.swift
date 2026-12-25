@@ -64,6 +64,25 @@ private struct PDFPreview: UIViewRepresentable {
     }
 }
 
+/// What goes in an exported service history.
+struct ExportOptions: Equatable {
+    enum Include: String, CaseIterable { case services, mods, both }
+    var include: Include = .both
+    var prices = true
+    var details = true
+    var partNumbers = false
+    var shop = true
+
+    func keeps(_ entry: ServiceEntry) -> Bool {
+        let isMod = entry.catalog.category == "mod"
+        switch include {
+        case .services: return !isMod
+        case .mods: return isMod
+        case .both: return true
+        }
+    }
+}
+
 enum ResalePDF {
     private static let page = CGRect(x: 0, y: 0, width: 612, height: 792)
     private static let margin: CGFloat = 40
@@ -90,8 +109,8 @@ enum ResalePDF {
         name.components(separatedBy: CharacterSet(charactersIn: "/\\:?%*|\"<>")).joined()
     }
 
-    static func make(car: Car, receipts: Bool) -> URL? {
-        let services: [ServiceEntry] = Array(car.sortedServices.reversed())
+    static func make(car: Car, receipts: Bool, options: ExportOptions = ExportOptions()) -> URL? {
+        let services: [ServiceEntry] = Array(car.sortedServices.reversed()).filter(options.keeps)
         let withReceipt = services.filter { $0.receipt != nil }
         var receiptNumber: [UUID: Int] = [:]
         for (i, s) in withReceipt.enumerated() { receiptNumber[s.id] = i + 1 }
@@ -188,7 +207,7 @@ enum ResalePDF {
                     ("CURRENT ODOMETER", car.odometerKm > 0 ? Format.distance(km: car.odometerKm) : "-"),
                     ("SERVICES LOGGED", "\(services.count)"),
                     ("PERIOD COVERED", first.map { f in "\(f.formatted(.dateTime.month(.abbreviated).year())) – \((last ?? f).formatted(.dateTime.month(.abbreviated).year()))" } ?? "-"),
-                    ("TOTAL SPEND", Units.money(total)),
+                    ("TOTAL SPEND", options.prices ? Units.money(total) : "—"),
                 ]
                 let boxWidth = (page.width - margin * 2) / 4
                 for (i, box) in boxes.enumerated() {
@@ -212,7 +231,9 @@ enum ResalePDF {
                         navy.setFill()
                         UIBezierPath(roundedRect: CGRect(x: margin + 84, y: y + 4, width: barWidth, height: 3), cornerRadius: 1.5).fill()
                         draw(Format.distance(km: s.odometerKm ?? 0), at: CGPoint(x: margin + 310, y: y), size: 8, weight: .semibold, width: 70, align: .right)
-                        draw(s.diy ? "Owner" : (s.shop.isEmpty ? "—" : s.shop.uppercased()), at: CGPoint(x: margin + 395, y: y), size: 7.5, color: grey, width: 137)
+                                if options.shop {
+                            draw(s.diy ? "Owner" : (s.shop.isEmpty ? "—" : s.shop.uppercased()), at: CGPoint(x: margin + 395, y: y), size: 7.5, color: grey, width: 137)
+                        }
                         y += 15
                     }
                     if let a = readings.first, let b = readings.last, let ka = a.odometerKm, let kb = b.odometerKm, b.date > a.date {
@@ -227,25 +248,33 @@ enum ResalePDF {
                 sectionTitle("SERVICE RECORDS", "\(services.count) jobs, oldest first.")
                 for (i, s) in services.enumerated() {
                     let items = s.lineItems
-                    need(CGFloat(40 + items.count * 12 + (s.notes.isEmpty ? 0 : 12)))
+                    need(CGFloat(40 + items.count * 22 + (s.notes.isEmpty ? 0 : 12)))
                     UIColor(red: 0.93, green: 0.95, blue: 0.98, alpha: 1).setFill()
                     UIBezierPath(rect: CGRect(x: margin, y: y, width: page.width - margin * 2, height: 30)).fill()
                     navy.setFill()
                     UIBezierPath(rect: CGRect(x: margin, y: y, width: 3, height: 30)).fill()
                     draw(String(format: "%02d", i + 1), at: CGPoint(x: margin + 10, y: y + 9), size: 8, weight: .bold, color: navy, width: 20)
                     draw("\(s.date.formatted(date: .abbreviated, time: .omitted))  ·  \(s.kind)", at: CGPoint(x: margin + 32, y: y + 5), size: 9.5, weight: .semibold, width: 330)
-                    draw(s.diy ? "Done by owner" : (s.shop.isEmpty ? "" : s.shop.uppercased()), at: CGPoint(x: margin + 32, y: y + 17), size: 7, color: grey, width: 330)
+                    if options.shop {
+                        draw(s.diy ? "Done by owner" : (s.shop.isEmpty ? "" : s.shop.uppercased()), at: CGPoint(x: margin + 32, y: y + 17), size: 7, color: grey, width: 330)
+                    }
                     draw(s.odometerKm.map { Format.distance(km: $0) } ?? "", at: CGPoint(x: page.width - margin - 140, y: y + 5), size: 7.5, color: grey, width: 130, align: .right)
-                    var price = s.total.map(Units.money) ?? ""
+                    var price = options.prices ? (s.total.map(Units.money) ?? "") : ""
                     if let r = receiptNumber[s.id], receipts { price = "R\(r)  " + price }
                     draw(price, at: CGPoint(x: page.width - margin - 140, y: y + 16), size: 9, weight: .semibold, width: 130, align: .right)
                     y += 36
-                    for item in items {
+                    for item in items where options.details {
                         draw("\(item.name)\(item.quantity != 1 ? " ×\(Units.number(item.quantity, digits: 1))" : "")", at: CGPoint(x: margin + 32, y: y), size: 8, width: 380)
-                        draw(Units.money(item.total), at: CGPoint(x: page.width - margin - 140, y: y), size: 8, color: grey, width: 130, align: .right)
+                        if options.prices {
+                            draw(Units.money(item.total), at: CGPoint(x: page.width - margin - 140, y: y), size: 8, color: grey, width: 130, align: .right)
+                        }
                         y += 12
+                        if options.partNumbers, let number = item.partNumber, !number.isEmpty {
+                            draw("Part # \(number)", at: CGPoint(x: margin + 40, y: y - 1), size: 7, color: grey, width: 300)
+                            y += 10
+                        }
                     }
-                    if !s.notes.isEmpty {
+                    if options.details, !s.notes.isEmpty {
                         draw(s.notes, at: CGPoint(x: margin + 32, y: y), size: 7.5, color: grey, width: 460, italic: true)
                         y += 12
                     }

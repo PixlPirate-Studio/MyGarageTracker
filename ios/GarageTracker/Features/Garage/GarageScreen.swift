@@ -11,9 +11,10 @@ struct GarageScreen: View {
     @State private var path = NavigationPath()
 
     enum Sheet: Identifiable {
-        case log(Car, String?), fuel(Car)
+        case log(Car, String?), fuel(Car), document(Car)
         var id: String {
             switch self {
+            case let .document(car): return "doc-\(car.id)"
             case let .log(car, code): return "log-\(car.id)-\(code ?? "")"
             case let .fuel(car): return "fuel-\(car.id)"
             }
@@ -86,12 +87,13 @@ struct GarageScreen: View {
                 case .shops: ShopsView()
                 }
             }
-            .sheet(isPresented: $adding) { CarEditView(car: nil) }
+            .fullScreenCover(isPresented: $adding) { AddVehicleFlow() }
             .sheet(item: $sheet) { which in
                 switch which {
                 case let .log(car, code):
                     if let code { ServiceEditView(car: car, entry: nil, preset: code) } else { LogServiceSheet(car: car) }
                 case let .fuel(car): FuelEditView(car: car, entry: nil)
+                case let .document(car): DocumentEditView(car: car, document: nil, kind: "insurance")
                 }
             }
             // A widget asked to open a vehicle, or to log something.
@@ -108,6 +110,12 @@ struct GarageScreen: View {
                 case let .fuel(id):
                     app.route = nil
                     if let car = pick(id) { sheet = .fuel(car) }
+                case let .document(id):
+                    app.route = nil
+                    if let car = pick(id) { sheet = .document(car) }
+                case .addVehicle:
+                    app.route = nil
+                    adding = true
                 case .person:
                     break
                 }

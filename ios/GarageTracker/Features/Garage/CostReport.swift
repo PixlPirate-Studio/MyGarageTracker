@@ -10,6 +10,7 @@ struct CostReportView: View {
     /// A year, or 0 for the last 12 months.
     @State private var year = Calendar.current.component(.year, from: Date())
     @State private var csv: URL?
+    @State private var grow = 0.0
 
     private var shown: [Car] { carID.flatMap { id in cars.filter { $0.id == id } } ?? cars }
     private var allSpends: [Spend] { CostBook.spends(shown) }
@@ -85,7 +86,7 @@ struct CostReportView: View {
 
     private var totalCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(Units.money(total)).font(.system(size: 42, weight: .heavy, design: .rounded)).minimumScaleFactor(0.6)
+            Text(Units.money(total)).font(.figure(44)).minimumScaleFactor(0.6)
             Text(summary).font(.rounded(15)).foregroundStyle(.secondary)
             if let change = changeFromLastYear {
                 Label("\(change >= 0 ? "Up" : "Down") \(Int(abs(change * 100)))% on last year", systemImage: change >= 0 ? "arrow.up.right" : "arrow.down.right")
@@ -95,7 +96,7 @@ struct CostReportView: View {
                     .background((change >= 0 ? Color.red : .green).opacity(0.12), in: Capsule())
             }
             Chart(spends) { spend in
-                BarMark(x: .value("Month", spend.date, unit: .month), y: .value("Spent", spend.amount))
+                BarMark(x: .value("Month", spend.date, unit: .month), y: .value("Spent", spend.amount * grow))
                     .foregroundStyle(by: .value("Kind", spend.category.label))
                     .cornerRadius(4)
             }
@@ -103,6 +104,7 @@ struct CostReportView: View {
             .chartXScale(domain: period.start...max(period.end, period.start.addingTimeInterval(86400 * 28)))
             .chartLegend(.hidden)
             .frame(height: 170)
+            .growIn($grow, key: year)
         }
         .card()
     }
@@ -376,7 +378,7 @@ struct SpendListView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text(Units.money(spends.reduce(0) { $0 + $1.amount })).font(.system(size: 34, weight: .heavy, design: .rounded))
+                Text(Units.money(spends.reduce(0) { $0 + $1.amount })).font(.figure(36))
                 Text("\(spends.count) \(spends.count == 1 ? "record" : "records")").font(.rounded(15)).foregroundStyle(.secondary)
                 ForEach(spends) { spend in
                     NavigationLink { destination(spend) } label: { row(spend) }

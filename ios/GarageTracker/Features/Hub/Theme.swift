@@ -1,6 +1,7 @@
 import SwiftUI
 
-// GarageTracker's look: soft rounded type (Apple's SF Rounded), big friendly
+// GarageTracker's look: soft rounded type (Apple's SF Rounded) for reading,
+// Sentient for titles and big numbers, big friendly
 // cards, pill buttons and our own blue. Every icon is an SF Symbol or emoji.
 
 extension Font {
@@ -8,10 +9,14 @@ extension Font {
         .system(size: size, weight: weight, design: .rounded)
     }
 
-    /// Big bold screen titles ("Weekly driving report").
-    static let hubTitle = Font.system(size: 30, weight: .heavy, design: .rounded)
+    /// Big bold screen titles ("Weekly driving report"), in Sentient Bold.
+    static var hubTitle: Font { .sentient(31, .bold, relativeTo: .largeTitle) }
     /// Card titles and names.
     static let hubHeadline = Font.system(size: 19, weight: .bold, design: .rounded)
+    /// Section headings ("Upcoming service"), in Sentient Medium.
+    static var hubSection: Font { .sentient(22, .medium, relativeTo: .title2) }
+    /// Big money and mileage figures, in Sentient Medium.
+    static func figure(_ size: CGFloat) -> Font { .sentient(size, .medium, relativeTo: .largeTitle) }
 }
 
 extension Color {
@@ -182,4 +187,56 @@ struct BatteryChip: View {
         default: return "battery.100percent"
         }
     }
+}
+
+/// Draws a chart in from left to right when it appears (and again when `key`
+/// changes), for lines and points.
+struct ChartReveal<Key: Equatable>: ViewModifier {
+    let key: Key
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .mask(alignment: .leading) {
+                GeometryReader { geo in
+                    Rectangle().frame(width: shown ? geo.size.width : 0)
+                }
+            }
+            .onAppear { reveal() }
+            .onChange(of: key) { _, _ in
+                shown = false
+                reveal()
+            }
+    }
+
+    private func reveal() {
+        withAnimation(.easeOut(duration: 0.9).delay(0.1)) { shown = true }
+    }
+}
+
+extension View {
+    func chartReveal<Key: Equatable>(key: Key) -> some View { modifier(ChartReveal(key: key)) }
+    func chartReveal() -> some View { modifier(ChartReveal(key: 0)) }
+}
+
+/// For bar charts: a 0-to-1 value that springs up when the chart appears.
+/// Multiply each bar's height by it.
+struct GrowIn<Key: Equatable>: ViewModifier {
+    let key: Key
+    @Binding var grow: Double
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { start() }
+            .onChange(of: key) { _, _ in start() }
+    }
+
+    private func start() {
+        grow = 0
+        withAnimation(.spring(response: 0.8, dampingFraction: 0.75).delay(0.1)) { grow = 1 }
+    }
+}
+
+extension View {
+    func growIn<Key: Equatable>(_ grow: Binding<Double>, key: Key) -> some View { modifier(GrowIn(key: key, grow: grow)) }
 }

@@ -34,6 +34,22 @@ jobs:
           command -v xcodegen >/dev/null || brew install xcodegen
           xcodegen --version
 
+      - name: Get the Sentient font and the vehicle model list
+        continue-on-error: true
+        run: |
+          mkdir -p GarageTracker/Resources/Fonts
+          rm -rf /tmp/sentient && mkdir -p /tmp/sentient
+          if curl -fsSL -A "Mozilla/5.0" -o /tmp/sentient/sentient.zip "https://api.fontshare.com/v2/fonts/download/sentient"; then
+            unzip -oq /tmp/sentient/sentient.zip -d /tmp/sentient
+            for face in Regular Medium Bold; do
+              f=$(find /tmp/sentient -iname "Sentient-$face.otf" | head -n 1)
+              [ -z "$f" ] && f=$(find /tmp/sentient -iname "Sentient-$face.ttf" | head -n 1)
+              [ -n "$f" ] && cp "$f" GarageTracker/Resources/Fonts/
+            done
+          fi
+          ls -la GarageTracker/Resources/Fonts
+          python3 scripts/vehicle_models.py GarageTracker/Resources/VehicleModels.json | tail -n 5
+
       - name: Make the Xcode project
         run: |
           export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
@@ -120,6 +136,22 @@ jobs:
         working-directory: ios
     steps:
       - uses: actions/checkout@v4
+
+      - name: Get the Sentient font and the vehicle model list
+        continue-on-error: true
+        run: |
+          mkdir -p GarageTracker/Resources/Fonts
+          rm -rf /tmp/sentient && mkdir -p /tmp/sentient
+          if curl -fsSL -A "Mozilla/5.0" -o /tmp/sentient/sentient.zip "https://api.fontshare.com/v2/fonts/download/sentient"; then
+            unzip -oq /tmp/sentient/sentient.zip -d /tmp/sentient
+            for face in Regular Medium Bold; do
+              f=$(find /tmp/sentient -iname "Sentient-$face.otf" | head -n 1)
+              [ -z "$f" ] && f=$(find /tmp/sentient -iname "Sentient-$face.ttf" | head -n 1)
+              [ -n "$f" ] && cp "$f" GarageTracker/Resources/Fonts/
+            done
+          fi
+          ls -la GarageTracker/Resources/Fonts
+          python3 scripts/vehicle_models.py GarageTracker/Resources/VehicleModels.json | tail -n 5
 
       - name: Make the Xcode project
         run: |

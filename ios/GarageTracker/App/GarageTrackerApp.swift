@@ -7,6 +7,9 @@ struct GarageTrackerApp: App {
     @State private var app = AppModel()
     /// "system", "light" or "dark" (Settings > Appearance).
     @AppStorage("appearance") private var appearance = "system"
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
+    init() { AppFonts.register() }
 
     var body: some Scene {
         WindowGroup {
@@ -15,6 +18,13 @@ struct GarageTrackerApp: App {
                 .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
                 .onOpenURL { url in app.open(url) }
                 .task { app.start() }
+                // Long-press menu on the app icon.
+                .onReceive(NotificationCenter.default.publisher(for: QuickActions.picked)) { _ in
+                    if app.phase == .ready, let url = QuickActions.take() { app.open(url) }
+                }
+                .onChange(of: app.phase, initial: true) { _, phase in
+                    if phase == .ready, let url = QuickActions.take() { app.open(url) }
+                }
         }
     }
 }

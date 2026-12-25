@@ -201,6 +201,7 @@ struct PersonDrivingView: View {
     @State private var weeks: [Int: FamilyWeek.Person] = [:]
     @State private var selectedWeek = 0
     @State private var metric: Metric = .speeding
+    @State private var grow = 0.0
     @State private var recent: [DriveSummary] = []
 
     enum Metric: String, CaseIterable, Identifiable {
@@ -295,7 +296,7 @@ struct PersonDrivingView: View {
                         ForEach((0..<4).reversed(), id: \.self) { n in
                             BarMark(
                                 x: .value("Week", n == 0 ? "This wk" : n == 1 ? "Last wk" : "\(n) wks ago"),
-                                y: .value(metric.label, metric.value(weeks[n]))
+                                y: .value(metric.label, metric.value(weeks[n]) * grow)
                             )
                             .foregroundStyle(n == selectedWeek ? metric.color : metric.color.opacity(0.35))
                             .cornerRadius(8)
@@ -303,6 +304,7 @@ struct PersonDrivingView: View {
                     }
                     .chartYAxis { AxisMarks(position: .leading) }
                     .frame(height: 170)
+                    .growIn($grow, key: metric.label)
                 }
                 .card()
 

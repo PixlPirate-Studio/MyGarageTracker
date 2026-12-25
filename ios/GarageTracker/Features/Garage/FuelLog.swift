@@ -21,6 +21,7 @@ struct FuelLogView: View {
     @State var carID: UUID? = nil
     @State private var range = 6
     @State private var chart = "economy"
+    @State private var grow = 0.0
     @State private var filter = "all"
     @State private var search = ""
     @State private var adding: Car?
@@ -154,7 +155,7 @@ struct FuelLogView: View {
                     }
                 case "spend":
                     ForEach(inRange.filter { $0.totalCost != nil }) { f in
-                        BarMark(x: .value("Month", f.date, unit: .month), y: .value("Spent", f.totalCost ?? 0))
+                        BarMark(x: .value("Month", f.date, unit: .month), y: .value("Spent", (f.totalCost ?? 0) * grow))
                             .foregroundStyle(Spend.Category.fuel.color.gradient)
                             .cornerRadius(5)
                     }
@@ -171,6 +172,8 @@ struct FuelLogView: View {
                     }
                 }
             }
+            .chartReveal(key: chart)
+            .growIn($grow, key: chart)
             .chartLegend(shown.count > 1 && chart != "spend" ? .visible : .hidden)
             .chartYScale(domain: .automatic(includesZero: chart == "spend"))
             .frame(height: 190)
@@ -642,51 +645,22 @@ struct FuelDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(entry.date.formatted(.dateTime.weekday(.wide).month(.wide).day().year())).font(.rounded(15, .semibold)).foregroundStyle(.secondary)
-                    Text(entry.totalCost.map(Units.money) ?? "No cost").font(.system(size: 40, weight: .heavy, design: .rounded))
-                    Text("\(entry.date.formatted(date: .omitted, time: .shortened)) · \(entry.fullTank ? "Full tank" : "Partial fill")")
-                        .font(.rounded(15)).foregroundStyle(.secondary)
-                }
-                if let lat = entry.latitude, let lon = entry.longitude {
-                    let spot = CLLocationCoordinate2D(latitude: lat, longitude: lon)
-                    VStack(alignment: .leading, spacing: 10) {
-                        Map(initialPosition: .region(MKCoordinateRegion(center: spot, latitudinalMeters: 600, longitudinalMeters: 600))) {
-                            Marker(entry.station.isEmpty ? "Fill-up" : entry.station, systemImage: "fuelpump.fill", coordinate: spot)
-                                .tint(Spend.Category.fuel.color)
+            VStack(alignment: .leading, spacing: 16) {
+                FuelReceipt(entry: entry)
+                    .padding(.top, 4)
+                if let tank = TankRange(entry: entry) { TankRangeCard(range: tank) }
+                if let mpg = entry.car?.economy(of: entry) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(Units.miles ? "Fuel economy" : "Fuel use").font(.rounded(15, .semibold)).foregroundStyle(.secondary)
+                            Text(Units.number(Units.gallons ? 235.214583 / mpg : Units.miles ? 282.480936 / mpg : mpg, digits: 1))
+                                .font(.figure(34))
+                            + Text(Units.gallons ? " mpg" : Units.miles ? " mpg" : " L/100km").font(.rounded(17)).foregroundStyle(.secondary)
                         }
-                        .frame(height: 180)
-                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .allowsHitTesting(false)
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(entry.station.isEmpty ? "Where you filled up" : entry.station).font(.rounded(17, .bold))
-                                if !entry.address.isEmpty { Text(entry.address).font(.rounded(13)).foregroundStyle(.secondary) }
-                            }
-                            Spacer()
-                            Button {
-                                let item = MKMapItem(placemark: MKPlacemark(coordinate: spot))
-                                item.name = entry.station.isEmpty ? "Fill-up" : entry.station
-                                item.openInMaps()
-                            } label: { Image(systemName: "arrow.triangle.turn.up.right.circle.fill").font(.title) }
-                            .accessibilityLabel("Open in Maps")
-                        }
+                        Spacer()
+                        GTIcon(name: "tile-mpg", symbol: "leaf.fill", size: 28).foregroundStyle(.green)
                     }
                     .card()
-                } else if !entry.station.isEmpty {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(entry.station).font(.rounded(17, .bold))
-                        if !entry.address.isEmpty { Text(entry.address).font(.rounded(13)).foregroundStyle(.secondary) }
-                    }
-                    .card()
-                }
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                    GarageTile(title: Units.gallons ? "Gallons" : "Litres", value: Units.number(Units.displayVolume(liters: entry.liters), digits: 2), detail: entry.grade, symbol: "drop.fill", color: Spend.Category.fuel.color)
-                    GarageTile(title: "Price", value: entry.pricePerLiter.map(Units.unitPrice(perLiter:)) ?? "-", detail: "per \(Units.volumeUnit)", symbol: "dollarsign.circle.fill", color: .yellow)
-                    GarageTile(title: "Odometer", value: entry.odometerKm.map { Units.number(Units.displayDistance(km: $0)) } ?? "-", detail: Units.distanceUnit, symbol: "gauge.with.dots.needle.33percent", color: .teal)
-                    GarageTile(title: Units.miles ? "MPG" : "Economy", value: entry.car?.economy(of: entry).map { Units.number(Units.gallons ? 235.214583 / $0 : Units.miles ? 282.480936 / $0 : $0, digits: 1) } ?? "-",
-                               detail: entry.fullTank ? "since last full tank" : "fill up fully to see", symbol: "leaf.fill", color: .green)
                 }
                 if !entry.notes.isEmpty { Text(entry.notes).font(.rounded(16)).card() }
                 if let data = entry.receipt, let image = UIImage(data: data) {
@@ -711,7 +685,7 @@ struct FuelDetailView: View {
             LinearGradient(colors: [Spend.Category.fuel.color.opacity(0.22), Color.hubBackground], startPoint: .top, endPoint: .center)
                 .ignoresSafeArea()
         )
-        .navigationTitle(entry.car?.title ?? "Fill-up")
+        .navigationTitle("Fuel")
         .navigationBarTitleDisplayMode(.inline)
         .fontDesign(.rounded)
         .toolbar { Button("Edit") { editing = true } }
@@ -726,5 +700,249 @@ struct FuelDetailView: View {
                 dismiss()
             }
         }
+    }
+}
+
+
+// MARK: - The receipt
+
+/// A fill-up drawn like a paper receipt: where, the numbers, a torn edge and
+/// the total. The map is a still picture of where you filled up.
+struct FuelReceipt: View {
+    let entry: FuelEntry
+    @State private var mapImage: UIImage?
+    @State private var appeared = false
+
+    private let paper = Color(red: 0.93, green: 0.93, blue: 0.91)
+    private let ink = Color(red: 0.12, green: 0.12, blue: 0.13)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if entry.latitude != nil {
+                ZStack(alignment: .bottomTrailing) {
+                    Group {
+                        if let mapImage {
+                            Image(uiImage: mapImage).resizable().scaledToFill()
+                        } else {
+                            Rectangle().fill(.gray.opacity(0.25)).overlay(ProgressView())
+                        }
+                    }
+                    .frame(height: 150)
+                    .frame(maxWidth: .infinity)
+                    .clipped()
+                    .overlay {
+                        Image(systemName: "fuelpump.circle.fill")
+                            .font(.system(size: 34))
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(.white, Spend.Category.fuel.color)
+                            .shadow(radius: 3)
+                    }
+                    Button(action: openInMaps) {
+                        Label("Directions", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
+                            .font(.rounded(13, .bold))
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .background(.ultraThinMaterial, in: Capsule())
+                    }
+                    .padding(10)
+                }
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(entry.station.isEmpty ? "Fill-up" : entry.station).font(.sentient(26, .bold))
+                        Text(entry.date.formatted(.dateTime.month(.abbreviated).day().year().hour().minute()))
+                            .font(.rounded(15)).opacity(0.6)
+                        if !entry.address.isEmpty {
+                            Text(entry.address).font(.rounded(14)).opacity(0.6).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    Spacer()
+                    GTIcon(name: "svc-fuel", symbol: "fuelpump.fill", size: 26)
+                }
+                .padding(.bottom, 18)
+                row("Odometer", entry.odometerKm.map { "\(Units.number(Units.displayDistance(km: $0))) \(Units.distanceUnit)" })
+                row("Grade", entry.grade.isEmpty ? nil : entry.grade)
+                row("Volume", "\(Units.number(Units.displayVolume(liters: entry.liters), digits: 3)) \(Units.volumeUnit)")
+                row("Price per \(Units.volumeUnit)", entry.pricePerLiter.map(Units.unitPrice(perLiter:)))
+                row("Fill", entry.fullTank ? "Full tank" : "Partial")
+                TearLine()
+                    .padding(.vertical, 18)
+                    .padding(.horizontal, -22)
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Total").font(.rounded(19)).opacity(0.6)
+                    Spacer()
+                    Text(entry.totalCost.map(Units.money) ?? "—")
+                        .font(.sentient(42, .bold))
+                        .contentTransition(.numericText())
+                }
+                .padding(.bottom, 8)
+            }
+            .padding(22)
+        }
+        .foregroundStyle(ink)
+        .background(paper)
+        .clipShape(ReceiptShape())
+        .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
+        .scaleEffect(appeared ? 1 : 0.96, anchor: .top)
+        .opacity(appeared ? 1 : 0)
+        .onAppear { withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) { appeared = true } }
+        .task { await loadMap() }
+    }
+
+    @ViewBuilder private func row(_ label: String, _ value: String?) -> some View {
+        if let value {
+            HStack {
+                Text(label).opacity(0.6)
+                Spacer()
+                Text(value).fontWeight(.semibold)
+            }
+            .font(.rounded(17))
+            .padding(.vertical, 7)
+        }
+    }
+
+    private func openInMaps() {
+        guard let lat = entry.latitude, let lon = entry.longitude else { return }
+        let item = MKMapItem(placemark: MKPlacemark(coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon)))
+        item.name = entry.station.isEmpty ? "Fill-up" : entry.station
+        item.openInMaps()
+    }
+
+    private func loadMap() async {
+        guard mapImage == nil, let lat = entry.latitude, let lon = entry.longitude else { return }
+        let options = MKMapSnapshotter.Options()
+        options.region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: lat, longitude: lon), latitudinalMeters: 500, longitudinalMeters: 500)
+        options.size = CGSize(width: 400, height: 160)
+        options.pointOfInterestFilter = .includingAll
+        options.traitCollection = UITraitCollection(userInterfaceStyle: .light)
+        if let shot = try? await MKMapSnapshotter(options: options).start() {
+            withAnimation(.easeIn(duration: 0.25)) { mapImage = shot.image }
+        }
+    }
+}
+
+/// Rounded top, zig-zag bottom edge.
+struct ReceiptShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let radius: CGFloat = 26
+        let tooth: CGFloat = 9
+        path.move(to: CGPoint(x: 0, y: rect.maxY - tooth))
+        path.addLine(to: CGPoint(x: 0, y: radius))
+        path.addQuadCurve(to: CGPoint(x: radius, y: 0), control: .zero)
+        path.addLine(to: CGPoint(x: rect.maxX - radius, y: 0))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: radius), control: CGPoint(x: rect.maxX, y: 0))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - tooth))
+        let count = max(1, Int(rect.width / (tooth * 1.4)))
+        let step = rect.width / CGFloat(count)
+        var x = rect.maxX
+        for _ in 0..<count {
+            path.addLine(to: CGPoint(x: x - step / 2, y: rect.maxY))
+            path.addLine(to: CGPoint(x: x - step, y: rect.maxY - tooth))
+            x -= step
+        }
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// The dashed line with punched holes at each end.
+private struct TearLine: View {
+    var body: some View {
+        HStack(spacing: 0) {
+            Circle().fill(Color.hubBackground).frame(width: 22, height: 22).offset(x: -11)
+            Line()
+                .stroke(style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+                .frame(height: 1.5)
+                .opacity(0.3)
+            Circle().fill(Color.hubBackground).frame(width: 22, height: 22).offset(x: 11)
+        }
+    }
+
+    private struct Line: Shape {
+        func path(in rect: CGRect) -> Path {
+            Path { $0.move(to: CGPoint(x: 0, y: rect.midY)); $0.addLine(to: CGPoint(x: rect.maxX, y: rect.midY)) }
+        }
+    }
+}
+
+// MARK: - How far a tank goes
+
+/// How far this tank went, against your shortest, average and longest.
+struct TankRange {
+    let distanceKm: Double
+    let minKm: Double
+    let maxKm: Double
+    let averageKm: Double
+
+    /// Distances between full fill-ups, by the fill-up that ended each one.
+    static func all(_ car: Car) -> [UUID: Double] {
+        let fills = (car.fuelings ?? []).filter { $0.odometerKm != nil }.sorted { ($0.odometerKm ?? 0) < ($1.odometerKm ?? 0) }
+        var out: [UUID: Double] = [:]
+        var lastFull: Double?
+        for fill in fills {
+            guard let km = fill.odometerKm else { continue }
+            if let lastFull, fill.fullTank, km > lastFull { out[fill.id] = km - lastFull }
+            if fill.fullTank { lastFull = km }
+        }
+        return out
+    }
+
+    init?(entry: FuelEntry) {
+        guard let car = entry.car else { return nil }
+        let ranges = Self.all(car)
+        guard let this = ranges[entry.id], ranges.count >= 2 else { return nil }
+        let values = Array(ranges.values)
+        distanceKm = this
+        minKm = values.min() ?? this
+        maxKm = values.max() ?? this
+        averageKm = values.reduce(0, +) / Double(values.count)
+    }
+}
+
+struct TankRangeCard: View {
+    let range: TankRange
+    @State private var shown = false
+
+    private func d(_ km: Double) -> String { Units.number(Units.displayDistance(km: km)) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("This tank").font(.rounded(17, .semibold)).foregroundStyle(.secondary)
+                Spacer()
+                GTIcon(name: "tile-trips", symbol: "point.topleft.down.to.point.bottomright.curvepath.fill", size: 22).foregroundStyle(.blue)
+            }
+            (Text(d(range.distanceKm)).font(.figure(46)) + Text(" \(Units.distanceUnit)").font(.rounded(22)).foregroundStyle(.secondary))
+            GeometryReader { geo in
+                let span = max(range.maxKm - range.minKm, 1)
+                let lo = geo.size.width * 0.1, hi = geo.size.width * 0.9
+                func x(_ km: Double) -> CGFloat { lo + (hi - lo) * CGFloat((km - range.minKm) / span) }
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.chip).frame(height: 8)
+                    Capsule().fill(Color.blue.opacity(0.7))
+                        .frame(width: shown ? hi - lo : 0, height: 8)
+                        .offset(x: lo)
+                    Rectangle().fill(.secondary).frame(width: 2, height: 16).offset(x: x(range.averageKm) - 1)
+                    VStack(spacing: 4) {
+                        Text(d(range.distanceKm)).font(.rounded(13, .bold))
+                        Capsule().fill(Color.primary).frame(width: 4, height: 22)
+                    }
+                    .offset(x: (shown ? x(range.distanceKm) : lo) - 14, y: -14)
+                    .frame(width: 28)
+                }
+                .frame(height: 40)
+            }
+            .frame(height: 40)
+            HStack {
+                Text(d(range.minKm)); Spacer(); Text("avg \(d(range.averageKm))"); Spacer(); Text(d(range.maxKm))
+            }
+            .font(.rounded(13)).foregroundStyle(.secondary)
+            .padding(.horizontal, 12)
+            (Text("Your average tank goes ") + Text("\(d(range.averageKm)) \(Units.distanceUnit)").bold() + Text("."))
+                .font(.rounded(16)).foregroundStyle(.secondary)
+        }
+        .card()
+        .onAppear { withAnimation(.spring(response: 0.9, dampingFraction: 0.8).delay(0.2)) { shown = true } }
     }
 }

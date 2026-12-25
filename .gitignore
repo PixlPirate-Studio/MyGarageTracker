@@ -180,3 +180,7 @@ frontend/src/__selftest_fixture__.ts
 frontend/src/__tests__/__selftest_fixture__.test.ts
 *.mutant.generated.ts
 *.mutant.generated.js
+
+# Downloaded on the build Mac, not kept in git (font licence, size).
+ios/GarageTracker/Resources/Fonts/
+ios/GarageTracker/Resources/VehicleModels.json
