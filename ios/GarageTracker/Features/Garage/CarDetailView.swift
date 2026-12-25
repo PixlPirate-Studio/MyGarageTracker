@@ -53,10 +53,6 @@ struct CarDetailView: View {
                     parkedCard
                     serverCard
                     detailsCard
-                    Button("Delete vehicle", role: .destructive) { confirmDelete = true }
-                        .font(.rounded(13, .semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 8)
                 }
                 .padding(.horizontal, 16)
             }
@@ -67,15 +63,15 @@ struct CarDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .fontDesign(.default)
         .toolbar {
-            Button { sheet = .export } label: { Image(systemName: "square.and.arrow.up") }
-                .font(.rounded(12, .bold))
-                .padding(.horizontal, 10).padding(.vertical, 6)
-                .background(.ultraThinMaterial, in: Capsule())
-                .accessibilityLabel("Export records")
-            Button("Edit") { sheet = .edit }
-                .font(.rounded(12, .bold))
-                .padding(.horizontal, 10).padding(.vertical, 6)
-                .background(.ultraThinMaterial, in: Capsule())
+            Button { sheet = .edit } label: { Image(systemName: "square.and.pencil") }
+                .accessibilityLabel("Edit vehicle")
+            Menu {
+                Button { sheet = .export } label: { Label("Export records", systemImage: "square.and.arrow.up") }
+                Button(role: .destructive) { confirmDelete = true } label: { Label("Delete vehicle", systemImage: "trash") }
+            } label: {
+                Image(systemName: "ellipsis")
+            }
+            .accessibilityLabel("More")
         }
         .sheet(item: $sheet) { which in
             switch which {
@@ -322,38 +318,66 @@ struct CarDetailView: View {
 
     // MARK: - Tiles
 
+    private func linkRow<Destination: View>(_ symbol: String, _ title: String, _ detail: String, tint: Color = Color.brand,
+                                            @ViewBuilder destination: @escaping () -> Destination) -> some View {
+        NavigationLink(destination: destination) {
+            HStack(spacing: 12) {
+                Image(systemName: symbol)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .frame(width: 30, height: 30)
+                    .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.rounded(15, .semibold)).foregroundStyle(.primary)
+                    Text(detail).font(.rounded(12)).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 10)
+        }
+        .buttonStyle(.plain)
+    }
+
     private var tiles: some View {
         let year = Calendar.current.component(.year, from: Date())
         let start = Calendar.current.date(from: DateComponents(year: year, month: 1, day: 1)) ?? Date()
         let spent = CostBook.spends([car]).filter { $0.date >= start }.reduce(0) { $0 + $1.amount }
-        return LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+        let last = car.sortedServices.first?.date
+        return VStack(spacing: 10) {
             NavigationLink { ServiceTimelineView(car: car) } label: {
-                GarageTile(title: "History", value: "\(car.sortedServices.count)", detail: car.sortedServices.count == 1 ? "record" : "records",
-                           symbol: "wrench.and.screwdriver.fill", color: Color.brandDeep, badge: car.overdueCount)
+                HStack(spacing: 6) {
+                    (Text("Recent History: ").bold() + Text("\(car.sortedServices.count) \(car.sortedServices.count == 1 ? "record" : "records")\(last.map { " • Last service \($0.formatted(date: .abbreviated, time: .omitted))" } ?? "")"))
+                        .font(.rounded(14)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.8)
+                    Spacer(minLength: 0)
+                    if car.overdueCount > 0 {
+                        Text("\(car.overdueCount)").font(.rounded(11, .bold)).foregroundStyle(.white)
+                            .frame(minWidth: 18, minHeight: 18).background(Color.red, in: Circle())
+                    }
+                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(.tertiary)
+                }
+                .card(padding: 14, radius: 14)
             }
-            NavigationLink { FuelLogView(carID: car.id) } label: {
-                GarageTile(title: "Fuel", value: "\(car.sortedFuelings.count)", detail: "fill-ups", symbol: "fuelpump.fill", color: Spend.Category.fuel.color)
-            }
-            NavigationLink { CostReportView(carID: car.id) } label: {
-                GarageTile(title: "Costs", value: moneyShort(spent), detail: "this year", symbol: "chart.bar.fill", color: Color.brandNavy)
-            }
-            NavigationLink { DongleView(car: car) } label: {
-                GarageTile(title: "Dongle", value: app.drive.obd.state == .connected && app.drive.activeCar?.id == car.id ? "Live" : "Connect",
-                           detail: "check engine, live data", symbol: "dot.radiowaves.left.and.right", color: Color.brand)
-            }
-            NavigationLink { TripsListView(car: car) } label: {
-                GarageTile(title: "Trips", value: "\(car.sortedTrips.count)", detail: "drives", symbol: "road.lanes", color: .blue)
-            }
-            NavigationLink { ResaleReportView(car: car) } label: {
-                GarageTile(title: "Resale", value: "PDF", detail: "service report", symbol: "doc.richtext.fill", color: Color.brandSky)
-            }
-            if recallsOn {
-                NavigationLink { List { RecallsSection(car: car) }.navigationTitle("Recalls") } label: {
-                    GarageTile(title: "Recalls", value: "Check", detail: "safety recalls", symbol: "exclamationmark.shield.fill", color: .red)
+            .buttonStyle(.plain)
+            VStack(spacing: 0) {
+                linkRow("fuelpump.fill", "Fuel", "\(car.sortedFuelings.count) fill-ups") { FuelLogView(carID: car.id) }
+                Divider().padding(.leading, 52)
+                linkRow("chart.bar.fill", "Cost analysis", "\(moneyShort(spent)) this year") { CostReportView(carID: car.id) }
+                Divider().padding(.leading, 52)
+                linkRow("dot.radiowaves.left.and.right", "Dongle", app.drive.obd.state == .connected && app.drive.activeCar?.id == car.id ? "Connected • live data" : "Check engine and live data") { DongleView(car: car) }
+                Divider().padding(.leading, 52)
+                linkRow("road.lanes", "Trips", "\(car.sortedTrips.count) drives") { TripsListView(car: car) }
+                Divider().padding(.leading, 52)
+                linkRow("doc.richtext.fill", "Resale report", "Service history as a PDF") { ResaleReportView(car: car) }
+                if recallsOn {
+                    Divider().padding(.leading, 52)
+                    linkRow("exclamationmark.shield.fill", "Recalls", "Check for safety recalls", tint: .red) { List { RecallsSection(car: car) }.navigationTitle("Recalls") }
                 }
             }
+            .background(Color.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+            .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
         }
-        .buttonStyle(.plain)
     }
 
     // MARK: - Health and parking
