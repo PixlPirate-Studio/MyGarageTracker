@@ -33,8 +33,6 @@ final class DriveService {
     @ObservationIgnored var onPossibleCrash: (@MainActor (CLLocation?) -> Void)?
     /// Called with each finished trip (to send its summary to the family server).
     @ObservationIgnored var onTripSaved: (@MainActor (Trip) -> Void)?
-    /// A drive began (for "On my way" home alerts).
-    @ObservationIgnored var onTripStarted: (@MainActor () -> Void)?
     private(set) var lastFix: CLLocation?
 
     @ObservationIgnored private var context: ModelContext?
@@ -205,7 +203,6 @@ final class DriveService {
         warnedLowFuel = false
         route = []
         lastFix = nil
-        onTripStarted?()
         guard !obd.isSimulated else { return }
         switch location.authorizationStatus {
         case .notDetermined: location.requestAlwaysAuthorization()

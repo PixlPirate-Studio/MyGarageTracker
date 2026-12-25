@@ -1,4 +1,4 @@
-"""Safety (GarageTracker): circles, SOS, crash alerts, check-ins, low-battery and
+"""Safety (GarageTracker): circles, SOS, crash alerts, "I'm safe", low-battery and
 speeding alerts, like Life360.
 
 Alerts go out through the server's notification services (ntfy, Pushover,
@@ -211,7 +211,8 @@ class SafetyService:
                 f"{target}, {name} is trying to reach you. Please check in.",
             )
         if kind == "checkin":
-            return f"{name} checked in", f"{name} checked in.{extra}{where}"
+            # Only "I'm OK" now: someone ended their SOS or crash alert.
+            return f"{name} is safe", f"{name} is safe. Their alert was cancelled."
         if kind == "low_battery":
             return f"{name}'s phone is low", f"{name}'s phone battery is low.{extra}"
         return f"{name} is speeding", f"{name} is driving fast.{extra}{where}"

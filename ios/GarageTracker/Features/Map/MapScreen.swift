@@ -366,7 +366,27 @@ struct MapScreen: View {
     }
 
     /// Like a road sign: a warning triangle and "SOS", in a white pill.
-    private var sosPill: some View {
+    @ViewBuilder private var sosPill: some View {
+        if let mine = app.safety.lastSent, mine.resolvedAt == nil {
+            // Your own alert is still open: end it from here.
+            Button {
+                Task { await app.safety.imOK() }
+            } label: {
+                Label("I'm safe", systemImage: "checkmark.shield.fill")
+                    .font(.rounded(18, .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 18)
+                    .frame(height: 50)
+                    .background(Color.brand, in: Capsule())
+                    .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+            }
+            .buttonStyle(.plain)
+        } else {
+            sosButton
+        }
+    }
+
+    private var sosButton: some View {
         Button {
             if sosIntroSeen { sosOpen = true } else { present(.sosIntro) }
         } label: {

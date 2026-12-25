@@ -53,7 +53,7 @@ EVENT_SETTINGS_MAP = {
     "def_low": ("ntfy_enabled", "notify_def_low"),
     # GarageTracker: a vehicle arrived at or left a place
     "place_alert": ("ntfy_enabled", "notify_place_alerts"),
-    # GarageTracker: SOS, possible crash, check-in, speeding; and low battery
+    # GarageTracker: SOS, possible crash, "I'm safe", speeding; and low battery
     "safety_alert": ("ntfy_enabled", "notify_safety_alerts"),
     "low_battery": ("ntfy_enabled", "notify_low_battery"),
     # GarageTracker: someone didn't arrive / missed a curfew; severe weather

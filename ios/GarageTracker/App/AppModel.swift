@@ -84,10 +84,6 @@ final class AppModel {
         tracking.extraItems = { [weak self] in self?.drive.telemetryItems() ?? [] }
         safety.app = self
         drive.onPossibleCrash = { [weak self] spot in self?.safety.possibleCrash(at: spot) }
-        drive.onTripStarted = { [weak self] in
-            guard let self else { return }
-            Task { await self.safety.driveStarted() }
-        }
         drive.onTripSaved = { [weak self] trip in
             guard let self else { return }
             Task { await self.upload(trip) }
@@ -595,7 +591,7 @@ final class AppModel {
 
     // MARK: - Tabs
 
-    enum Tab: Hashable { case map, garage, drive, safety, settings }
+    enum Tab: Hashable { case map, garage, drive, settings }
     var selectedTab: Tab = .map
 
     // MARK: - Pets

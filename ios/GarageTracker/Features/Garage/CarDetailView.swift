@@ -300,6 +300,10 @@ struct CarDetailView: View {
             NavigationLink { CostReportView(carID: car.id) } label: {
                 GarageTile(title: "Costs", value: moneyShort(spent), detail: "this year", symbol: "chart.bar.fill", color: Color.brandNavy)
             }
+            NavigationLink { DongleView(car: car) } label: {
+                GarageTile(title: "Dongle", value: app.drive.obd.state == .connected && app.drive.activeCar?.id == car.id ? "Live" : "Connect",
+                           detail: "check engine, live data", symbol: "dot.radiowaves.left.and.right", color: Color.brand)
+            }
             NavigationLink { TripsListView(car: car) } label: {
                 GarageTile(title: "Trips", value: "\(car.sortedTrips.count)", detail: "drives", symbol: "road.lanes", color: .blue)
             }

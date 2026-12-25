@@ -3,20 +3,17 @@ import MapKit
 import MessageUI
 import SwiftUI
 
-/// SOS, check-in, crash detection, emergency contacts and the family's alerts.
-struct SafetyScreen: View {
+/// Settings > SOS and crash detection: try an SOS safely, crash detection and
+/// emergency contacts. (The SOS button itself is on the map.)
+struct SafetySettingsView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
     @AppStorage("safety.crashDetection") private var crashDetection = true
     @State private var sentSheet = false
     @State private var sending = false
     @State private var note: String?
-    @State private var checkInMessage = ""
     @State private var pickingContact = false
     @State private var texting: String?
-    @AppStorage(FeatureFlag.onMyWay.key) private var onMyWayOn = true
-    @AppStorage("onMyWay.auto") private var onMyWayAuto = false
-    @State private var sendingWay = false
     @State private var sosOpen = false
     @State private var practiceOpen = false
     @State private var previewEvent: SafetyEvent?
@@ -25,21 +22,7 @@ struct SafetyScreen: View {
     private var safety: SafetyCenter { app.safety }
 
     var body: some View {
-        NavigationStack {
             List {
-                Section {
-                    SOSButton(sending: sending) { sosOpen = true }
-                    .listRowBackground(Color.clear)
-                    .frame(maxWidth: .infinity)
-                    if let note {
-                        Text(note).font(.footnote).foregroundStyle(.secondary)
-                    }
-                } footer: {
-                    Text(app.isConnected
-                        ? "Tap to start a 10-second countdown you can slide away. Then your family gets an alert with your location, and you can text your emergency contacts or call 911."
-                        : "Tap to start a 10-second countdown, then text your emergency contacts your location or call 911. With a family server, your family gets an alert too.")
-                }
-
                 // Try it out safely: nothing here is sent to anyone.
                 Section {
                     Button { practiceOpen = true } label: {
@@ -68,52 +51,6 @@ struct SafetyScreen: View {
                     }
                 }
 
-                Section {
-                    LabeledField("Message", prompt: "Optional, like Home safe", text: $checkInMessage)
-                    Button {
-                        Task {
-                            note = await safety.checkIn(message: checkInMessage) ?? "Checked in."
-                            checkInMessage = ""
-                        }
-                    } label: {
-                        Label("Check in", systemImage: "mappin.and.ellipse")
-                    }
-                    .disabled(!app.isConnected && !app.isDemo)
-                } header: {
-                    Text("Check in")
-                } footer: {
-                    Text("Lets your family know you're here, with your location.")
-                }
-
-                if onMyWayOn && (app.isConnected || app.isDemo) {
-                    Section {
-                        Menu {
-                            ForEach(app.places) { place in
-                                Button(place.name) {
-                                    sendingWay = true
-                                    Task {
-                                        note = await safety.onMyWay(to: place) ?? "Sent: on your way to \(place.name)."
-                                        sendingWay = false
-                                    }
-                                }
-                            }
-                        } label: {
-                            if sendingWay {
-                                ProgressView()
-                            } else {
-                                Label("On my way to...", systemImage: "car.fill")
-                            }
-                        }
-                        .disabled(app.places.isEmpty || sendingWay)
-                        Toggle("Tell family when I head home", isOn: $onMyWayAuto)
-                    } header: {
-                        Text("On my way")
-                    } footer: {
-                        Text(app.places.isEmpty
-                            ? "Add places like Home first (Map > Family)."
-                            : "Sends where you're going and when you'll get there. When you start a drive from a saved place like Work, the switch sends \"Left Work, heading to Home, there about 5:42\" by itself.")
-                    }
-                }
 
                 Section {
                     Toggle("Crash detection", isOn: $crashDetection)
@@ -142,37 +79,9 @@ struct SafetyScreen: View {
                     Text("People you can text your location to from an SOS, even without a family server.")
                 }
 
-                if !safety.events.isEmpty {
-                    Section("Family alerts") {
-                        ForEach(safety.events) { event in
-                            HStack(spacing: 12) {
-                                Image(systemName: event.symbol)
-                                    .foregroundStyle(event.isUrgent ? .red : .secondary)
-                                    .frame(width: 24)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(event.title).font(.subheadline.weight(.semibold))
-                                    Text([event.message, Format.ago(event.createdAt)].filter { !$0.isEmpty }.joined(separator: " · "))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                if let spot = event.coordinate {
-                                    Button {
-                                        let item = MKMapItem(placemark: MKPlacemark(coordinate: spot))
-                                        item.name = event.name
-                                        item.openInMaps()
-                                    } label: {
-                                        Image(systemName: "map")
-                                    }
-                                    .buttonStyle(.borderless)
-                                }
-                            }
-                        }
-                    }
-                }
             }
-            .navigationTitle(app.isDemo ? "Safety (demo)" : "Safety")
-            .refreshable { await safety.refresh() }
+            .navigationTitle("SOS and crash detection")
+            .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $sentSheet) { afterSOS }
             .fullScreenCover(isPresented: $sosOpen) { SOSFlowView().environment(app) }
             .fullScreenCover(isPresented: $practiceOpen) { SOSFlowView(practice: true).environment(app) }
@@ -185,7 +94,6 @@ struct SafetyScreen: View {
                 MessageComposer(recipients: safety.contacts.map(\.phone), text: text.value)
                     .ignoresSafeArea()
             }
-        }
     }
 
     private struct TextItem: Identifiable {

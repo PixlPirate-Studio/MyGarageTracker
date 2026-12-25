@@ -2,14 +2,36 @@ import MapKit
 import SwiftData
 import SwiftUI
 
-/// The OBD2 dongle, live numbers from the car, trouble codes and trips.
+/// The Drive tab: the family driving report (everyone, you too). Without a
+/// family server, your own driving. Your trips and mileage log are one tap away.
 struct DriveScreen: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if app.isConnected || app.isDemo {
+                    FamilyDrivingView()
+                        .toolbar {
+                            ToolbarItem(placement: .primaryAction) {
+                                NavigationLink { MyTripsView() } label: { Label("My trips", systemImage: "road.lanes") }
+                            }
+                        }
+                } else {
+                    MyTripsView()
+                }
+            }
+        }
+    }
+}
+
+/// Your own driving: the week's report, the speeding setting, the mileage log
+/// and every trip.
+struct MyTripsView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
     @Query(sort: \Car.createdAt) private var cars: [Car]
     @Query(sort: \Trip.start, order: .reverse) private var trips: [Trip]
-    @State private var pairing = false
-    @State private var confirmClear = false
 
     private var drive: DriveService { app.drive }
 
@@ -34,34 +56,16 @@ struct DriveScreen: View {
             score: score
         )
     }
-    private var obd: OBDManager { app.drive.obd }
     @AppStorage(FeatureFlag.mileageLog.key) private var mileageLogOn = true
 
     var body: some View {
-        NavigationStack {
             List {
-                if app.isConnected || app.isDemo {
+                if trips.isEmpty {
                     Section {
-                        NavigationLink {
-                            FamilyDrivingView()
-                        } label: {
-                            Label {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Family driving report").font(.rounded(17, .bold))
-                                    Text("Everyone's week: speeding, phone use, braking").font(.rounded(13)).foregroundStyle(.secondary)
-                                }
-                            } icon: {
-                                Image(systemName: "person.2.fill").foregroundStyle(Color.brand)
-                            }
-                        }
+                        Text("Your drives show up here once GarageTracker has recorded one. Connect a dongle under your vehicle in Garage and trips start and stop by themselves.")
+                            .foregroundStyle(.secondary)
                     }
                 }
-                dongleSection
-                if obd.state == .connected {
-                    gaugesSection
-                    codesSection
-                }
-                tripSection
                 if !weekTrips.isEmpty {
                     DrivingReportSection(report: weekReport, title: "Your driving, last 7 days")
                 }
@@ -104,15 +108,51 @@ struct DriveScreen: View {
                     }
                 }
             }
-            .navigationTitle(app.isDemo ? "Drive (demo)" : "Drive")
-            .sheet(isPresented: $pairing) { DonglePairingView() }
-            .confirmationDialog("Clear the trouble codes?", isPresented: $confirmClear, titleVisibility: .visible) {
-                Button("Clear codes and turn off the light", role: .destructive) {
-                    Task { await obd.clearCodes() }
-                }
-            } message: {
-                Text("Only do this after the problem is fixed. The light comes back if it isn't. Clearing also resets the car's emissions readiness checks.")
+            .navigationTitle("My trips")
+    }
+}
+
+/// A vehicle's OBD2 dongle: connect it, see live numbers, and read or clear
+/// check engine codes. Lives under the vehicle in Garage.
+struct DongleView: View {
+    @Environment(AppModel.self) private var app
+    let car: Car
+    @State private var pairing = false
+    @State private var confirmClear = false
+
+    private var drive: DriveService { app.drive }
+    private var obd: OBDManager { app.drive.obd }
+
+    var body: some View {
+        List {
+            dongleSection
+            if obd.state == .connected {
+                gaugesSection
+                codesSection
             }
+            if drive.isRecording {
+                Section {
+                    TimelineView(.periodic(from: .now, by: 1)) { _ in
+                        HStack {
+                            Label("Recording a trip", systemImage: "record.circle").foregroundStyle(.red)
+                            Spacer()
+                            Text(Format.distance(km: drive.tripDistanceKm)).monospacedDigit()
+                        }
+                    }
+                } footer: {
+                    Text("Trips start and stop by themselves with the car, and GarageTracker remembers where you parked.")
+                }
+            }
+        }
+        .navigationTitle("Dongle and check engine")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $pairing) { DonglePairingView() }
+        .confirmationDialog("Clear the trouble codes?", isPresented: $confirmClear, titleVisibility: .visible) {
+            Button("Clear codes and turn off the light", role: .destructive) {
+                Task { await obd.clearCodes() }
+            }
+        } message: {
+            Text("Only do this after the problem is fixed. The light comes back if it isn't. Clearing also resets the car's emissions readiness checks.")
         }
     }
 
@@ -215,38 +255,6 @@ struct DriveScreen: View {
             Button("Check again") { Task { await obd.readCodes() } }
         } header: {
             Text(obd.live.milOn ? "Check engine light is ON" : "Check engine")
-        }
-    }
-
-    // MARK: - Trip
-
-    @ViewBuilder private var tripSection: some View {
-        Section {
-            if drive.isRecording {
-                TimelineView(.periodic(from: .now, by: 1)) { _ in
-                    HStack {
-                        Label("Recording a trip", systemImage: "record.circle").foregroundStyle(.red)
-                        Spacer()
-                        Text(Format.distance(km: drive.tripDistanceKm))
-                            .monospacedDigit()
-                    }
-                }
-                if obd.state != .connected || obd.isSimulated {
-                    Button("End trip") { drive.finishTrip() }
-                }
-            } else if !cars.isEmpty {
-                Menu {
-                    ForEach(cars) { car in
-                        Button(car.title) { drive.startTrip(car: car) }
-                    }
-                } label: {
-                    Label("Start a trip by hand", systemImage: "play.circle")
-                }
-            }
-        } header: {
-            Text("Trip")
-        } footer: {
-            Text("With a dongle, trips start and stop by themselves with the car, and GarageTracker remembers where you parked.")
         }
     }
 }

@@ -170,20 +170,17 @@ struct MainTabs: View {
                 GarageScreen()
                     .tabItem { Label { Text("Garage") } icon: { TabIcon(name: "tab-garage", symbol: "car.2.fill") } }
                     .tag(AppModel.Tab.garage)
-                DriveScreen()
-                    .tabItem { Label { Text("Drive") } icon: { TabIcon(name: "tab-drive", symbol: "gauge.with.dots.needle.67percent") } }
-                    .tag(AppModel.Tab.drive)
             }
-            SafetyScreen()
-                .tabItem { Label { Text("Safety") } icon: { TabIcon(name: "tab-safety", symbol: "shield.lefthalf.filled") } }
-                .tag(AppModel.Tab.safety)
+            DriveScreen()
+                .tabItem { Label { Text("Drive") } icon: { TabIcon(name: "tab-drive", symbol: "gauge.with.dots.needle.67percent") } }
+                .tag(AppModel.Tab.drive)
             SettingsScreen()
                 .tabItem { Label { Text("Settings") } icon: { TabIcon(name: "tab-settings", symbol: "gearshape.fill") } }
                 .tag(AppModel.Tab.settings)
         }
         .fontDesign(.rounded)
         .onChange(of: garageOn, initial: true) { _, on in
-            if !on, app.selectedTab == .garage || app.selectedTab == .drive { app.selectedTab = .map }
+            if !on, app.selectedTab == .garage { app.selectedTab = .map }
         }
         .task {
             // Bluetooth key finders: "left behind" alerts.

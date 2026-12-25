@@ -1,7 +1,6 @@
 """Safety, driving reports and circles (GarageTracker), the Life360-style parts.
 
 * ``POST /api/safety/sos``             I need help (or the app detected a crash)
-* ``POST /api/safety/checkin``         I'm here
 * ``POST /api/safety/events/{id}/ok``  I'm OK (ends an SOS or crash alert)
 * ``GET  /api/safety/events``          recent alerts for the people I can see
 * ``POST /api/driving/trips``          a drive's safety numbers, from the phone app
@@ -53,12 +52,6 @@ class SosIn(BaseModel):
     message: str = Field(default="", max_length=300)
 
 
-class CheckInIn(BaseModel):
-    latitude: float | None = Field(default=None, ge=-90, le=90)
-    longitude: float | None = Field(default=None, ge=-180, le=180)
-    message: str = Field(default="", max_length=300)
-
-
 class SafetyEventOut(BaseModel):
     id: int
     user_id: int
@@ -104,25 +97,6 @@ async def send_sos(
     event = await SafetyService(db).record(
         user.id,
         payload.kind,
-        latitude=payload.latitude,
-        longitude=payload.longitude,
-        message=payload.message,
-    )
-    await db.commit()
-    assert event is not None
-    return (await _events_out(db, [event]))[0]
-
-
-@router.post("/api/safety/checkin", response_model=SafetyEventOut)
-async def check_in(
-    payload: CheckInIn,
-    db: AsyncSession = Depends(get_db),
-    current_user: User | None = Depends(require_auth),
-) -> SafetyEventOut:
-    user = _signed_in(current_user)
-    event = await SafetyService(db).record(
-        user.id,
-        "checkin",
         latitude=payload.latitude,
         longitude=payload.longitude,
         message=payload.message,

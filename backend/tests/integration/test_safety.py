@@ -122,8 +122,8 @@ async def test_circles_limit_who_you_see(client, auth_headers, test_user, clean,
     db_session.add(other)
     await db_session.commit()
     try:
-        await client.post("/api/safety/checkin", json={}, headers=auth_headers)
-        # The other person checks in too (recorded directly).
+        db_session.add(SafetyEvent(user_id=test_user["id"], kind="checkin", message="I'm OK."))
+        # The other person too (recorded directly).
         db_session.add(SafetyEvent(user_id=other.id, kind="checkin", message=""))
         await db_session.commit()
         both = (await client.get("/api/safety/events", headers=auth_headers)).json()

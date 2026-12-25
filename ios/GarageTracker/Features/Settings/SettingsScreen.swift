@@ -39,7 +39,7 @@ struct SettingsScreen: View {
                 } footer: {
                     Text(garageOn
                         ? "Everything: the family map and safety, plus your garage, fill-ups, service and drives."
-                        : "Just the family map and safety, like Life360. The Garage and Drive tabs and vehicles on the map are hidden. Nothing is deleted; switch back any time.")
+                        : "Just the family map, driving and safety, like Life360. The Garage tab and vehicles on the map are hidden. Nothing is deleted; switch back any time.")
                 }
                 if app.isConnected || app.isDemo {
                     accountSection
@@ -48,6 +48,15 @@ struct SettingsScreen: View {
                     serverSection
                 }
                 MyLookSection()
+                Section {
+                    NavigationLink {
+                        SafetySettingsView()
+                    } label: {
+                        Label("SOS and crash detection", systemImage: "sos")
+                    }
+                } footer: {
+                    Text("Practice an SOS, crash detection while driving, and the emergency contacts you can text from an SOS. The SOS button is on the map.")
+                }
                 featuresSection
                 phoneSection
                 aboutSection

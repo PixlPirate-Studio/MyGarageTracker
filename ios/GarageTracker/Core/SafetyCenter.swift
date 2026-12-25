@@ -34,7 +34,7 @@ struct SafetyEvent: Decodable, Identifiable, Hashable {
         switch kind {
         case "sos": return "\(name) needs help (SOS)"
         case "crash": return "\(name): possible crash"
-        case "checkin": return "\(name) checked in"
+        case "checkin": return "\(name) is safe"
         case "low_battery": return "\(name)'s phone battery is low"
         case "speeding": return "\(name) was speeding"
         case "ring": return "\(name) rang a phone"
@@ -45,7 +45,7 @@ struct SafetyEvent: Decodable, Identifiable, Hashable {
     var symbol: String {
         switch kind {
         case "sos", "crash": return "exclamationmark.triangle.fill"
-        case "checkin": return "mappin.and.ellipse"
+        case "checkin": return "checkmark.shield.fill"
         case "low_battery": return "battery.25percent"
         case "speeding": return "gauge.with.dots.needle.100percent"
         default: return "bell"
@@ -65,7 +65,7 @@ struct EmergencyContact: Codable, Hashable, Identifiable {
     let phone: String
 }
 
-/// SOS, crash alerts, check-ins and the family's safety alerts.
+/// SOS, crash alerts and the family's safety alerts.
 @MainActor
 @Observable
 final class SafetyCenter {
@@ -207,74 +207,6 @@ final class SafetyCenter {
         } catch {
             return (error as? LocalizedError)?.errorDescription ?? "Couldn't reach your server."
         }
-    }
-
-    func checkIn(message: String = "") async -> String? {
-        guard let app, let client = app.client, !app.isDemo else {
-            return app?.isDemo == true ? nil : "Check-ins go to your family server. Connect one in Settings."
-        }
-        let spot = await currentLocation()
-        do {
-            let _: SafetyEvent = try await client.send(
-                "POST", "/api/safety/checkin",
-                body: ["message": message, "latitude": spot?.coordinate.latitude, "longitude": spot?.coordinate.longitude]
-            )
-            await refresh()
-            return nil
-        } catch {
-            return (error as? LocalizedError)?.errorDescription ?? "Couldn't reach your server."
-        }
-    }
-
-    // MARK: - On my way
-
-    /// Tell the family you're heading to a place, with when you'll get there.
-    /// Returns an error to show, or nil when it was sent.
-    func onMyWay(to place: Place, leaving: String? = nil) async -> String? {
-        guard let app, let client = app.client, !app.isDemo else {
-            return app?.isDemo == true ? nil : "This goes to your family server. Connect one in Settings."
-        }
-        let spot = await currentLocation()
-        var message = leaving.map { "Left \($0), heading to \(place.name)" } ?? "On my way to \(place.name)"
-        if let spot, let eta = await Self.travelTime(from: spot.coordinate, to: place.coordinate) {
-            let arrive = Date().addingTimeInterval(eta).formatted(date: .omitted, time: .shortened)
-            message += ", there about \(arrive) (\(Int((eta / 60).rounded())) min)"
-        }
-        do {
-            let _: SafetyEvent = try await client.send(
-                "POST", "/api/safety/checkin",
-                body: ["message": message, "latitude": spot?.coordinate.latitude, "longitude": spot?.coordinate.longitude]
-            )
-            await refresh()
-            return nil
-        } catch {
-            return (error as? LocalizedError)?.errorDescription ?? "Couldn't reach your server."
-        }
-    }
-
-    /// Driving time from Apple Maps, in seconds.
-    static func travelTime(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D) async -> TimeInterval? {
-        let request = MKDirections.Request()
-        request.source = MKMapItem(placemark: MKPlacemark(coordinate: from))
-        request.destination = MKMapItem(placemark: MKPlacemark(coordinate: to))
-        request.transportType = .automobile
-        return try? await MKDirections(request: request).calculateETA().expectedTravelTime
-    }
-
-    /// A drive just started: if it started at a place (not Home) and you've
-    /// turned this on, tell the family when you'll be home.
-    func driveStarted() async {
-        guard FeatureFlag.onMyWay.isOn,
-              UserDefaults.standard.bool(forKey: "onMyWay.auto"),
-              let app, app.isConnected,
-              let home = app.places.first(where: { $0.name.localizedCaseInsensitiveContains("home") }),
-              let spot = await currentLocation() else { return }
-        let here = CLLocation(latitude: spot.coordinate.latitude, longitude: spot.coordinate.longitude)
-        guard let from = app.places.first(where: { place in
-            place.id != home.id
-                && here.distance(from: CLLocation(latitude: place.latitude, longitude: place.longitude)) <= Double(place.radiusM) + 100
-        }) else { return }
-        _ = await onMyWay(to: home, leaving: from.name)
     }
 
     /// End your own SOS or crash alert.
