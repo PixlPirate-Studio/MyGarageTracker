@@ -40,6 +40,7 @@ enum HubSheet: Identifiable {
     case item(TrackedItem)
     case sosIntro
     case manageGroup(CircleInfo)
+    case placeLook(Place)
 
     var id: String {
         switch self {
@@ -56,6 +57,7 @@ enum HubSheet: Identifiable {
         case .item(let i): return "item-\(i.id)"
         case .sosIntro: return "sosIntro"
         case .manageGroup(let g): return "group-\(g.id)"
+        case .placeLook(let p): return "look-\(p.id)"
         }
     }
 }

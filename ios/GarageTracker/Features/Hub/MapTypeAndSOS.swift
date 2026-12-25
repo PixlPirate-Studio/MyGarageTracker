@@ -49,6 +49,7 @@ struct MapTypeSheet: View {
                             } label: {
                                 VStack(spacing: 8) {
                                     preview(option)
+                                        .allowsHitTesting(false)
                                         .frame(height: 92)
                                         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                                         .overlay(
@@ -59,6 +60,7 @@ struct MapTypeSheet: View {
                                         .font(.rounded(15, look == option.rawValue ? .bold : .medium))
                                         .foregroundStyle(look == option.rawValue ? Color.brand : .primary)
                                 }
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityAddTraits(look == option.rawValue ? .isSelected : [])

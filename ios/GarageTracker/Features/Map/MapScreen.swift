@@ -9,6 +9,7 @@ struct MapScreen: View {
     @State private var camera: MapCameraPosition = .automatic
     @Query(sort: \Car.createdAt) private var cars: [Car]
     @State private var circles: [CircleInfo] = []
+    @State private var placeLookVersion = 0
     @AppStorage("map.circle") private var circleId = 0
     @State private var switcherOpen = false
     @State private var tab: HubTab = .people
@@ -236,11 +237,12 @@ struct MapScreen: View {
                         .foregroundStyle(Color.brand.opacity(0.12))
                         .stroke(Color.brand.opacity(0.6), lineWidth: 1.5)
                     Annotation(place.name, coordinate: place.coordinate, anchor: .center) {
-                        Image(systemName: placeSymbol(place.name))
-                            .font(.caption.bold())
-                            .foregroundStyle(.white)
-                            .frame(width: 26, height: 26)
-                            .background(Circle().fill(Color.brand.opacity(0.9)))
+                        // Tap to choose how this place looks.
+                        Button { present(.placeLook(place)) } label: {
+                            PlaceMarkerView(place: place, version: placeLookVersion)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(place.name): change how it looks")
                     }
                 }
                 if showSuggestions {
@@ -418,6 +420,9 @@ struct MapScreen: View {
             AddPersonFlow()
         case .newGroup:
             NewGroupFlow { group in circleId = group.id }
+        case .placeLook(let place):
+            PlaceLookPicker(place: place) { placeLookVersion += 1 }
+                .presentationDetents([.large])
         case .manageGroup(let group):
             NavigationStack {
                 GroupManageView(group: group) { await reloadAsync() }
