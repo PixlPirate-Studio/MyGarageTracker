@@ -5,19 +5,21 @@ import SwiftUI
 // the bar across the top (settings, group switcher, add a person).
 
 enum HubTab: String, CaseIterable, Identifiable {
-    case people, petsItems, places
+    case people, pets, items, places
     var id: String { rawValue }
     var title: String {
         switch self {
         case .people: return "People"
-        case .petsItems: return "Pets & items"
+        case .pets: return "Pets"
+        case .items: return "Items"
         case .places: return "Places"
         }
     }
     var symbol: String {
         switch self {
         case .people: return "person.2.fill"
-        case .petsItems: return "pawprint.fill"
+        case .pets: return "pawprint.fill"
+        case .items: return "key.fill"
         case .places: return "mappin.and.ellipse"
         }
     }
@@ -200,13 +202,16 @@ struct AvatarStack: View {
 
 // MARK: - Pull-up panel
 
-struct HubPanel: View {
+struct HubPanel<Accessory: View>: View {
     @Environment(AppModel.self) private var app
     @Binding var tab: HubTab
+    let title: String
     let people: [LivePerson]
     let suggestions: [PlaceSuggestion]
     var present: (HubSheet) -> Void
     var focus: (CLLocationCoordinate2D) -> Void
+    /// Buttons that float just above the panel (SOS, map type, add).
+    @ViewBuilder var accessory: () -> Accessory
 
     enum Height { case low, middle, high }
     @State private var height: Height = .middle
@@ -216,26 +221,42 @@ struct HubPanel: View {
         GeometryReader { geo in
             let full = geo.size.height
             let target = panelHeight(height, full: full)
-            let shown = min(full * 0.9, max(150, target - drag))
+            let shown = min(full * 0.9, max(200, target - drag))
             VStack(spacing: 0) {
-                VStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 12) {
                     Capsule()
                         .fill(Color.secondary.opacity(0.4))
                         .frame(width: 40, height: 5)
                         .padding(.top, 8)
+                        .frame(maxWidth: .infinity)
+                    Text(tab == .people ? title : tab.title)
+                        .font(.hubTitle)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .contentTransition(.opacity)
+                        .padding(.horizontal, 20)
                     HStack(spacing: 8) {
                         ForEach(HubTab.allCases) { option in
-                            ChipButton(selected: tab == option) {
+                            Button {
                                 withAnimation(.snappy) {
                                     tab = option
                                     if height == .low { height = .middle }
                                 }
                             } label: {
-                                Label(option.title, systemImage: option.symbol)
-                                    .labelStyle(.titleOnly)
+                                Image(systemName: option.symbol)
+                                    .font(.system(size: 20, weight: .semibold))
+                                    .frame(maxWidth: tab == option ? .infinity : 58)
+                                    .frame(height: 50)
+                                    .foregroundStyle(tab == option ? Color.onStrong : .primary)
+                                    .background(tab == option ? Color.strong : Color.card, in: Capsule())
+                                    .shadow(color: .black.opacity(tab == option ? 0.15 : 0.07), radius: 5, y: 2)
                             }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(option.title)
+                            .accessibilityAddTraits(tab == option ? .isSelected : [])
                         }
                     }
+                    .padding(.horizontal, 16)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 10)
@@ -255,12 +276,14 @@ struct HubPanel: View {
                     VStack(spacing: 10) {
                         switch tab {
                         case .people: PeopleTab(people: people, present: present, focus: focus)
-                        case .petsItems: PetsItemsTab(present: present, focus: focus)
+                        case .pets: PetsTab(present: present)
+                        case .items: ItemsTab(present: present, focus: focus)
                         case .places: PlacesTab(suggestions: suggestions, present: present, focus: focus)
                         }
                     }
                     .padding(.horizontal)
-                    .padding(.bottom, 30)
+                    .padding(.top, 4)
+                    .padding(.bottom, 120)
                 }
                 .scrollDisabled(height == .low)
             }
@@ -272,6 +295,13 @@ struct HubPanel: View {
                     .shadow(color: .black.opacity(0.18), radius: 14, y: -2)
                     .ignoresSafeArea(edges: .bottom)
             )
+            .overlay(alignment: .top) {
+                // Sits just above the panel and rides up and down with it.
+                accessory()
+                    .padding(.horizontal)
+                    .alignmentGuide(.top) { $0[.bottom] + 12 }
+                    .opacity(shown > full * 0.7 ? 0 : 1)
+            }
             .frame(maxHeight: .infinity, alignment: .bottom)
             .animation(.interactiveSpring, value: drag)
         }
@@ -279,8 +309,8 @@ struct HubPanel: View {
 
     private func panelHeight(_ height: Height, full: CGFloat) -> CGFloat {
         switch height {
-        case .low: return 150
-        case .middle: return max(300, full * 0.42)
+        case .low: return 200
+        case .middle: return max(340, full * 0.44)
         case .high: return full * 0.88
         }
     }
@@ -406,10 +436,9 @@ private struct PeopleTab: View {
     }
 }
 
-private struct PetsItemsTab: View {
+private struct PetsTab: View {
     @Environment(AppModel.self) private var app
     var present: (HubSheet) -> Void
-    var focus: (CLLocationCoordinate2D) -> Void
 
     var body: some View {
         ForEach(app.pets) { pet in
@@ -420,6 +449,26 @@ private struct PetsItemsTab: View {
             }
             .buttonStyle(.plain)
         }
+        HubAddRow(title: "Add a pet", symbol: "pawprint.fill") { present(.addPet) }
+        Text("Keep their details, daily walks and meals with reminders, and tell your family fast if they get out.")
+            .font(.rounded(13))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 6)
+    }
+
+    private func petLine(_ pet: Pet) -> String {
+        if let since = pet.lostSince { return "Missing since \(since.formatted(date: .omitted, time: .shortened))" }
+        let parts = [pet.breed, pet.color].filter { !$0.isEmpty }
+        return parts.isEmpty ? pet.kind.capitalized : parts.joined(separator: " · ")
+    }
+}
+
+private struct ItemsTab: View {
+    @Environment(AppModel.self) private var app
+    var present: (HubSheet) -> Void
+    var focus: (CLLocationCoordinate2D) -> Void
+
+    var body: some View {
         ForEach(app.items) { item in
             Button {
                 if let spot = item.coordinate { focus(spot) }
@@ -435,18 +484,11 @@ private struct PetsItemsTab: View {
             }
             .buttonStyle(.plain)
         }
-        HubAddRow(title: "Add a pet", symbol: "pawprint.fill") { present(.addPet) }
-        HubAddRow(title: "Add an item", symbol: "tag.fill") { present(.addItem) }
-        Text("Keep track of keys, bags and bikes with a GPS tracker or a Bluetooth key finder, or just mark where you left them.")
+        HubAddRow(title: "Add an item", symbol: "key.fill") { present(.addItem) }
+        Text("Keys, bags and bikes: use a GPS tracker or a Bluetooth key finder, or just mark where you left them.")
             .font(.rounded(13))
             .foregroundStyle(.secondary)
             .padding(.horizontal, 6)
-    }
-
-    private func petLine(_ pet: Pet) -> String {
-        if let since = pet.lostSince { return "Missing since \(since.formatted(date: .omitted, time: .shortened))" }
-        let parts = [pet.breed, pet.color].filter { !$0.isEmpty }
-        return parts.isEmpty ? pet.kind.capitalized : parts.joined(separator: " · ")
     }
 
     private func itemLine(_ item: TrackedItem) -> String {

@@ -66,7 +66,26 @@ struct MapScreen: View {
             }
 
             // Bottom panel, with the floating buttons just above it.
-            HubPanel(tab: $tab, people: shownPeople, suggestions: showSuggestions ? suggestions : [], present: present, focus: focus(on:))
+            HubPanel(
+                tab: $tab,
+                title: currentGroup?.name ?? (app.isDemo ? "Rivera family" : "Everyone"),
+                people: shownPeople,
+                suggestions: showSuggestions ? suggestions : [],
+                present: present,
+                focus: focus(on:)
+            ) {
+                HStack(alignment: .bottom) {
+                    sosPill
+                    Spacer()
+                    VStack(spacing: 10) {
+                        FloatingCircleButton(symbol: "square.3.layers.3d", label: "Map type and details") { present(.mapType) }
+                        FloatingCircleButton(symbol: "plus", label: "Add a place") {
+                            let here = CLLocationManager().location?.coordinate
+                            present(.newPlace(Place(id: 0, name: "", latitude: here?.latitude ?? 0, longitude: here?.longitude ?? 0, radiusM: 150, notify: true)))
+                        }
+                    }
+                }
+            }
 
             VStack(spacing: 10) {
                 HubTopBar(
@@ -89,10 +108,8 @@ struct MapScreen: View {
                 alerts
                 if !switcherOpen {
                     HStack(alignment: .top) {
-                        sosPill
                         Spacer()
                         VStack(spacing: 10) {
-                            FloatingCircleButton(symbol: "square.3.layers.3d", label: "Map type and details") { present(.mapType) }
                             FloatingCircleButton(symbol: "location.fill", label: "Show me") { showMe() }
                             if !allSpots.isEmpty {
                                 FloatingCircleButton(symbol: "arrow.up.left.and.arrow.down.right", label: "Show everyone") { fitAll() }
@@ -301,22 +318,25 @@ struct MapScreen: View {
         }
     }
 
+    /// Like a road sign: a warning triangle and "SOS", in a white pill.
     private var sosPill: some View {
         Button {
             if sosIntroSeen { app.selectedTab = .safety } else { present(.sosIntro) }
         } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "sos").font(.system(size: 14, weight: .heavy))
-                Text("SOS").font(.rounded(15, .heavy))
+            HStack(spacing: 8) {
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.system(size: 20, weight: .semibold))
+                Text("SOS").font(.rounded(19, .bold))
             }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 14)
-            .frame(height: 40)
-            .background(Color.red.gradient, in: Capsule())
-            .shadow(color: .red.opacity(0.35), radius: 6, y: 2)
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 18)
+            .frame(height: 50)
+            .background(.regularMaterial, in: Capsule())
+            .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Opens SOS")
+        .accessibilityLabel("SOS")
+        .accessibilityHint("Opens SOS, where you hold the button to alert your family")
     }
 
     @ViewBuilder

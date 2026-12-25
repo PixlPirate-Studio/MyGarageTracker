@@ -133,7 +133,7 @@ struct MainTabs: View {
                 .tabItem { Label("Drive", systemImage: "gauge.with.dots.needle.67percent") }
                 .tag(AppModel.Tab.drive)
             SafetyScreen()
-                .tabItem { Label("Safety", systemImage: "sos") }
+                .tabItem { Label("Safety", systemImage: "shield.lefthalf.filled") }
                 .tag(AppModel.Tab.safety)
             SettingsScreen()
                 .tabItem { Label("Settings", systemImage: "gearshape.fill") }
