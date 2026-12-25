@@ -134,6 +134,13 @@ struct MapScreen: View {
                     openSettings: { present(.groupSettings) },
                     addPerson: { present(app.hasFamily ? .addPerson : .groupSettings) }
                 )
+                .overlay(alignment: .topTrailing) {
+                    // The map buttons sit at the top right, level with the cog.
+                    if !switcherOpen {
+                        mapTools.padding(.trailing)
+                    }
+                }
+                .zIndex(1)
                 if switcherOpen {
                     GroupSwitcher(
                         groups: circles,
@@ -146,13 +153,6 @@ struct MapScreen: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
                 }
                 alerts
-                if !switcherOpen {
-                    HStack {
-                        Spacer()
-                        mapTools
-                    }
-                    .padding(.horizontal)
-                }
                 if let error = app.refreshError {
                     Label(error, systemImage: "wifi.exclamationmark")
                         .font(.rounded(11))
@@ -370,20 +370,20 @@ struct MapScreen: View {
     private var mapTools: some View {
         VStack(spacing: 0) {
             toolButton("location.fill", "Show me") { showMe() }
-            Divider().frame(width: 30)
+            Divider().frame(width: 34)
             toolButton("square.3.layers.3d", "Map type and details") { present(.mapType) }
-            Divider().frame(width: 30)
+            Divider().frame(width: 34)
             toolButton("viewfinder", "Show everyone") { fitAll() }
-            Divider().frame(width: 30)
+            Divider().frame(width: 34)
             Button {
                 if sosIntroSeen { sosOpen = true } else { present(.sosIntro) }
             } label: {
                 Text("SOS")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(.white)
-                    .frame(width: 28, height: 28)
+                    .frame(width: 34, height: 34)
                     .background(Color.red, in: Circle())
-                    .frame(width: 44, height: 44)
+                    .frame(width: 52, height: 52)
             }
             .accessibilityLabel("SOS")
             .accessibilityHint("Opens SOS, where you hold the button to alert your family")
@@ -395,9 +395,9 @@ struct MapScreen: View {
     private func toolButton(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(.primary)
-                .frame(width: 44, height: 44)
+                .frame(width: 52, height: 52)
         }
         .accessibilityLabel(label)
     }

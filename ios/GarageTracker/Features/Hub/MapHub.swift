@@ -107,7 +107,7 @@ struct HubTopBar: View {
             .accessibilityHint("Switch groups or make a new one")
             Spacer(minLength: 0)
             // Same width as the cog, so the group name stays centered.
-            Color.clear.frame(width: 41, height: 41)
+            Color.clear.frame(width: 52, height: 52)
         }
         .padding(.horizontal)
     }
