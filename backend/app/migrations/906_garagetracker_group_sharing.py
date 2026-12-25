@@ -23,6 +23,15 @@ _COLUMNS = {
         "ends_at": "TIMESTAMP",
     },
 }
+# gt_pets is new in this release too (create_all makes it with every column);
+# these only matter for a server that ran a pre-release build.
+_COLUMNS["gt_pets"] = {
+    "breed": "VARCHAR(60) NOT NULL DEFAULT ''",
+    "color": "VARCHAR(60) NOT NULL DEFAULT ''",
+    "weight_kg": "FLOAT",
+    "sex": "VARCHAR(8) NOT NULL DEFAULT ''",
+    "birthday": "VARCHAR(10)",
+}
 
 
 def _get_fallback_engine() -> Engine:

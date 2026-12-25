@@ -799,7 +799,7 @@ async def auto_archive_inactive_vehicles() -> None:
 
 async def check_family_routines() -> None:
     """GarageTracker: arrival and curfew alerts (every minute)."""
-    from app.services.routine_service import check_arrival_rules
+    from app.services.routine_service import check_arrival_rules, send_pet_routines
 
     async with AsyncSessionLocal() as db:
         await load_household_zone(db)
@@ -807,6 +807,10 @@ async def check_family_routines() -> None:
             await check_arrival_rules(db)
         except Exception:
             logger.exception("Arrival alert check failed")
+        try:
+            await send_pet_routines(db)
+        except Exception:
+            logger.exception("Pet routine check failed")
 
 
 async def check_family_weather() -> None:

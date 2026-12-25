@@ -521,6 +521,18 @@ DEFAULT_SETTINGS: dict[str, SettingSeed] = {
         "description": "Notify when someone's flight lands (GarageTracker)",
         "encrypted": False,
     },
+    "notify_pet_routines": {
+        "value": "true",
+        "category": "notifications",
+        "description": "Send pet routine reminders, like walks and meals (GarageTracker)",
+        "encrypted": False,
+    },
+    "nudges_enabled": {
+        "value": "true",
+        "category": "general",
+        "description": "Let people send each other nudges (preset reactions, no messages) (GarageTracker)",
+        "encrypted": False,
+    },
     "privacy_allow_pause": {
         "value": "true",
         "category": "general",

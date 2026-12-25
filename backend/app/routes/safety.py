@@ -645,6 +645,8 @@ FAMILY_SWITCHES = {
     "notify_weather_alerts": True,
     "notify_drive_completed": False,
     "notify_flights": True,
+    "notify_pet_routines": True,
+    "nudges_enabled": True,
     "privacy_allow_pause": True,
     "privacy_allow_area": True,
     "privacy_view_log": True,
@@ -662,6 +664,8 @@ class SafetySettings(BaseModel):
     notify_weather_alerts: bool = True
     notify_drive_completed: bool = False
     notify_flights: bool = True
+    notify_pet_routines: bool = True
+    nudges_enabled: bool = True
     privacy_allow_pause: bool = True
     privacy_allow_area: bool = True
     privacy_view_log: bool = True
@@ -678,6 +682,8 @@ class SafetySettingsIn(BaseModel):
     notify_weather_alerts: bool | None = None
     notify_drive_completed: bool | None = None
     notify_flights: bool | None = None
+    notify_pet_routines: bool | None = None
+    nudges_enabled: bool | None = None
     privacy_allow_pause: bool | None = None
     privacy_allow_area: bool | None = None
     privacy_view_log: bool | None = None

@@ -392,8 +392,14 @@ class Pet(Base):
     name: Mapped[str] = mapped_column(String(60), nullable=False)
     #: "dog", "cat", "bird", "other".
     kind: Mapped[str] = mapped_column(String(10), nullable=False, default="dog")
-    #: Breed, colour, collar, microchip... whatever helps someone recognise it.
+    #: Collar, microchip, anything else that helps someone recognise it.
     description: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    breed: Mapped[str] = mapped_column(String(60), nullable=False, default="")
+    color: Mapped[str] = mapped_column(String(60), nullable=False, default="")
+    weight_kg: Mapped[float | None] = mapped_column(Float)
+    #: "male", "female" or "".
+    sex: Mapped[str] = mapped_column(String(8), nullable=False, default="")
+    birthday: Mapped[str | None] = mapped_column(String(10))
     #: PNG/JPEG under <data>/avatars, or None.
     photo_filename: Mapped[str | None] = mapped_column(String(100))
     #: Lost since then (None when home safe), and where it was last seen.
@@ -427,3 +433,42 @@ class TrackedItem(Base):
         Integer, ForeignKey("users.id", ondelete="SET NULL")
     )
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+
+
+class PetRoutine(Base):
+    """ "Morning walk, every day at 7:00": a reminder to the family."""
+
+    __tablename__ = "gt_pet_routines"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    pet_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("gt_pets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    title: Mapped[str] = mapped_column(String(60), nullable=False)
+    #: Minutes after midnight, household time.
+    minute: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: Monday first.
+    days: Mapped[str] = mapped_column(String(7), nullable=False, default="1111111")
+    notes: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    last_sent: Mapped[str | None] = mapped_column(String(10))
+
+
+class Nudge(Base):
+    """A little preset reaction ("Love you!", a snowball) from one person to
+    another, shown with an animation in their app. Never free text."""
+
+    __tablename__ = "gt_nudges"
+    __table_args__ = (Index("ix_gt_nudges_to_seen", "to_user_id", "seen_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    from_user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    to_user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    #: One of the app's preset reactions (NUDGE_KINDS).
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utc_now)
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime)

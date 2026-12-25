@@ -25,7 +25,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.models.garagetracker import Pet, TrackedItem
+from app.models.garagetracker import Pet, PetRoutine, TrackedItem
 from app.models.livelink_device import LiveLinkDevice
 from app.models.user import User
 from app.services.auth import require_auth
@@ -48,6 +48,11 @@ class PetIn(BaseModel):
     name: str = Field(min_length=1, max_length=60)
     kind: str = Field(default="dog", pattern=PET_KINDS)
     description: str = Field(default="", max_length=500)
+    breed: str = Field(default="", max_length=60)
+    color: str = Field(default="", max_length=60)
+    weight_kg: float | None = Field(default=None, ge=0, le=500)
+    sex: str = Field(default="", pattern="^(male|female|)$")
+    birthday: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
 
 
 class PetOut(BaseModel):
@@ -55,6 +60,11 @@ class PetOut(BaseModel):
     name: str
     kind: str
     description: str
+    breed: str = ""
+    color: str = ""
+    weight_kg: float | None = None
+    sex: str = ""
+    birthday: str | None = None
     photo_url: str | None = None
     lost_since: datetime | None = None
     lost_latitude: float | None = None
@@ -73,6 +83,11 @@ def _pet_out(pet: Pet) -> PetOut:
         name=pet.name,
         kind=pet.kind,
         description=pet.description,
+        breed=pet.breed or "",
+        color=pet.color or "",
+        weight_kg=pet.weight_kg,
+        sex=pet.sex or "",
+        birthday=pet.birthday,
         photo_url=(
             f"/api/pets/{pet.id}/photo?v={Path(pet.photo_filename).stem}"
             if pet.photo_filename
@@ -82,6 +97,17 @@ def _pet_out(pet: Pet) -> PetOut:
         lost_latitude=pet.lost_latitude,
         lost_longitude=pet.lost_longitude,
     )
+
+
+def _apply_pet(pet: Pet, payload: PetIn) -> None:
+    pet.name = payload.name.strip()
+    pet.kind = payload.kind
+    pet.description = payload.description.strip()
+    pet.breed = payload.breed.strip()
+    pet.color = payload.color.strip()
+    pet.weight_kg = payload.weight_kg
+    pet.sex = payload.sex
+    pet.birthday = payload.birthday
 
 
 async def _pet(db: AsyncSession, pet_id: int) -> Pet:
@@ -104,12 +130,8 @@ async def add_pet(
     db: AsyncSession = Depends(get_db),
     current_user: User | None = Depends(require_auth),
 ) -> PetOut:
-    pet = Pet(
-        name=payload.name.strip(),
-        kind=payload.kind,
-        description=payload.description.strip(),
-        created_by=current_user.id if current_user else None,
-    )
+    pet = Pet(created_by=current_user.id if current_user else None)
+    _apply_pet(pet, payload)
     db.add(pet)
     await db.commit()
     await db.refresh(pet)
@@ -124,9 +146,7 @@ async def change_pet(
     current_user: User | None = Depends(require_auth),
 ) -> PetOut:
     pet = await _pet(db, pet_id)
-    pet.name = payload.name.strip()
-    pet.kind = payload.kind
-    pet.description = payload.description.strip()
+    _apply_pet(pet, payload)
     await db.commit()
     return _pet_out(pet)
 
@@ -226,7 +246,8 @@ async def pet_lost(
         if payload.latitude is not None and payload.longitude is not None
         else ""
     )
-    details = f" {pet.description}" if pet.description else ""
+    looks = ", ".join(x for x in (pet.breed, pet.color, pet.description) if x)
+    details = f" {looks}." if looks else ""
     note = f" {payload.message.strip()}" if payload.message.strip() else ""
     _send_later(db, f"{pet.name} is lost", f"{who} says {pet.name} is lost.{note}{where}{details}")
     await db.commit()
@@ -249,6 +270,99 @@ async def pet_found(
         _send_later(db, f"{pet.name} is home", f"{who} found {pet.name}. All safe.")
     await db.commit()
     return _pet_out(pet)
+
+
+# MARK: - Pet routines
+
+
+class RoutineIn(BaseModel):
+    title: str = Field(min_length=1, max_length=60)
+    minute: int = Field(ge=0, le=1439)
+    days: str = Field(default="1111111", pattern=r"^[01]{7}$")
+    notes: str = Field(default="", max_length=200)
+    enabled: bool = True
+
+
+class RoutineOut(BaseModel):
+    id: int
+    pet_id: int
+    title: str
+    minute: int
+    days: str
+    notes: str
+    enabled: bool
+
+
+def _routine_out(r: PetRoutine) -> RoutineOut:
+    return RoutineOut(
+        id=r.id,
+        pet_id=r.pet_id,
+        title=r.title,
+        minute=r.minute,
+        days=r.days,
+        notes=r.notes,
+        enabled=r.enabled,
+    )
+
+
+@router.get("/api/pets/{pet_id}/routines", response_model=list[RoutineOut])
+async def pet_routines(
+    pet_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> list[RoutineOut]:
+    await _pet(db, pet_id)
+    rows = await db.scalars(
+        select(PetRoutine).where(PetRoutine.pet_id == pet_id).order_by(PetRoutine.minute)
+    )
+    return [_routine_out(r) for r in rows.all()]
+
+
+@router.post("/api/pets/{pet_id}/routines", response_model=RoutineOut, status_code=201)
+async def add_routine(
+    pet_id: int,
+    payload: RoutineIn,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> RoutineOut:
+    await _pet(db, pet_id)
+    routine = PetRoutine(pet_id=pet_id, **payload.model_dump())
+    db.add(routine)
+    await db.commit()
+    await db.refresh(routine)
+    return _routine_out(routine)
+
+
+@router.put("/api/pets/{pet_id}/routines/{routine_id}", response_model=RoutineOut)
+async def change_routine(
+    pet_id: int,
+    routine_id: int,
+    payload: RoutineIn,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> RoutineOut:
+    routine = await db.get(PetRoutine, routine_id)
+    if routine is None or routine.pet_id != pet_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Routine not found")
+    for key, value in payload.model_dump().items():
+        setattr(routine, key, value)
+    routine.last_sent = None
+    await db.commit()
+    return _routine_out(routine)
+
+
+@router.delete("/api/pets/{pet_id}/routines/{routine_id}", status_code=204)
+async def delete_routine(
+    pet_id: int,
+    routine_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(require_auth),
+) -> None:
+    routine = await db.get(PetRoutine, routine_id)
+    if routine is None or routine.pet_id != pet_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Routine not found")
+    await db.delete(routine)
+    await db.commit()
 
 
 # MARK: - Items

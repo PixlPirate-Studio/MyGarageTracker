@@ -54,7 +54,7 @@ from app.models.vehicle_share import VehicleShare
 from app.models.vendor import Vendor
 from app.models.warranty import WarrantyRecord
 from app.routes.oidc import OIDCAdminConfig
-from app.routes.pets_items import ItemIn, PetIn
+from app.routes.pets_items import ItemIn, PetIn, RoutineIn
 from app.routes.places import PlaceIn
 from app.routes.privacy import ArrivalRuleIn
 from app.routes.profile import MarkerUpdate, MyTrackerVehicle, NameUpdate, SharingUpdate
@@ -232,6 +232,7 @@ EXEMPT: dict[type[BaseModel], str] = {
     ArrivalRuleIn: "the app always sends the whole rule; there is nothing to keep",
     PetIn: "the app always sends the whole pet; there is nothing to keep",
     ItemIn: "the app always sends the whole item; there is nothing to keep",
+    RoutineIn: "the app always sends the whole routine; there is nothing to keep",
 }
 
 #: NOT NULL columns where a null body value has a documented meaning.

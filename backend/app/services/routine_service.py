@@ -213,3 +213,38 @@ async def check_weather(db: AsyncSession, client: httpx.AsyncClient | None = Non
         await db.delete(row)
     await db.commit()
     return len(messages)
+
+
+async def send_pet_routines(db: AsyncSession, now: datetime | None = None) -> int:
+    """ "Time for Max's morning walk": each pet routine once a day at its time."""
+    from app.models.garagetracker import Pet, PetRoutine
+
+    now_utc = (now or utc_now()).replace(tzinfo=None)
+    local = now_utc.replace(tzinfo=UTC).astimezone(household_zone())
+    today = local.date().isoformat()
+    minute = local.hour * 60 + local.minute
+    messages: list[tuple[str, str]] = []
+    rows = (
+        await db.execute(
+            select(PetRoutine, Pet)
+            .join(Pet, Pet.id == PetRoutine.pet_id)
+            .where(PetRoutine.enabled.is_(True))
+        )
+    ).all()
+    for routine, pet in rows:
+        if routine.last_sent == today or routine.days[local.weekday()] != "1":
+            continue
+        if not routine.minute <= minute < routine.minute + CHECK_WINDOW_MIN:
+            continue
+        routine.last_sent = today
+        note = f" {routine.notes}" if routine.notes else ""
+        messages.append(
+            (
+                f"{pet.name}: {routine.title}",
+                f"Time for {pet.name}'s {routine.title.lower()}.{note}",
+            )
+        )
+    if messages:
+        _dispatch_later(db, "pet_routine", messages, "pet routines")
+    await db.commit()
+    return len(messages)

@@ -272,3 +272,68 @@ async def test_ring_phone(client, auth_headers, test_user, non_admin_user, clean
     ).status_code == 404
     await db_session.execute(delete(SafetyEvent))
     await db_session.commit()
+
+
+@pytest.mark.asyncio
+async def test_pet_details_and_routine(client, auth_headers, clean, db_session, monkeypatch):
+    from app.models.garagetracker import PetRoutine
+    from app.services import routine_service
+
+    pet = (
+        await client.post(
+            "/api/pets",
+            json={
+                "name": "Teddy",
+                "kind": "dog",
+                "breed": "Husky",
+                "color": "Gray",
+                "weight_kg": 25,
+                "sex": "male",
+            },
+            headers=auth_headers,
+        )
+    ).json()
+    assert pet["breed"] == "Husky" and pet["sex"] == "male"
+    now = datetime.now(UTC)
+    local = now.astimezone(routine_service.household_zone())
+    made = await client.post(
+        f"/api/pets/{pet['id']}/routines",
+        json={"title": "Morning walk", "minute": local.hour * 60 + local.minute},
+        headers=auth_headers,
+    )
+    assert made.status_code == 201, made.text
+    sent = []
+    monkeypatch.setattr(
+        routine_service, "_dispatch_later", lambda db, kind, messages, label: sent.extend(messages)
+    )
+    assert await routine_service.send_pet_routines(db_session, now=now) == 1
+    assert sent[0][0] == "Teddy: Morning walk"
+    assert await routine_service.send_pet_routines(db_session, now=now) == 0
+    await db_session.execute(delete(PetRoutine))
+    await db_session.commit()
+
+
+@pytest.mark.asyncio
+async def test_nudges(
+    client, auth_headers, non_admin_user, non_admin_headers, test_user, clean, db_session
+):
+    from app.models.garagetracker import Nudge
+
+    sent = await client.post(
+        "/api/nudges",
+        json={"to_user_id": non_admin_user["id"], "kind": "love"},
+        headers=auth_headers,
+    )
+    assert sent.status_code == 201, sent.text
+    bad = await client.post(
+        "/api/nudges",
+        json={"to_user_id": non_admin_user["id"], "kind": "hello there"},
+        headers=auth_headers,
+    )
+    assert bad.status_code == 422
+    inbox = (await client.get("/api/nudges/inbox", headers=non_admin_headers)).json()
+    assert [n["kind"] for n in inbox] == ["love"] and inbox[0]["from_user_id"] == test_user["id"]
+    await client.post("/api/nudges/seen", headers=non_admin_headers)
+    assert (await client.get("/api/nudges/inbox", headers=non_admin_headers)).json() == []
+    await db_session.execute(delete(Nudge))
+    await db_session.commit()

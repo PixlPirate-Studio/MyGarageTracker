@@ -61,6 +61,7 @@ EVENT_SETTINGS_MAP = {
     "weather_alert": ("ntfy_enabled", "notify_weather_alerts"),
     "drive_completed": ("ntfy_enabled", "notify_drive_completed"),
     "flight_landed": ("ntfy_enabled", "notify_flights"),
+    "pet_routine": ("ntfy_enabled", "notify_pet_routines"),
 }
 
 # Priority mapping for different event types
@@ -84,6 +85,7 @@ EVENT_PRIORITY_MAP = {
     "weather_alert": "high",
     "drive_completed": "low",
     "flight_landed": "default",
+    "pet_routine": "default",
 }
 
 # Tags mapping for different event types (emoji names for ntfy)
@@ -107,6 +109,7 @@ EVENT_TAGS_MAP = {
     "weather_alert": ["cloud_with_lightning_and_rain", "warning"],
     "drive_completed": ["car"],
     "flight_landed": ["airplane"],
+    "pet_routine": ["dog"],
 }
 
 
