@@ -26,6 +26,9 @@ struct DrivingInsightsView: View {
     @State private var explaining: DriveEventKind?
     @State private var notificationsOpen = false
     @State private var playing: DayDrive?
+    /// A day picked on the trend chart (nil: the whole week).
+    @State private var selectedDay: Date?
+    @State private var grow = 1.0
 
     /// Whose insights to show first (nil: yours).
     init(personId: Int? = nil) {
@@ -45,7 +48,15 @@ struct DrivingInsightsView: View {
         return calendar.dateInterval(of: .weekOfYear, for: day) ?? DateInterval(start: day, duration: 7 * 86_400)
     }
 
-    private var totals: InsightTotals { drives.isEmpty ? (totalsOnly ?? InsightTotals(drives: [])) : InsightTotals(drives: drives) }
+    private var totals: InsightTotals { drives.isEmpty ? (totalsOnly ?? InsightTotals(drives: [])) : InsightTotals(drives: shownDrives) }
+
+    /// The week's drives, or just the picked day's.
+    private var shownDrives: [InsightDrive] {
+        guard let selectedDay else { return drives }
+        return drives.filter { Calendar.current.isDate($0.start, inSameDayAs: selectedDay) }
+    }
+
+    private var periodWord: String { selectedDay != nil ? "that day" : weeksAgo == 0 ? "this week" : "that week" }
 
     var body: some View {
         ScrollView {
@@ -53,7 +64,9 @@ struct DrivingInsightsView: View {
                 header
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Driving Insights").font(.rounded(28, .bold))
-                    Text("\(firstName) • \(weekName) (\(weekRange))").font(.rounded(14)).foregroundStyle(.secondary)
+                    Text(selectedDay.map { "\(firstName) • \($0.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))" } ?? "\(firstName) • \(weekName) (\(weekRange))")
+                        .font(.rounded(14)).foregroundStyle(.secondary)
+                        .contentTransition(.opacity)
                 }
                 segmentPicker
                 if loading && drives.isEmpty && totalsOnly == nil {
@@ -75,8 +88,10 @@ struct DrivingInsightsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { people = (try? await app.members()) ?? [] }
         .task(id: "\(weeksAgo)-\(personId ?? -1)-\(trips.count)") { await load() }
+        .onChange(of: weeksAgo) { selectedDay = nil }
+        .onChange(of: personId) { selectedDay = nil }
         .sheet(item: $explaining) { kind in
-            DriveEventExplainer(kind: kind, count: totals.count(kind), period: weeksAgo == 0 ? "this week" : "that week")
+            DriveEventExplainer(kind: kind, count: totals.count(kind), period: periodWord)
         }
         .sheet(isPresented: $notificationsOpen) {
             NavigationStack {
@@ -217,7 +232,7 @@ struct DrivingInsightsView: View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
             statTile(symbol: "point.topleft.down.to.point.bottomright.curvepath", title: nil,
                      value: "\(totals.trips) \(totals.trips == 1 ? "Trip" : "Trips")",
-                     note: weeksAgo == 0 ? "Total this week" : "Total that week", good: nil)
+                     note: "Total \(periodWord)", good: nil)
             Button { explaining = .speeding } label: {
                 statTile(symbol: "gauge.with.needle", title: "Speeding",
                          value: minutes(totals.speedingSeconds) + " total",
@@ -236,7 +251,23 @@ struct DrivingInsightsView: View {
         }
         if !drives.isEmpty {
             trendChart
-            if let last = drives.max(by: { $0.start < $1.start }) { lastDriveCard(last) }
+            if let selectedDay {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Drives • \(selectedDay.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))").font(.rounded(16, .bold))
+                        Spacer()
+                        Button("Whole week") { pick(nil) }.font(.rounded(12, .semibold)).foregroundStyle(Color.brand)
+                    }
+                    if shownDrives.isEmpty {
+                        Text("No drives this day.").font(.rounded(13)).foregroundStyle(.secondary).padding(.vertical, 8)
+                    }
+                    ForEach(shownDrives.sorted { $0.start > $1.start }) { drive in driveRow(drive) }
+                    if let last = shownDrives.max(by: { $0.start < $1.start }) { lastDriveCard(last) }
+                }
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
+            } else if let last = drives.max(by: { $0.start < $1.start }) {
+                lastDriveCard(last)
+            }
         }
         if isMe {
             NavigationLink {
@@ -335,10 +366,14 @@ struct DrivingInsightsView: View {
         let top = max(counts.max() ?? 1, 1)
         return VStack(alignment: .leading, spacing: 4) {
             Text("Weekly Driving Trend").font(.rounded(16, .bold))
-            Text("Trips per day").font(.rounded(12)).foregroundStyle(.secondary)
+            Text(selectedDay == nil ? "Trips per day • tap a day to see its drives" : "Tap the day again for the whole week")
+                .font(.rounded(12)).foregroundStyle(.secondary)
             HStack(alignment: .bottom, spacing: 6) {
                 ForEach(Array(days.enumerated()), id: \.offset) { i, day in
                     let today = Calendar.current.isDateInToday(day)
+                    let picked = selectedDay.map { Calendar.current.isDate($0, inSameDayAs: day) } ?? false
+                    let dim = selectedDay != nil && !picked
+                    Button { pick(picked ? nil : day) } label: {
                     VStack(spacing: 6) {
                         if today {
                             Text("Today").font(.rounded(10, .bold)).foregroundStyle(.white)
@@ -347,20 +382,31 @@ struct DrivingInsightsView: View {
                         }
                         Text("\(counts[i])").font(.rounded(13, .semibold))
                         RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .fill(today ? Color.brandDeep : Color.brand.opacity(0.75))
-                            .frame(width: 34, height: max(8, CGFloat(counts[i]) / CGFloat(top) * 96))
-                        Text(day.formatted(.dateTime.weekday(.abbreviated))).font(.rounded(12, today ? .bold : .regular))
+                            .fill(picked ? Color.navy : dim ? Color.brand.opacity(0.3) : today ? Color.brandDeep : Color.brand.opacity(0.75))
+                            .frame(width: 34, height: max(8, CGFloat(counts[i]) / CGFloat(top) * 96 * (picked || selectedDay == nil ? grow : 1)))
+                        Text(day.formatted(.dateTime.weekday(.abbreviated))).font(.rounded(12, today || picked ? .bold : .regular))
                         Text(day.formatted(.dateTime.month(.abbreviated).day())).font(.rounded(9)).foregroundStyle(.secondary)
                     }
+                    .foregroundStyle(.primary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
-                    .background(today ? Color.chip : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(picked ? Color.brand.opacity(0.14) : today ? Color.chip : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(picked ? Color.brand.opacity(0.5) : .clear, lineWidth: 1.5))
+                    .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
             .frame(height: 210, alignment: .bottom)
             .padding(.top, 8)
         }
         .padding(.top, 6)
+    }
+
+    private func pick(_ day: Date?) {
+        grow = 0.1
+        withAnimation(.snappy) { selectedDay = day }
+        withAnimation(.spring(response: 0.5, dampingFraction: 0.75).delay(0.05)) { grow = 1 }
     }
 
     // MARK: - Last drive
@@ -416,29 +462,31 @@ struct DrivingInsightsView: View {
             Text(totals.trips == 0 ? "No trips \(weeksAgo == 0 ? "this week" : "that week") yet." : "\(totals.trips) trips. Open a drive from the map to see each one.")
                 .font(.rounded(13)).foregroundStyle(.secondary).padding(.top, 20)
         }
-        ForEach(drives.sorted { $0.start > $1.start }) { drive in
-            Button { playing = drive.dayDrive } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "car.fill")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Color.brandDeep)
-                        .frame(width: 38, height: 38)
-                        .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("\(drive.fromName ?? "Start") → \(drive.toName ?? "End")").font(.rounded(13, .bold)).lineLimit(1)
-                        Text("\(drive.start.formatted(.dateTime.weekday(.abbreviated).hour().minute())) • \(Format.distance(km: drive.distanceKm)) • \(drive.minutes) min")
-                            .font(.rounded(11)).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    ScoreRing(score: drive.score, size: 33)
+        ForEach(drives.sorted { $0.start > $1.start }) { drive in driveRow(drive) }
+    }
+
+    private func driveRow(_ drive: InsightDrive) -> some View {
+        Button { playing = drive.dayDrive } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "car.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color.brandDeep)
+                    .frame(width: 38, height: 38)
+                    .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("\(drive.fromName ?? "Start") → \(drive.toName ?? "End")").font(.rounded(13, .bold)).lineLimit(1)
+                    Text("\(drive.start.formatted(.dateTime.weekday(.abbreviated).hour().minute())) • \(Format.distance(km: drive.distanceKm)) • \(drive.minutes) min")
+                        .font(.rounded(11)).foregroundStyle(.secondary)
                 }
-                .padding(10)
-                .background(Color.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
+                Spacer()
+                ScoreRing(score: drive.score, size: 33)
             }
-            .buttonStyle(.plain)
-            .disabled(drive.dayDrive == nil)
+            .padding(10)
+            .background(Color.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
         }
+        .buttonStyle(.plain)
+        .disabled(drive.dayDrive == nil)
     }
 
     // MARK: - Safety scores

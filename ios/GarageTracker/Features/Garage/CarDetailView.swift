@@ -615,20 +615,172 @@ struct OdometerUpdateView: View {
 }
 
 /// Every drive in this vehicle.
+/// A vehicle's trips: filters, a summary line, and a card per trip with its
+/// route, score, economy, cost and drive type.
 struct TripsListView: View {
     let car: Car
+    @State private var filter = "all"
+    @AppStorage(FeatureFlag.mileageLog.key) private var mileageLogOn = true
+
+    private var trips: [Trip] {
+        let all = car.sortedTrips.filter { $0.end != nil }
+        switch filter {
+        case "week":
+            let week = Calendar(identifier: .iso8601).dateInterval(of: .weekOfYear, for: Date())
+            return all.filter { week?.contains($0.start) ?? false }
+        case "business": return all.filter { $0.purpose == "business" }
+        case "personal": return all.filter { $0.purpose == "personal" }
+        default: return all
+        }
+    }
 
     var body: some View {
-        List {
-            if car.sortedTrips.isEmpty {
-                Text("Drives show up here when the app records them, or when an OBD2 dongle is connected.").foregroundStyle(.secondary)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        chip("all", "All")
+                        chip("week", "This Week")
+                        if mileageLogOn {
+                            chip("business", "Business")
+                            chip("personal", "Personal")
+                        }
+                    }
+                }
+                if !trips.isEmpty {
+                    let distance = trips.reduce(0) { $0 + $1.distanceKm }
+                    let avg = trips.reduce(0) { $0 + $1.score } / max(1, trips.count)
+                    let first = trips.last?.start ?? Date()
+                    let last = trips.first?.start ?? Date()
+                    Text("\(first.formatted(.dateTime.month(.abbreviated).day())) – \(last.formatted(.dateTime.month(.abbreviated).day())) • \(trips.count) \(trips.count == 1 ? "Drive" : "Drives") • \(Format.distance(km: distance)) total • \(avg) Avg Score")
+                        .font(.system(size: 13)).foregroundStyle(.secondary)
+                        .lineLimit(1).minimumScaleFactor(0.75)
+                        .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                        .background(Color.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+                } else {
+                    Text(car.sortedTrips.isEmpty
+                         ? "Drives show up here when the app records them, or when an OBD2 dongle is connected."
+                         : "No trips match.")
+                        .font(.system(size: 14)).foregroundStyle(.secondary).padding(.top, 20)
+                }
+                ForEach(trips) { trip in
+                    NavigationLink { TripDetailView(trip: trip) } label: { TripCard(trip: trip) }
+                        .buttonStyle(.plain)
+                }
             }
-            ForEach(car.sortedTrips) { trip in
-                NavigationLink { TripDetailView(trip: trip) } label: { TripRow(trip: trip) }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 30)
+        }
+        .background(Color.hubBackground)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                VStack(spacing: 0) {
+                    Text("Recent Trips").font(.system(size: 17, weight: .semibold))
+                    Text([car.title, car.subtitle].compactMap { $0 }.joined(separator: " • ")).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+                }
             }
         }
-        .navigationTitle("Trips")
-        .fontDesign(.default)
+    }
+
+    private func chip(_ id: String, _ title: String) -> some View {
+        Button { withAnimation(.snappy) { filter = id } } label: {
+            Text(title).font(.system(size: 15, weight: filter == id ? .semibold : .regular))
+                .foregroundStyle(filter == id ? Color.white : .primary)
+                .padding(.horizontal, 14).frame(height: 36)
+                .background(filter == id ? Color.navy : Color.chip, in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// One trip in the list.
+struct TripCard: View {
+    let trip: Trip
+    @AppStorage(FeatureFlag.driveCost.key) private var costOn = true
+    @AppStorage(FeatureFlag.mileageLog.key) private var mileageLogOn = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("\(dayText) • \(trip.start.formatted(date: .omitted, time: .shortened))").font(.system(size: 13)).foregroundStyle(.secondary)
+                Spacer()
+                if Calendar.current.isDateInToday(trip.start) {
+                    Label("Completed", systemImage: "circle.fill").labelStyle(.titleAndIcon)
+                        .font(.system(size: 12)).foregroundStyle(Color.green)
+                }
+            }
+            HStack(spacing: 12) {
+                TripRouteThumb(trip: trip).frame(width: 64, height: 64)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(trip.startName ?? "Start") → \(trip.endName ?? "End")").font(.system(size: 17, weight: .semibold)).lineLimit(1)
+                    Text("\(Format.distance(km: trip.distanceKm)) • \(Int(trip.duration / 60)) min • \(Format.speed(kmh: trip.averageSpeedKmh)) avg")
+                        .font(.system(size: 13)).foregroundStyle(.secondary)
+                    HStack(spacing: 5) {
+                        tag("Score \(trip.score)", color: trip.score >= 90 ? .green : trip.score >= 80 ? .orange : .red)
+                        if let fuel = trip.fuelUsedLiters, fuel > 0, trip.distanceKm > 0 {
+                            tag(Format.economy(lPer100km: fuel / trip.distanceKm * 100))
+                        }
+                        if costOn, let cost = trip.fuelCost { tag(Units.money(cost)) }
+                        if mileageLogOn, !trip.purpose.isEmpty { tag(trip.purpose.capitalized) }
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(.tertiary)
+            }
+        }
+        .padding(12)
+        .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+    }
+
+    private var dayText: String {
+        let cal = Calendar.current
+        if cal.isDateInToday(trip.start) { return "Today" }
+        if cal.isDateInYesterday(trip.start) { return "Yesterday" }
+        return trip.start.formatted(date: .abbreviated, time: .omitted)
+    }
+
+    private func tag(_ text: String, color: Color? = nil) -> some View {
+        Text(text).font(.system(size: 11, weight: .medium))
+            .foregroundStyle(color ?? .secondary)
+            .padding(.horizontal, 6).frame(height: 20)
+            .background((color ?? Color.primary).opacity(color == nil ? 0.08 : 0.15), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .lineLimit(1)
+    }
+}
+
+/// A trip's route drawn small, with start and end dots.
+struct TripRouteThumb: View {
+    let trip: Trip
+
+    var body: some View {
+        let pts = trip.route.compactMap { $0.count >= 2 ? CGPoint(x: $0[1], y: $0[0]) : nil }
+        GeometryReader { geo in
+            ZStack {
+                RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.brand.opacity(0.12))
+                if pts.count > 1 {
+                    let minX = pts.map(\.x).min()!, maxX = pts.map(\.x).max()!
+                    let minY = pts.map(\.y).min()!, maxY = pts.map(\.y).max()!
+                    let span = max(maxX - minX, maxY - minY, 0.0001)
+                    let inset: CGFloat = 10
+                    let size = min(geo.size.width, geo.size.height) - inset * 2
+                    let map: (CGPoint) -> CGPoint = { p in
+                        CGPoint(x: inset + (p.x - minX) / span * size, y: inset + (maxY - p.y) / span * size)
+                    }
+                    Path { path in
+                        path.move(to: map(pts[0]))
+                        for p in pts.dropFirst() { path.addLine(to: map(p)) }
+                    }
+                    .stroke(Color.brand, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                    Circle().fill(.white).frame(width: 8, height: 8).overlay(Circle().stroke(Color.brand, lineWidth: 2)).position(map(pts.first!))
+                    Circle().fill(.white).frame(width: 8, height: 8).overlay(Circle().stroke(Color.brand, lineWidth: 2)).position(map(pts.last!))
+                } else {
+                    Image(systemName: "car.fill").foregroundStyle(Color.brand)
+                }
+            }
+        }
     }
 }
 

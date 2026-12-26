@@ -349,68 +349,295 @@ struct TripRow: View {
     }
 }
 
+/// One trip: route with replay, drive score, events, fuel and the mileage log.
 struct TripDetailView: View {
     @Bindable var trip: Trip
     @Environment(\.modelContext) private var context
     @AppStorage(FeatureFlag.driveCost.key) private var costOn = true
     @AppStorage(FeatureFlag.mileageLog.key) private var mileageLogOn = true
+    @State private var replaying = false
+    @State private var explaining: DriveEventKind?
+
+    private var points: [CLLocationCoordinate2D] {
+        trip.route.compactMap { $0.count >= 2 ? CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) : nil }
+    }
 
     var body: some View {
-        let points = trip.route.compactMap { p -> CLLocationCoordinate2D? in
-            p.count >= 2 ? CLLocationCoordinate2D(latitude: p[0], longitude: p[1]) : nil
-        }
-        List {
-            if points.count >= 2 {
-                Map(initialPosition: .automatic) {
-                    MapPolyline(coordinates: points).stroke(Color.brand, lineWidth: 5)
-                    if let first = points.first { Marker("Start", systemImage: "flag", coordinate: first).tint(Color.brand) }
-                    if let last = points.last { Marker("End", systemImage: "flag.checkered", coordinate: last).tint(.red) }
-                }
-                .frame(height: 246)
-                .listRowInsets(EdgeInsets())
-            }
-            Section {
-                if let car = trip.car { LabeledContent("Vehicle", value: car.title) }
-                LabeledContent("Started", value: trip.start.formatted(date: .abbreviated, time: .shortened))
-                LabeledContent("Distance", value: Format.distance(km: trip.distanceKm))
-                LabeledContent("Time", value: Duration.seconds(trip.duration).formatted(.units(allowed: [.hours, .minutes], width: .wide)))
-                LabeledContent("Average speed", value: Format.speed(kmh: trip.averageSpeedKmh))
-                LabeledContent("Top speed", value: Format.speed(kmh: trip.maxSpeedKmh))
-                LabeledContent("Score", value: "\(trip.score) / 100")
-                LabeledContent("Hard braking", value: "\(trip.hardBrakes)")
-                LabeledContent("Fast starts", value: "\(trip.rapidAccels)")
-                if trip.speedingSeconds >= 1 {
-                    LabeledContent("Speeding", value: Duration.seconds(trip.speedingSeconds).formatted(.units(allowed: [.minutes, .seconds], width: .abbreviated)))
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                mapCard
+                scoreCard
+                HStack(spacing: 8) {
+                    eventTile(.braking, "Hard braking", "\(trip.hardBrakes)", "", trip.hardBrakes > 0 ? .orange : nil)
+                    eventTile(.accel, "Fast starts", "\(trip.rapidAccels)", "", trip.rapidAccels > 0 ? .orange : nil)
+                    eventTile(.speeding, "Speeding", trip.speedingSeconds < 1 ? "0" : Duration.seconds(trip.speedingSeconds).formatted(.units(allowed: [.minutes, .seconds], width: .abbreviated)),
+                              trip.speedingSeconds < 1 ? "" : "Over limit", trip.speedingSeconds >= 1 ? .red : nil)
                 }
                 if trip.phoneSeconds >= 1 {
-                    LabeledContent("Phone use", value: Duration.seconds(trip.phoneSeconds).formatted(.units(allowed: [.minutes, .seconds], width: .abbreviated)))
+                    Label("Phone used for \(Duration.seconds(trip.phoneSeconds).formatted(.units(allowed: [.minutes, .seconds], width: .abbreviated))) while moving", systemImage: "iphone.gen3")
+                        .font(.system(size: 13, weight: .medium)).foregroundStyle(.red)
+                        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.red.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
-                if let fuel = trip.fuelUsedLiters, fuel > 0 {
-                    LabeledContent("Fuel used", value: "\(Units.number(Units.displayVolume(liters: fuel), digits: 2)) \(Units.volumeUnit)")
+                fuelCard
+                if mileageLogOn { mileageCard }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 30)
+        }
+        .background(Color.hubBackground)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                VStack(spacing: 0) {
+                    Text("Trip Details").font(.system(size: 17, weight: .semibold))
+                    Text([trip.car?.title, trip.start.formatted(date: .abbreviated, time: .omitted)].compactMap { $0 }.joined(separator: " • "))
+                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                ShareLink(item: shareText) { Image(systemName: "square.and.arrow.up") }
+            }
+        }
+        .sheet(item: $explaining) { kind in
+            DriveEventExplainer(kind: kind, count: kind.count(hardBrakes: trip.hardBrakes, rapidAccels: trip.rapidAccels, speedingSeconds: Int(trip.speedingSeconds), phoneSeconds: Int(trip.phoneSeconds)), period: "on this trip")
+        }
+        .fullScreenCover(isPresented: $replaying) {
+            if let driver = replayDriver { DrivePlaybackView(drive: replayDrive, driver: driver) }
+        }
+    }
+
+    // MARK: - Map
+
+    private var mapCard: some View {
+        Map(initialPosition: points.count > 1 ? .rect(DriveCard.fit(points)) : .automatic) {
+            if points.count > 1 {
+                MapPolyline(coordinates: points).stroke(Color.brand, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+            }
+            if let first = points.first {
+                Annotation("Start", coordinate: first) {
+                    Circle().fill(Color.brand).frame(width: 16, height: 16).overlay(Circle().stroke(.white, lineWidth: 3))
+                }
+            }
+            if let last = points.last, points.count > 1 {
+                Annotation("End", coordinate: last) {
+                    Image(systemName: "flag.checkered").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                        .frame(width: 30, height: 30).background(Color.red, in: Circle())
+                        .overlay(Circle().stroke(.white, lineWidth: 2))
+                }
+            }
+        }
+        .mapStyle(.standard(pointsOfInterest: .excludingAll))
+        .frame(height: 240)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(alignment: .topLeading) {
+            Text("\(trip.start.formatted(date: .omitted, time: .shortened)) – \((trip.end ?? trip.start).formatted(date: .omitted, time: .shortened)) • \(Int(trip.duration / 60)) min")
+                .font(.system(size: 13, weight: .medium))
+                .padding(.horizontal, 10).frame(height: 30)
+                .background(.regularMaterial, in: Capsule())
+                .padding(10)
+        }
+        .overlay(alignment: .bottomLeading) {
+            Text("\(trip.startName ?? "Start") • \(Format.distance(km: trip.distanceKm))")
+                .font(.system(size: 13, weight: .medium))
+                .padding(.horizontal, 10).frame(height: 30)
+                .background(.regularMaterial, in: Capsule())
+                .padding(10)
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if points.count > 1 {
+                Button { replaying = true } label: {
+                    Label("Play Replay", systemImage: "play.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 12).frame(height: 34)
+                        .background(.regularMaterial, in: Capsule())
+                }
+                .padding(10)
+            }
+        }
+    }
+
+    // MARK: - Score
+
+    private var scoreCard: some View {
+        let score = trip.score
+        let tint: Color = score >= 90 ? .green : score >= 75 ? .orange : .red
+        return HStack(spacing: 0) {
+            VStack(spacing: 6) {
+                ZStack {
+                    Circle().stroke(Color.primary.opacity(0.1), lineWidth: 7)
+                    Circle().trim(from: 0, to: Double(score) / 100)
+                        .stroke(tint, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    VStack(spacing: 0) {
+                        Text("\(score)").font(.system(size: 30, weight: .bold))
+                        Text("/ 100").font(.system(size: 11)).foregroundStyle(.secondary)
+                    }
+                }
+                .frame(width: 92, height: 92)
+                Text("Drive Score").font(.system(size: 16, weight: .semibold))
+                Text(score >= 90 ? "Excellent • Safe" : score >= 80 ? "Good" : score >= 70 ? "Fair" : "Needs work")
+                    .font(.system(size: 12, weight: .medium)).foregroundStyle(tint)
+                    .padding(.horizontal, 8).frame(height: 22)
+                    .background(tint.opacity(0.14), in: Capsule())
+            }
+            .frame(maxWidth: .infinity)
+            Divider().frame(height: 120)
+            VStack(alignment: .leading, spacing: 10) {
+                stat(Format.distance(km: trip.distanceKm), "Distance")
+                stat(Duration.seconds(trip.duration).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated)), "Duration")
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    stat(Format.speed(kmh: trip.averageSpeedKmh), "Average speed")
+                    Text("Top \(Format.speed(kmh: trip.maxSpeedKmh))").font(.system(size: 12)).foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, 14)
+        }
+        .padding(14)
+        .background(Color.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+    }
+
+    private func stat(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(value).font(.system(size: 17, weight: .semibold))
+            Text(label).font(.system(size: 12)).foregroundStyle(.secondary)
+        }
+    }
+
+    private func eventTile(_ kind: DriveEventKind, _ title: String, _ value: String, _ note: String, _ alert: Color?) -> some View {
+        Button { explaining = kind } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack {
+                    Text(title).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
+                    Spacer(minLength: 2)
+                    if let alert {
+                        Image(systemName: alert == .red ? "exclamationmark.triangle.fill" : "circle.fill")
+                            .font(.system(size: alert == .red ? 12 : 8)).foregroundStyle(alert)
+                    } else {
+                        Image(systemName: "checkmark.circle.fill").font(.system(size: 13)).foregroundStyle(.green)
+                    }
+                }
+                Text(value).font(.system(size: 20, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                if !note.isEmpty { Text(note).font(.system(size: 11)).foregroundStyle(.secondary) }
+            }
+            .foregroundStyle(.primary)
+            .padding(10)
+            .frame(maxWidth: .infinity, minHeight: 76, alignment: .topLeading)
+            .background(Color.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Fuel
+
+    @ViewBuilder private var fuelCard: some View {
+        let used = trip.fuelUsedLiters ?? (trip.car?.averageLPer100km).map { trip.distanceKm * $0 / 100 }
+        if used != nil || (costOn && trip.fuelCost != nil) {
+            HStack(spacing: 0) {
+                if let used {
+                    fuelStat("fuelpump", "\(Units.number(Units.displayVolume(liters: used), digits: 2)) \(Units.volumeUnit)", "Fuel used")
                     if trip.distanceKm > 0 {
-                        LabeledContent("Economy", value: Format.economy(lPer100km: fuel / trip.distanceKm * 100))
+                        Divider().frame(height: 36)
+                        fuelStat("gauge.with.dots.needle.33percent", Format.economy(lPer100km: used / trip.distanceKm * 100), "Economy")
                     }
                 }
                 if costOn, let cost = trip.fuelCost {
-                    LabeledContent("Fuel cost (about)", value: Units.money(cost))
+                    Divider().frame(height: 36)
+                    fuelStat("dollarsign.circle", Units.money(cost), "Estimated cost")
                 }
             }
-            if mileageLogOn {
-                Section {
-                    Picker("Drive type", selection: $trip.purpose) {
-                        Text("Not marked").tag("")
-                        Text("Business").tag("business")
-                        Text("Personal").tag("personal")
-                    }
-                    LabeledField("Note", prompt: "Optional, like the client or job", text: $trip.note)
-                } header: {
-                    Text("Mileage log")
-                }
-                .onChange(of: trip.purpose) { try? context.save() }
-                .onChange(of: trip.note) { try? context.save() }
+            .padding(.vertical, 12)
+            .background(Color.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+        }
+    }
+
+    private func fuelStat(_ symbol: String, _ value: String, _ label: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).font(.system(size: 15)).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(value).font(.system(size: 16, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                Text(label).font(.system(size: 11)).foregroundStyle(.secondary)
             }
         }
-        .navigationTitle("Trip")
-        .navigationBarTitleDisplayMode(.inline)
+        .frame(maxWidth: .infinity)
+    }
+
+    // MARK: - Mileage log
+
+    private var mileageCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Mileage Log").font(.system(size: 17, weight: .semibold))
+            VStack(spacing: 0) {
+                HStack {
+                    Text("Drive type").font(.system(size: 15))
+                    Spacer()
+                    Menu {
+                        Button("Not marked") { trip.purpose = "" }
+                        Button("Business") { trip.purpose = "business" }
+                        Button("Personal") { trip.purpose = "personal" }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: trip.purpose == "business" ? "briefcase.fill" : trip.purpose == "personal" ? "house.fill" : "questionmark.circle")
+                            Text(trip.purpose.isEmpty ? "Not marked" : trip.purpose.capitalized)
+                            Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold))
+                        }
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(Color.brand)
+                        .padding(.horizontal, 10).frame(height: 32)
+                        .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                }
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                Divider().padding(.leading, 14)
+                HStack {
+                    Text("Trip notes").font(.system(size: 15))
+                    Spacer()
+                    TextField("Add client, job or notes…", text: $trip.note)
+                        .multilineTextAlignment(.trailing)
+                        .font(.system(size: 15))
+                        .foregroundStyle(.secondary)
+                    Image(systemName: "square.and.pencil").foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                if let car = trip.car {
+                    Divider().padding(.leading, 14)
+                    HStack {
+                        Text("Vehicle").font(.system(size: 15))
+                        Spacer()
+                        Text([car.title, car.subtitle.map { "(\($0))" }].compactMap { $0 }.joined(separator: " "))
+                            .font(.system(size: 15)).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 12)
+                }
+            }
+            .background(Color.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+        }
+        .onChange(of: trip.purpose) { try? context.save() }
+        .onChange(of: trip.note) { try? context.save() }
+    }
+
+    // MARK: - Share and replay
+
+    private var shareText: String {
+        "Trip \(trip.start.formatted(date: .abbreviated, time: .shortened)): \(trip.startName ?? "Start") to \(trip.endName ?? "End"), \(Format.distance(km: trip.distanceKm)), \(Int(trip.duration / 60)) min, score \(trip.score)."
+    }
+
+    @Environment(AppModel.self) private var app
+
+    private var replayDriver: Driver? {
+        guard let profile = app.profile else { return Driver(userId: 0, name: "Me", avatarUrl: nil, markerColor: nil, seenAt: nil) }
+        return Driver(userId: profile.userId, name: profile.name, avatarUrl: profile.avatarUrl, markerColor: profile.markerColor, seenAt: nil)
+    }
+
+    /// The trip as a map drive, for the replay.
+    private var replayDrive: DayDrive {
+        DayDrive.from(trip: trip)
     }
 }
+

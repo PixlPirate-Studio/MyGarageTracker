@@ -104,3 +104,24 @@ enum PlaceNamer {
         return name
     }
 }
+
+extension DayDrive {
+    /// A recorded trip as a drive, so it can be replayed on the map. Points
+    /// without their own time are spread evenly across the trip.
+    static func from(trip: Trip) -> DayDrive {
+        let raw = trip.route.filter { $0.count >= 2 }
+        let end = trip.end ?? trip.start.addingTimeInterval(max(60, trip.duration))
+        let span = end.timeIntervalSince(trip.start)
+        let points: [HistoryDay.Point] = raw.enumerated().map { i, p in
+            let time: Date = p.count >= 3 && p[2] >= 0
+                ? trip.start.addingTimeInterval(p[2])
+                : trip.start.addingTimeInterval(raw.count > 1 ? span * Double(i) / Double(raw.count - 1) : 0)
+            return HistoryDay.Point(latitude: p[0], longitude: p[1], timestamp: time, speedKmh: p.count >= 4 ? p[3] : nil)
+        }
+        let from = points.first?.coordinate ?? CLLocationCoordinate2D(latitude: 0, longitude: 0)
+        return DayDrive(id: trip.start, start: trip.start, end: end, points: points,
+                        from: from, to: points.last?.coordinate ?? from,
+                        fromPlace: trip.startName, toPlace: trip.endName,
+                        distanceKm: trip.distanceKm, topSpeedKmh: trip.maxSpeedKmh, summary: nil)
+    }
+}
