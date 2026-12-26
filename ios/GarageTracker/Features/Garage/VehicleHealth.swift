@@ -225,7 +225,7 @@ struct VehicleHealthView: View {
     }
 
     private func temperature(_ c: Double) -> String {
-        "\(Units.number(Units.miles ? c * 9 / 5 + 32 : c)) \(Units.miles ? "°F" : "°C")"
+        "\(Units.number(Units.displayTemperature(celsius: c))) \(Units.temperatureUnit)"
     }
 
     // MARK: - Dongle

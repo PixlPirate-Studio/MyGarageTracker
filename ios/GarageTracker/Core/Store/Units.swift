@@ -2,8 +2,39 @@ import Foundation
 
 /// Converting between what people type (miles, gallons) and what's stored (km, liters).
 enum Units {
-    static var miles: Bool { Locale.current.measurementSystem != .metric }
-    static var gallons: Bool { Locale.current.measurementSystem == .us }
+    /// "auto" (follow the iPhone's region), or a picked unit.
+    static let distanceKey = "units.distance"   // auto, mi, km
+    static let volumeKey = "units.volume"       // auto, gal, L
+    static let temperatureKey = "units.temperature" // auto, F, C
+
+    private static func choice(_ key: String) -> String { UserDefaults.standard.string(forKey: key) ?? "auto" }
+
+    static var miles: Bool {
+        switch choice(distanceKey) {
+        case "mi": return true
+        case "km": return false
+        default: return Locale.current.measurementSystem != .metric
+        }
+    }
+
+    static var gallons: Bool {
+        switch choice(volumeKey) {
+        case "gal": return true
+        case "L": return false
+        default: return Locale.current.measurementSystem == .us
+        }
+    }
+
+    static var fahrenheit: Bool {
+        switch choice(temperatureKey) {
+        case "F": return true
+        case "C": return false
+        default: return Locale.current.measurementSystem != .metric
+        }
+    }
+
+    static var temperatureUnit: String { fahrenheit ? "°F" : "°C" }
+    static func displayTemperature(celsius: Double) -> Double { fahrenheit ? celsius * 9 / 5 + 32 : celsius }
 
     static let kmPerMile = 1.609344
     static let litersPerGallon = 3.785411784

@@ -32,9 +32,6 @@ struct SettingsScreen: View {
                             GroupManageView(group: current) { await reload() }
                         }
                     }
-                    Button { addingPerson = true } label: {
-                        SettingsRow(symbol: "person.badge.plus", title: "Add new member", subtitle: "Invite with a link or QR code", chevron: true)
-                    }
                     row("bell.badge.fill", "Smart notifications", "Arrivals, departures, driving and who gets mine") { MyNotificationsView(group: current) }
                     row("location.fill", "Location sharing", "Share, pause, battery saver, guest links") { LocationSharingView() }
                     row("mappin.and.ellipse", "Saved places", "Home, work, school and your own spots") { FamilyScreen() }
@@ -127,13 +124,30 @@ struct SettingsScreen: View {
                     .buttonStyle(.plain)
                 }
                 Divider()
-                Label(app.tracking.isEnabled || app.isDemo ? "Location sharing is on" : "Location sharing is off",
-                      systemImage: app.tracking.isEnabled || app.isDemo ? "checkmark" : "exclamationmark.triangle.fill")
-                    .font(.rounded(11))
-                    .foregroundStyle(app.tracking.isEnabled || app.isDemo ? Color.secondary : Color.red)
+                Toggle(isOn: Binding(
+                    get: { sharingOn },
+                    set: { on in
+                        if !app.isDemo { app.tracking.setEnabled(on) }
+                        Task { try? await app.setSharing(on) }
+                    }
+                )) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(sharingOn ? "Sharing my location" : "Location sharing is paused")
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(sharingOn ? Color.primary : Color.red)
+                        Text(sharingOn ? "Your group can see where you are" : "Your group sees where you were last")
+                            .font(.system(size: 12)).foregroundStyle(.secondary)
+                    }
+                }
+                .tint(Color.brand)
             }
             .padding(.vertical, 6)
         }
+    }
+
+    /// The same switch as in Location sharing.
+    private var sharingOn: Bool {
+        app.isDemo ? (app.profile?.shareLocation ?? true) : (app.tracking.isEnabled && (app.profile?.shareLocation ?? true))
     }
 
     private var shownMembers: [FamilyMember] {
@@ -295,6 +309,9 @@ struct LocationSharingView: View {
 struct DrivingSettingsView: View {
     @Environment(AppModel.self) private var app
     @AppStorage(AppMode.garageKey) private var garageOn = true
+    @AppStorage(Units.distanceKey) private var distanceUnit = "auto"
+    @AppStorage(Units.volumeKey) private var volumeUnit = "auto"
+    @AppStorage(Units.temperatureKey) private var temperatureUnit = "auto"
     @State private var error: String?
 
     var body: some View {
@@ -338,11 +355,31 @@ struct DrivingSettingsView: View {
                 ForEach(FeatureFlag.allCases.filter { garageOn || ![.mileageLog, .driveCost, .recalls].contains($0) }) { flag in
                     FeatureToggle(flag: flag)
                 }
-                LabeledContent("Units", value: Units.miles ? (Units.gallons ? "Miles, gallons" : "Miles, liters") : "Kilometers, liters")
             } header: {
                 Text("Features")
             } footer: {
-                Text("Turn off anything you don't use. Units follow your iPhone's region.")
+                Text("Turn off anything you don't use.")
+            }
+            Section {
+                Picker("Distance & speed", selection: $distanceUnit) {
+                    Text("Automatic (\(Locale.current.measurementSystem != .metric ? "miles" : "km"))").tag("auto")
+                    Text("Miles, mph").tag("mi")
+                    Text("Kilometers, km/h").tag("km")
+                }
+                Picker("Fuel", selection: $volumeUnit) {
+                    Text("Automatic (\(Locale.current.measurementSystem == .us ? "gallons" : "liters"))").tag("auto")
+                    Text("Gallons").tag("gal")
+                    Text("Liters").tag("L")
+                }
+                Picker("Temperature", selection: $temperatureUnit) {
+                    Text("Automatic (\(Locale.current.measurementSystem != .metric ? "°F" : "°C"))").tag("auto")
+                    Text("Fahrenheit (°F)").tag("F")
+                    Text("Celsius (°C)").tag("C")
+                }
+            } header: {
+                Text("Units")
+            } footer: {
+                Text("Fuel economy shows as \(Units.miles && Units.gallons ? "MPG" : Units.miles ? "MPG (UK)" : "L/100 km"). Automatic follows your iPhone's region.")
             }
             if let error {
                 Section { Text(error).foregroundStyle(.red) }

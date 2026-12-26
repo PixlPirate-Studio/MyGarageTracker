@@ -208,11 +208,11 @@ struct DongleView: View {
                     unit: ""
                 )
                 LiveTile(title: "Fuel", value: live.fuelPct.map { Units.number($0) }, unit: "%")
-                LiveTile(title: "Coolant", value: live.coolantC.map { temperature($0) }, unit: Units.miles ? "°F" : "°C")
+                LiveTile(title: "Coolant", value: live.coolantC.map { temperature($0) }, unit: Units.temperatureUnit)
                 LiveTile(title: "Battery", value: live.volts.map { Units.number($0, digits: 1) }, unit: "V")
                 LiveTile(title: "Load", value: live.loadPct.map { Units.number($0) }, unit: "%")
                 LiveTile(title: "Throttle", value: live.throttlePct.map { Units.number($0) }, unit: "%")
-                LiveTile(title: "Intake air", value: live.intakeC.map { temperature($0) }, unit: Units.miles ? "°F" : "°C")
+                LiveTile(title: "Intake air", value: live.intakeC.map { temperature($0) }, unit: Units.temperatureUnit)
             }
             .padding(.vertical, 6)
             if let odo = live.odometerKm {
