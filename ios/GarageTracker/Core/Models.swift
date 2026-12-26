@@ -1015,3 +1015,7 @@ struct PlaceSuggestion: Decodable, Hashable, Identifiable {
     var id: String { "\(latitude),\(longitude)" }
     var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
 }
+
+extension Driver: Identifiable {
+    var id: Int { userId }
+}

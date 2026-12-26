@@ -250,7 +250,15 @@ struct HubPanel<Accessory: View>: View {
 
     enum Height { case low, middle, high }
     @State private var height: Height = .middle
-    @GestureState private var drag: CGFloat = 0
+    @GestureState private var handleDrag: CGFloat = 0
+    /// How far the list is being pulled to move the panel (not scroll it).
+    @State private var listDrag: CGFloat = 0
+    /// Whether this touch on the list moves the panel (decided when it starts).
+    @State private var listMovesPanel: Bool?
+    /// The list is scrolled to its very top.
+    @State private var atTop = true
+    @State private var drivingFor: Driver?
+    private var drag: CGFloat { handleDrag + listDrag }
 
     var body: some View {
         GeometryReader { geo in
@@ -331,7 +339,12 @@ struct HubPanel<Accessory: View>: View {
                 .contentShape(Rectangle())
                 .gesture(panelDrag(target: target, full: full))
 
+                ScrollViewReader { proxy in
                 ScrollView {
+                    Color.clear.frame(height: 0).id("panelTop")
+                        .background(GeometryReader { g in
+                            Color.clear.preference(key: PanelScrollTop.self, value: g.frame(in: .named("panelScroll")).minY)
+                        })
                     VStack(spacing: 10) {
                         if let selectedContent {
                             selectedContent
@@ -348,10 +361,18 @@ struct HubPanel<Accessory: View>: View {
                     .padding(.top, 4)
                     .padding(.bottom, 120)
                 }
+                .coordinateSpace(name: "panelScroll")
+                .onPreferenceChange(PanelScrollTop.self) { atTop = $0 >= -2 }
                 // Until it's fully open, dragging anywhere on the panel moves
-                // it (like pulling up a sheet); fully open, the list scrolls.
-                .scrollDisabled(height != .high)
-                .simultaneousGesture(panelDrag(target: target, full: full), including: height == .high ? .subviews : .all)
+                // it (like pulling up a sheet). Fully open, the list scrolls,
+                // and pulling down from the top of the list lowers the panel.
+                .scrollDisabled(height != .high || listMovesPanel == true)
+                .simultaneousGesture(listGesture(full: full))
+                .onChange(of: height) { _, new in
+                    // Lowered: go back to the top so nothing is left half-scrolled.
+                    if new != .high { withAnimation(.snappy) { proxy.scrollTo("panelTop", anchor: .top) } }
+                }
+                }
             }
             .frame(height: shown, alignment: .top)
             .frame(maxWidth: .infinity)
@@ -377,8 +398,13 @@ struct HubPanel<Accessory: View>: View {
                     }
                     .offset(y: -48)
                     .transition(.scale.combined(with: .opacity))
-                    .allowsHitTesting(false)
+                    .onTapGesture { drivingFor = person.driver }
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityLabel("\(person.driver.name)'s driving")
                 }
+            }
+            .sheet(item: $drivingFor) { driver in
+                NavigationStack { PersonDrivingView(driver: driver) }
             }
             .overlay(alignment: .top) {
                 // Sits just above the panel and rides up and down with it.
@@ -404,21 +430,53 @@ struct HubPanel<Accessory: View>: View {
         return "Seen \(Format.ago(person.timestamp))"
     }
 
+    /// Dragging the top of the panel always moves it.
     private func panelDrag(target: CGFloat, full: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 8)
-            .updating($drag) { value, state, _ in state = value.translation.height }
-            .onEnded { value in
-                let end = target - value.predictedEndTranslation.height
-                // Swiping someone's card down past the bottom closes it.
-                if selected != nil, end < panelHeight(.low, full: full) - 60 {
-                    withAnimation(.spring(duration: 0.35)) { height = .middle }
-                    closeSelected()
-                    return
+        DragGesture(minimumDistance: 3)
+            .updating($handleDrag) { value, state, _ in state = value.translation.height }
+            .onEnded { value in settle(translation: value.translation.height, velocity: value.velocity.height, full: full) }
+    }
+
+    /// Dragging the list moves the panel unless it's fully open and the list
+    /// is scrolled down (then it scrolls).
+    private func listGesture(full: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 6)
+            .onChanged { value in
+                if listMovesPanel == nil {
+                    let down = value.translation.height > 0
+                    listMovesPanel = height != .high || (atTop && down)
                 }
-                let options: [Height] = [.low, .middle, .high]
-                let best = options.min { abs(panelHeight($0, full: full) - end) < abs(panelHeight($1, full: full) - end) } ?? .middle
-                withAnimation(.spring(duration: 0.35)) { height = best }
+                if listMovesPanel == true { listDrag = value.translation.height }
             }
+            .onEnded { value in
+                if listMovesPanel == true {
+                    settle(translation: value.translation.height, velocity: value.velocity.height, full: full)
+                }
+                listDrag = 0
+                listMovesPanel = nil
+            }
+    }
+
+    /// Where the panel ends up: a quick flick goes to the next stop in that
+    /// direction; a slow drag goes to the nearest stop.
+    private func settle(translation: CGFloat, velocity: CGFloat, full: CGFloat) {
+        let end = panelHeight(height, full: full) - translation
+        let projected = end - velocity * 0.18
+        // Swiping someone's card down past the bottom closes it.
+        if selected != nil, projected < panelHeight(.low, full: full) - 60 {
+            withAnimation(.spring(duration: 0.3, bounce: 0.1)) { height = .middle; listDrag = 0 }
+            closeSelected()
+            return
+        }
+        let options: [Height] = [.low, .middle, .high]
+        var best = options.min { abs(panelHeight($0, full: full) - projected) < abs(panelHeight($1, full: full) - projected) } ?? .middle
+        if best == height, abs(velocity) > 450, let i = options.firstIndex(of: height) {
+            best = options[max(0, min(2, i + (velocity < 0 ? 1 : -1)))]
+        }
+        withAnimation(.spring(duration: 0.3, bounce: 0.1)) {
+            height = best
+            listDrag = 0
+        }
     }
 
     private func panelHeight(_ height: Height, full: CGFloat) -> CGFloat {
@@ -757,4 +815,11 @@ struct PersonListRow: View {
         if driving { return "Driving" }
         return "Safe"
     }
+}
+
+
+/// Where the top of the panel's list is, to tell when it's scrolled to the top.
+private struct PanelScrollTop: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }

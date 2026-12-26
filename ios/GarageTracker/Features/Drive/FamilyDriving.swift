@@ -557,15 +557,17 @@ struct PersonDrivingView: View {
                     }
                     ForEach(days.filter { !$0.drives.isEmpty }, id: \.date) { day in
                         Text(day.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
-                            .font(.sentient(24, .bold))
+                            .font(.system(size: 22, weight: .bold))
                             .padding(.top, 8)
                         ForEach(day.drives) { drive in
-                            DriveCard(drive: drive, driver: driver)
+                            DayDriveCard(drive: drive, driver: driver)
                         }
                     }
                 }
             }
-            .padding(20)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 30)
         }
         .background(Color.hubBackground)
         .toolbar(.hidden, for: .navigationBar)
@@ -601,100 +603,177 @@ struct PersonDrivingView: View {
         .task(id: selectedWeek) { await loadDays() }
     }
 
+    private var usualVehicle: String? {
+        app.vehicles.first { $0.personUserId == driver.userId }?.title
+    }
+
     private var header: some View {
         VStack(spacing: 8) {
-            PersonAvatar(driver: driver, size: 92)
-            Text("\(driver.firstName)'s Driving").font(.sentient(32, .bold)).multilineTextAlignment(.center)
-            Text("\(Format.distance(km: current?.distanceKm ?? 0)) · Top speed \(Format.speed(kmh: current?.maxSpeedKmh ?? 0))")
-                .font(.rounded(17, .semibold))
+            ZStack(alignment: .bottomTrailing) {
+                PersonAvatar(driver: driver, size: 76, ring: .clear)
+                    .padding(5)
+                    .overlay(Circle().trim(from: 0, to: Double(current?.score ?? 100) / 100)
+                        .stroke(AngularGradient(colors: [Color.brand, Color.brandDeep, Color.brand], center: .center), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                        .rotationEffect(.degrees(-90)))
+                Circle().fill(Color.brand).frame(width: 16, height: 16)
+                    .overlay(Circle().stroke(.white, lineWidth: 3))
+                    .offset(x: -4, y: -4)
+            }
+            Text("\(driver.firstName)'s Driving").font(.system(size: 28, weight: .bold)).multilineTextAlignment(.center)
+            HStack(spacing: 6) {
+                Text("\(Format.distance(km: current?.distanceKm ?? 0)) · Top speed \(Format.speed(kmh: current?.maxSpeedKmh ?? 0))\(usualVehicle == nil ? "" : " ·")")
+                    .font(.system(size: 15, weight: .medium))
+                if let usualVehicle {
+                    Text(usualVehicle).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+                        .padding(.horizontal, 7).frame(height: 22)
+                        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Color.secondary.opacity(0.5), lineWidth: 1))
+                }
+            }
+            .lineLimit(1).minimumScaleFactor(0.8)
             if let score = current?.score {
                 HStack(spacing: 8) {
-                    ScoreRing(score: score, size: 34)
-                    Text("Safety score").font(.rounded(14)).foregroundStyle(.secondary)
+                    ScoreRing(score: score, size: 30)
+                    Text("Safety score · \(score >= 90 ? "Great" : score >= 80 ? "Good" : score >= 70 ? "Fair" : "Needs work")")
+                        .font(.system(size: 14)).foregroundStyle(.secondary)
                 }
             }
         }
-        .padding(.top, 12)
+        .padding(.top, 10)
     }
 
     private var weekPicker: some View {
         HStack {
             Button { withAnimation(.snappy) { selectedWeek += 1 } } label: {
-                Image(systemName: "chevron.left").font(.system(size: 17, weight: .bold))
-                    .frame(width: 46, height: 46).background(Color.card, in: Circle())
-                    .shadow(color: .black.opacity(0.08), radius: 3, y: 1)
+                Image(systemName: "chevron.left").font(.system(size: 15, weight: .semibold))
+                    .frame(width: 40, height: 40)
+                    .overlay(Circle().stroke(Color.primary.opacity(0.15), lineWidth: 1))
             }
             .disabled(selectedWeek >= 3)
             .accessibilityLabel("Earlier week")
             Spacer()
             VStack(spacing: 2) {
-                Text(selectedWeek == 0 ? "This week" : selectedWeek == 1 ? "Last week" : "\(selectedWeek) weeks ago").font(.rounded(18, .bold))
-                Text(weekDetail(selectedWeek)).font(.rounded(14)).foregroundStyle(.secondary)
+                Text(selectedWeek == 0 ? "This week" : selectedWeek == 1 ? "Last week" : "\(selectedWeek) weeks ago").font(.system(size: 16, weight: .semibold))
+                Text(weekDetail(selectedWeek)).font(.system(size: 13)).foregroundStyle(.secondary)
             }
             .contentTransition(.opacity)
             Spacer()
             Button { withAnimation(.snappy) { selectedWeek -= 1 } } label: {
-                Image(systemName: "chevron.right").font(.system(size: 17, weight: .bold))
-                    .frame(width: 46, height: 46).background(Color.chip, in: Circle())
+                Image(systemName: "chevron.right").font(.system(size: 15, weight: .semibold))
+                    .frame(width: 40, height: 40)
+                    .background(Color.primary.opacity(0.08), in: Circle())
             }
             .disabled(selectedWeek == 0)
             .accessibilityLabel("Later week")
         }
         .foregroundStyle(.primary)
-        .padding(8)
-        .background(Color.card, in: Capsule())
-        .shadow(color: .black.opacity(0.06), radius: 8, y: 2)
+        .padding(6)
+        .background(Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
     }
 
+    /// Four tiles; the one you tap is what the chart shows.
     private var metricTiles: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
-                ForEach(Metric.allCases) { option in
-                    let now = option.value(weeks[selectedWeek])
-                    let before = option.value(weeks[selectedWeek + 1])
-                    Button { withAnimation(.snappy) { metric = option } } label: {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(option.label).font(.rounded(16, .bold)).lineLimit(1)
-                            HStack(spacing: 8) {
-                                Image(systemName: now < before ? "arrow.down.right" : now > before ? "arrow.up.right" : "arrow.right")
-                                    .font(.system(size: 18, weight: .bold))
-                                    .foregroundStyle(metric == option ? (option == .drives ? Color.onStrong : .primary) : (now < before ? Color.brand : now > before && option != .drives ? .red : .secondary))
-                                Text(option.text(weeks[selectedWeek])).font(.figure(30))
-                            }
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+            ForEach([Metric.drives, .speeding, .phone, .braking]) { option in
+                let now = option.value(weeks[selectedWeek])
+                let before = option.value(weeks[selectedWeek + 1])
+                Button { withAnimation(.snappy) { metric = option } } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(option.label).font(.system(size: 15, weight: .medium))
+                            Spacer()
+                            badge(option, now)
                         }
-                        .foregroundStyle(metric == option && option == .drives ? Color.onStrong : .primary)
-                        .padding(16)
-                        .frame(minWidth: 130, alignment: .leading)
-                        .background(metric == option ? (option == .drives ? Color.strong : option.color.opacity(0.35)) : Color.card,
-                                    in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                        .shadow(color: .black.opacity(0.06), radius: 5, y: 2)
+                        HStack(spacing: 6) {
+                            if option == .drives {
+                                Image(systemName: now < before ? "arrow.down.right" : now > before ? "arrow.up.right" : "arrow.right")
+                                    .font(.system(size: 15, weight: .semibold))
+                            }
+                            Text(option.text(weeks[selectedWeek])).font(.system(size: 24, weight: .semibold))
+                        }
+                        Text(note(option, now)).font(.system(size: 12)).foregroundStyle(.secondary)
+                            .opacity(note(option, now).isEmpty ? 0 : 1)
                     }
-                    .buttonStyle(PressableStyle())
+                    .foregroundStyle(.primary)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(metric == option ? Color.primary.opacity(0.14) : Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.primary.opacity(metric == option ? 0.3 : 0.08), lineWidth: 1))
                 }
+                .buttonStyle(PressableStyle())
+                .accessibilityAddTraits(metric == option ? .isSelected : [])
             }
-            .padding(.vertical, 4)
         }
     }
 
+    @ViewBuilder private func badge(_ option: Metric, _ value: Double) -> some View {
+        switch option {
+        case .speeding where value > 0:
+            Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 13)).foregroundStyle(.orange)
+        case .phone where value == 0:
+            Image(systemName: "checkmark.circle.fill").font(.system(size: 14)).foregroundStyle(.green)
+        case .braking:
+            Image(systemName: "exclamationmark.octagon").font(.system(size: 13)).foregroundStyle(.secondary)
+        default:
+            EmptyView()
+        }
+    }
+
+    private func note(_ option: Metric, _ value: Double) -> String {
+        switch option {
+        case .drives: return "Completed"
+        case .braking: return value == 0 ? "Smooth driving" : "Sudden stops"
+        case .speeding: return value == 0 ? "No speeding" : ""
+        case .phone: return value == 0 ? "Fully focused" : ""
+        default: return ""
+        }
+    }
+
+    /// The last four weeks; tap a bar to see that week. Bars grow in when
+    /// the week or the measure changes.
     private var chart: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(metric.chartLabel).font(.rounded(14, .bold)).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(metric.chartLabel).font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
+                Spacer()
+                Text("Weekly history").font(.system(size: 14)).foregroundStyle(.secondary)
+            }
             Chart {
                 ForEach((0..<4).reversed(), id: \.self) { n in
                     BarMark(x: .value("Week", barLabel(n)), y: .value(metric.label, metric.value(weeks[n]) * grow))
-                        .foregroundStyle(n == selectedWeek ? metric.color : metric.color.opacity(0.18))
-                        .cornerRadius(12)
+                        .foregroundStyle(n == selectedWeek ? Color.primary : Color.primary.opacity(0.22))
+                        .cornerRadius(8)
                         .annotation(position: .top) {
                             if n == selectedWeek {
-                                Text(metric.text(weeks[n])).font(.rounded(13, .bold))
+                                Text(metric.text(weeks[n])).font(.system(size: 13, weight: .semibold))
                             }
                         }
                 }
             }
             .chartYAxis { AxisMarks(position: .leading) }
-            .frame(height: 210)
-            .growIn($grow, key: metric.rawValue)
+            .chartXAxis {
+                AxisMarks { _ in
+                    AxisValueLabel().font(.system(size: 11))
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
+                }
+            }
+            .chartOverlay { proxy in
+                GeometryReader { geo in
+                    Rectangle().fill(.clear).contentShape(Rectangle())
+                        .onTapGesture { location in
+                            guard let plot = proxy.plotFrame else { return }
+                            let x = location.x - geo[plot].origin.x
+                            if let label: String = proxy.value(atX: x),
+                               let n = (0..<4).first(where: { barLabel($0) == label }) {
+                                withAnimation(.snappy) { selectedWeek = n }
+                            }
+                        }
+                }
+            }
+            .frame(height: 190)
+            .growIn($grow, key: "\(metric.rawValue)-\(selectedWeek)")
         }
+        .padding(.top, 4)
     }
 
     private var weekSheet: some View {
@@ -788,5 +867,57 @@ struct DriveSummaryCard: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background(color.opacity(0.14), in: Capsule())
+    }
+}
+
+
+/// A drive in someone's week: its route with a Play button, where from and
+/// to, when, how far, and whether anything happened.
+struct DayDriveCard: View {
+    let drive: DayDrive
+    let driver: Driver
+    @State private var playing = false
+    @State private var from: String?
+    @State private var to: String?
+
+    var body: some View {
+        let s = drive.summary ?? drive.estimatedSummary
+        let events = s.hardBrakes + s.rapidAccels + (s.speedingSeconds > 30 ? 1 : 0) + (s.phoneSeconds > 30 ? 1 : 0)
+        Button { playing = true } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                InsightRouteMap(coordinates: drive.coordinates)
+                    .frame(height: 130)
+                    .overlay(alignment: .trailing) {
+                        Label("Play", systemImage: "play.fill")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .padding(.horizontal, 12).frame(height: 32)
+                            .background(.regularMaterial, in: Capsule())
+                            .padding(10)
+                    }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("\(from ?? "…") → \(to ?? "…") • \(drive.start.formatted(date: .omitted, time: .shortened)) • \(Format.distance(km: drive.distanceKm)) • \(drive.minutes) min")
+                        .font(.system(size: 14, weight: .medium)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.75)
+                    Label(events == 0 ? "Safe drive · 0 events" : "\(events) \(events == 1 ? "event" : "events")",
+                          systemImage: events == 0 ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(events == 0 ? Color.secondary : Color.orange)
+                        .padding(.horizontal, 8).frame(height: 24)
+                        .background(Color.primary.opacity(0.08), in: Capsule())
+                }
+                .padding(12)
+            }
+            .background(Color.card)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .fullScreenCover(isPresented: $playing) { DrivePlaybackView(drive: drive, driver: driver) }
+        .task(id: drive.id) {
+            from = drive.fromPlace
+            to = drive.toPlace
+            if from == nil { from = await PlaceNamer.name(for: drive.from) }
+            if to == nil { to = await PlaceNamer.name(for: drive.to) }
+        }
     }
 }
