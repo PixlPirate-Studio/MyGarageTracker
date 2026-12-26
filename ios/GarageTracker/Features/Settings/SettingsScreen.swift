@@ -28,27 +28,42 @@ struct SettingsScreen: View {
 
                 Section {
                     if let current {
-                        row("person.3.fill", "Group management", "Members, who sees what, remove people") {
+                        row("person.3.fill", "Members & permissions", "Who's in \(current.name), who sees what, remove people", tint: .blue) {
                             GroupManageView(group: current) { await reload() }
                         }
                     }
-                    row("bell.badge.fill", "Smart notifications", "Arrivals, departures, driving and who gets mine") { MyNotificationsView(group: current) }
-                    row("location.fill", "Location sharing", "Share, pause, battery saver, guest links") { LocationSharingView() }
-                    row("mappin.and.ellipse", "Saved places", "Home, work, school and your own spots") { FamilyScreen() }
+                    row("mappin.and.ellipse", "Saved places", "Home, work, school and your own spots", tint: .indigo) { FamilyScreen() }
+                    row("bell.badge.fill", "Notifications", "Arrivals, departures, driving and who gets yours", tint: .orange) { MyNotificationsView(group: current) }
                 } header: {
-                    Text("Group & family")
+                    sectionTitle("Your group")
                 }
 
                 Section {
-                    row("person.crop.circle.fill", "Account & profile", "Your name and how you look on the map") { AccountSettingsView() }
-                    row("car.fill", "Driving & vehicles", "Crash detection, features, your usual vehicle") { DrivingSettingsView() }
-                    row("sos", "SOS & emergency contacts", "Who gets your SOS, crash alerts, contacts", tint: .red) { SafetySettingsView() }
-                    row("map.fill", "Map style & appearance", "Light and dark map, app look, suggestions") { MapAppearanceView() }
-                    row("lock.shield.fill", "Privacy & data security", "Our promise, who looked, erase this phone") { PrivacySecurityView() }
-                    row("server.rack", "Your own server", "Website and smart home (optional)") { OwnServerView() }
-                    row("info.circle.fill", "About", "Version, source code, credits") { AboutSettingsView() }
+                    row("person.crop.circle.fill", "Account & profile", "Your name, photo and map marker", tint: Color.brand) { AccountSettingsView() }
+                    row("location.fill", "Location sharing", "Pause, battery saver, guest links", tint: .cyan) { LocationSharingView() }
+                    row("map.fill", "Map style & appearance", "Light and dark map, app look, suggestions", tint: .green) { MapAppearanceView() }
                 } header: {
-                    Text("Preferences & safety")
+                    sectionTitle("You")
+                }
+
+                Section {
+                    row("sos", "SOS & crash detection", "Who gets your SOS, crash alerts, emergency contacts", tint: .red) { SafetySettingsView() }
+                    row("lock.shield.fill", "Privacy & data", "Our promise, who looked, erase this phone", tint: .teal) { PrivacySecurityView() }
+                } header: {
+                    sectionTitle("Safety & privacy")
+                }
+
+                Section {
+                    row("car.fill", "Driving & vehicles", "Your usual vehicle, garage features, units", tint: Color.navy) { DrivingSettingsView() }
+                } header: {
+                    sectionTitle("Garage & driving")
+                }
+
+                Section {
+                    row("server.rack", "Your own server", "Website and smart home (optional)", tint: .gray) { OwnServerView() }
+                    row("info.circle.fill", "About", "Version, source code, credits", tint: .gray) { AboutSettingsView() }
+                } header: {
+                    sectionTitle("More")
                 }
 
                 Section {
@@ -95,35 +110,34 @@ struct SettingsScreen: View {
         Section {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 12) {
-                    AvatarStack(drivers: shownMembers.map(\.asDriver), size: 33)
+                    AvatarStack(drivers: shownMembers.map(\.asDriver), size: 38)
                     VStack(alignment: .leading, spacing: 2) {
                         if groups.count > 1 {
                             Menu {
                                 ForEach(groups) { g in Button(g.name) { picked = g } }
                             } label: {
                                 HStack(spacing: 4) {
-                                    Text(current?.name ?? "Your family").font(.rounded(15, .bold))
+                                    Text(current?.name ?? "Your family").font(.system(size: 18, weight: .semibold))
                                     Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
                                 }
                                 .foregroundStyle(.primary)
                             }
                         } else {
-                            Text(current?.name ?? "Your family").font(.rounded(15, .bold))
+                            Text(current?.name ?? "Your family").font(.system(size: 18, weight: .semibold))
                         }
-                        Text("\(shownMembers.count) \(shownMembers.count == 1 ? "member" : "members") • Active")
-                            .font(.rounded(11)).foregroundStyle(.secondary)
+                        Text("\(shownMembers.count) \(shownMembers.count == 1 ? "member" : "members") • Active now")
+                            .font(.system(size: 13)).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 4)
                     Button { addingPerson = true } label: {
                         Label("Invite", systemImage: "plus")
-                            .font(.rounded(12, .semibold))
+                            .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(.white)
-                            .padding(.horizontal, 11).frame(height: 31)
+                            .padding(.horizontal, 14).frame(height: 36)
                             .background(Color.brand, in: Capsule())
                     }
                     .buttonStyle(.plain)
                 }
-                Divider()
                 Toggle(isOn: Binding(
                     get: { sharingOn },
                     set: { on in
@@ -140,9 +154,18 @@ struct SettingsScreen: View {
                     }
                 }
                 .tint(Color.brand)
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background((sharingOn ? Color.brand : Color.red).opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
-            .padding(.vertical, 6)
+            .padding(.vertical, 8)
+            .listRowBackground(
+                LinearGradient(colors: [Color.brand.opacity(0.1), Color.card], startPoint: .topLeading, endPoint: .bottomTrailing)
+            )
         }
+    }
+
+    private func sectionTitle(_ text: String) -> some View {
+        Text(text.uppercased()).font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
     }
 
     /// The same switch as in Location sharing.
@@ -191,14 +214,14 @@ struct SettingsRow: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: symbol)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(tint)
-                .frame(width: 33, height: 33)
-                .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.rounded(14)).foregroundStyle(.primary)
+                .frame(width: 36, height: 36)
+                .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 16)).foregroundStyle(.primary)
                 if let subtitle {
-                    Text(subtitle).font(.rounded(11)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(subtitle).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
                 }
             }
             Spacer(minLength: 0)
