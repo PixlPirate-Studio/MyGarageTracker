@@ -462,12 +462,7 @@ struct HubPanel<Accessory: View>: View {
     private func settle(translation: CGFloat, velocity: CGFloat, full: CGFloat) {
         let end = panelHeight(height, full: full) - translation
         let projected = end - velocity * 0.18
-        // Swiping someone's card down past the bottom closes it.
-        if selected != nil, projected < panelHeight(.low, full: full) - 60 {
-            withAnimation(.spring(duration: 0.3, bounce: 0.1)) { height = .middle; listDrag = 0 }
-            closeSelected()
-            return
-        }
+        // Someone's card only shrinks to its smallest size; the back button closes it.
         let options: [Height] = [.low, .middle, .high]
         var best = options.min { abs(panelHeight($0, full: full) - projected) < abs(panelHeight($1, full: full) - projected) } ?? .middle
         if best == height, abs(velocity) > 300, let i = options.firstIndex(of: height) {

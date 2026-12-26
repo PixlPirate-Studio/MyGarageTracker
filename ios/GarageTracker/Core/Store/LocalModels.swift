@@ -140,6 +140,12 @@ final class ServiceEntry {
     /// Did it yourself (no shop)?
     var diy: Bool = false
     @Attribute(.externalStorage) var receipt: Data?
+    /// More photos of the job (the part, the work, before and after).
+    @Attribute(.externalStorage) var photosData: Data?
+    var photos: [Data] {
+        get { photosData.flatMap { try? PropertyListDecoder().decode([Data].self, from: $0) } ?? [] }
+        set { photosData = newValue.isEmpty ? nil : try? PropertyListEncoder().encode(newValue) }
+    }
     /// Where it was done (saved when it's logged on the day).
     var latitude: Double?
     var longitude: Double?

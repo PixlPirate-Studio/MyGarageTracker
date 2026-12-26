@@ -31,6 +31,8 @@ struct ServiceEditView: View {
     @State private var shop = ""
     @State private var notes = ""
     @State private var receipt: Data?
+    @State private var photos: [Data] = []
+    @State private var pickedPhotos: [PhotosPickerItem] = []
     @State private var remindNext = true
     @State private var scanning = false
     @State private var scanNote: String?
@@ -53,6 +55,7 @@ struct ServiceEditView: View {
                     detailsCard
                     whoCard
                     receiptCard
+                    photosCard
                     if entry == nil && kind.hasSchedule {
                         Toggle(isOn: $remindNext) {
                             VStack(alignment: .leading, spacing: 2) {
@@ -92,6 +95,17 @@ struct ServiceEditView: View {
                     if let data = try? await item?.loadTransferable(type: Data.self), let image = UIImage(data: data) {
                         receipt = ReceiptScannerView.shrink(image)
                     }
+                }
+            }
+            .onChange(of: pickedPhotos) { _, items in
+                guard !items.isEmpty else { return }
+                Task {
+                    for item in items {
+                        if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                            photos.append(ReceiptScannerView.shrink(image))
+                        }
+                    }
+                    pickedPhotos = []
                 }
             }
             .sheet(isPresented: $scanning) {
@@ -343,6 +357,46 @@ struct ServiceEditView: View {
         .card()
     }
 
+    private var photosCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("PHOTOS").font(.rounded(10, .bold)).tracking(1).foregroundStyle(.secondary)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(Array(photos.enumerated()), id: \.offset) { i, data in
+                        if let image = UIImage(data: data) {
+                            Color.clear.frame(width: 84, height: 84)
+                                .overlay { Image(uiImage: image).resizable().scaledToFill() }
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .overlay(alignment: .topTrailing) {
+                                    Button {
+                                        withAnimation { _ = photos.remove(at: i) }
+                                    } label: {
+                                        Image(systemName: "xmark.circle.fill")
+                                            .font(.system(size: 20))
+                                            .symbolRenderingMode(.palette)
+                                            .foregroundStyle(.white, .black.opacity(0.6))
+                                    }
+                                    .padding(4)
+                                    .accessibilityLabel("Remove photo")
+                                }
+                        }
+                    }
+                    PhotosPicker(selection: $pickedPhotos, maxSelectionCount: 20, matching: .images) {
+                        VStack(spacing: 6) {
+                            Image(systemName: "photo.badge.plus").font(.system(size: 20))
+                            Text(photos.isEmpty ? "Add photos" : "Add more").font(.rounded(11, .semibold))
+                        }
+                        .foregroundStyle(Color.brand)
+                        .frame(width: 84, height: 84)
+                        .background(Color.brand.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                }
+            }
+            Text("The part, the work, before and after: add as many as you like.").font(.rounded(11)).foregroundStyle(.secondary)
+        }
+        .card()
+    }
+
     private var scheduleText: String {
         var parts: [String] = []
         if kind.everyMonths > 0 { parts.append("\(kind.everyMonths) months") }
@@ -366,6 +420,7 @@ struct ServiceEditView: View {
             shop = entry.shop
             notes = entry.notes
             receipt = entry.receipt
+            photos = entry.photos
         } else {
             if let preset { kind = ServiceCatalog.find(code: preset, name: preset) }
             odometer = car.odometerKm > 0 ? numberText(Units.displayDistance(km: car.odometerKm)) : ""
@@ -400,6 +455,7 @@ struct ServiceEditView: View {
         target.shop = diy ? "" : shop.trimmingCharacters(in: .whitespaces)
         target.notes = notes
         target.receipt = receipt
+        target.photos = photos
         // Only when it was done today: then where you are is where it happened.
         if entry == nil, Calendar.current.isDateInToday(date), let spot {
             target.latitude = spot.latitude
@@ -429,6 +485,7 @@ struct ServiceDetailView: View {
     @State private var editing = false
     @State private var confirmDelete = false
     @State private var showReceipt = false
+    @State private var viewingPhoto: PhotoIndex?
 
     private var car: Car? { entry.car }
 
@@ -484,6 +541,27 @@ struct ServiceDetailView: View {
                     .buttonStyle(.plain)
                     .sheet(isPresented: $showReceipt) {
                         ScrollView { Image(uiImage: image).resizable().scaledToFit().padding() }
+                    }
+                }
+                if !entry.photos.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Photos").font(.rounded(12, .semibold)).foregroundStyle(.secondary)
+                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                            ForEach(Array(entry.photos.enumerated()), id: \.offset) { i, data in
+                                if let image = UIImage(data: data) {
+                                    Button { viewingPhoto = PhotoIndex(id: i) } label: {
+                                        Color.clear.aspectRatio(1, contentMode: .fit)
+                                            .overlay { Image(uiImage: image).resizable().scaledToFill() }
+                                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+                    .card()
+                    .fullScreenCover(item: $viewingPhoto) { start in
+                        PhotoPager(photos: entry.photos, start: start.id)
                     }
                 }
                 Button("Delete this record", role: .destructive) { confirmDelete = true }
@@ -785,5 +863,34 @@ private struct TimelineCard: View {
     private var currentReminder: ReminderItem? {
         guard !entry.code.isEmpty, car.sortedServices.first(where: { $0.code == entry.code }) == entry else { return nil }
         return car.openReminders.first { $0.code == entry.code }
+    }
+}
+
+struct PhotoIndex: Identifiable { let id: Int }
+
+/// Full-screen photos you swipe through.
+struct PhotoPager: View {
+    let photos: [Data]
+    @State var start: Int
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        TabView(selection: $start) {
+            ForEach(Array(photos.enumerated()), id: \.offset) { i, data in
+                if let image = UIImage(data: data) {
+                    Image(uiImage: image).resizable().scaledToFit().tag(i)
+                }
+            }
+        }
+        .tabViewStyle(.page(indexDisplayMode: photos.count > 1 ? .always : .never))
+        .background(Color.black.ignoresSafeArea())
+        .overlay(alignment: .topTrailing) {
+            Button { dismiss() } label: {
+                Image(systemName: "xmark").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
+                    .frame(width: 40, height: 40).background(.ultraThinMaterial, in: Circle())
+            }
+            .padding()
+            .accessibilityLabel("Close")
+        }
     }
 }
