@@ -186,7 +186,7 @@ struct MapScreen: View {
             let scene = try? await MKLookAroundSceneRequest(coordinate: person.coordinate).scene
             withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { streetView = scene }
         }
-        .fullScreenCover(isPresented: $sosOpen) { SOSFlowView() }
+        .fullScreenCover(isPresented: $sosOpen) { SOSFlowView(groupName: currentGroup?.name ?? (app.isDemo ? "Rivera family" : nil)) }
         .sheet(item: $sheet, onDismiss: reload) { which in
             sheetView(which)
         }
