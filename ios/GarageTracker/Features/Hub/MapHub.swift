@@ -245,11 +245,15 @@ struct HubPanel<Accessory: View>: View {
     var selectedContent: AnyView?
     /// Swiping their card all the way down closes it.
     var closeSelected: () -> Void
+    /// Set while the panel is pulled all the way up, so the map's buttons step aside.
+    var expanded: Binding<Bool>? = nil
     /// Buttons that float just above the panel (SOS, map type, add).
     @ViewBuilder var accessory: () -> Accessory
 
     enum Height { case low, middle, high }
-    @State private var height: Height = .middle
+    @State private var height: Height = .middle {
+        didSet { expanded?.wrappedValue = height == .high }
+    }
     @GestureState private var handleDrag: CGFloat = 0
     /// How far the list is being pulled to move the panel (not scroll it).
     @State private var listDrag: CGFloat = 0

@@ -612,4 +612,38 @@ enum AlertPicks {
     static func set(_ people: [Int], for category: String) {
         UserDefaults.standard.set(people, forKey: key(category))
     }
+
+    /// A short code for an invite link, kept in the app's public database for
+    /// two days so someone can type it in instead of tapping the link.
+    static func postInviteCode(_ code: String, link: String) async throws {
+        let db = CKContainer(identifier: containerID).publicCloudDatabase
+        let record = CKRecord(recordType: "InviteCode", recordID: CKRecord.ID(recordName: "code-\(code)"))
+        record["link"] = link as CKRecordValue
+        record["expires"] = Date().addingTimeInterval(172_800) as CKRecordValue
+        _ = try await db.modifyRecords(saving: [record], deleting: [], savePolicy: .allKeys)
+    }
+
+    static func lookupInviteCode(_ code: String) async throws -> String? {
+        let db = CKContainer(identifier: containerID).publicCloudDatabase
+        do {
+            let record = try await db.record(for: CKRecord.ID(recordName: "code-\(code)"))
+            guard (record["expires"] as? Date ?? .distantFuture) > Date() else { return nil }
+            return record["link"] as? String
+        } catch let error as CKError where error.code == .unknownItem {
+            return nil
+        }
+    }
+
+    /// Leave a group invite for a watch to pick up, in the app's public
+    /// database under a random id only that watch knows (from its QR code).
+    /// The watch deletes it once it has joined; it's cleared after a day anyway.
+    static func postWatchInvite(pairId: String, invite: String, name: String) async throws {
+        let db = CKContainer(identifier: containerID).publicCloudDatabase
+        let record = CKRecord(recordType: "WatchInvite", recordID: CKRecord.ID(recordName: "watch-\(pairId)"))
+        record["invite"] = invite as CKRecordValue
+        record["name"] = name as CKRecordValue
+        record["expires"] = Date().addingTimeInterval(86_400) as CKRecordValue
+        _ = try await db.modifyRecords(saving: [record], deleting: [], savePolicy: .allKeys)
+    }
+
 }

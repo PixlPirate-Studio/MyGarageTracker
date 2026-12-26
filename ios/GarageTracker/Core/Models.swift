@@ -605,8 +605,12 @@ struct Invite: Decodable, Hashable, Identifiable {
     let name: String
     let code: String
     let expiresIn: Int
+    /// The iCloud link that adds them (iCloud families). Server invites use the code.
+    var link: String? = nil
+    /// Name of the group they're joining, for the invite's preview.
+    var groupName: String? = nil
 
-    var id: String { code }
+    var id: String { code + (link ?? "") }
 
     enum CodingKeys: String, CodingKey {
         case name, code

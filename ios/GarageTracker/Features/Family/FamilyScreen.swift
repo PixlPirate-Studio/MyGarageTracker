@@ -423,72 +423,27 @@ private struct InviteNewView: View {
 
 /// The QR code and link that let someone's phone join.
 struct InviteCodeView: View {
-    @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     let invite: Invite
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            SheetHeader(title: "Invite") { dismiss() }
             ScrollView {
-                VStack(spacing: 14) {
-                    Text("Invite \(invite.name)")
-                        .font(.title2.bold())
-                    if let link = app.inviteLink(invite), let qr = QRCode.image(for: link.absoluteString) {
-                        Image(uiImage: qr)
-                            .interpolation(.none)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 197, height: 197)
-                            .padding(11)
-                            .background(.white, in: RoundedRectangle(cornerRadius: 18))
-                            .accessibilityLabel("QR code to join")
-                        VStack(alignment: .leading, spacing: 10) {
-                            step(1, "On their iPhone, install GarageTracker.")
-                            step(2, invite.code.hasPrefix("https://") ? "Point their iPhone's Camera at this code and tap the link." : "Open it and tap \"Use my own server\", then \"Scan QR code\". Point it at this code.")
-                            step(3, "Or send them the link, and they tap it on their iPhone.")
-                        }
-                        .padding(.horizontal)
-                        ShareLink(item: link, message: Text("Join our family on GarageTracker: install the app, then tap this link.")) {
-                            Label("Send the link", systemImage: "square.and.arrow.up")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
-                        .padding(.horizontal)
-                        if !invite.code.hasPrefix("https://") {
-                            Text("Code: \(invite.code)")
-                                .font(.footnote.monospaced())
-                                .foregroundStyle(.secondary)
-                            Text("Works once, for the next \(invite.expiresIn / 3600) hours.")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                .padding(.vertical)
-            }
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                InvitePanel(invite: invite) { dismiss() }
+                    .padding(16)
             }
         }
-    }
-
-    private func step(_ n: Int, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Text("\(n)")
-                .font(.footnote.bold())
-                .frame(width: 22, height: 22)
-                .background(Circle().fill(.tint.opacity(0.2)))
-            Text(text).font(.subheadline)
-        }
+        .background(Color.hubBackground)
     }
 }
 
 enum QRCode {
-    static func image(for text: String) -> UIImage? {
+    /// "H" leaves room for the app icon in the middle.
+    static func image(for text: String, correction: String = "M") -> UIImage? {
         let filter = CIFilter.qrCodeGenerator()
         filter.message = Data(text.utf8)
-        filter.correctionLevel = "M"
+        filter.correctionLevel = correction
         guard let output = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 10, y: 10)),
               let cg = CIContext().createCGImage(output, from: output.extent) else { return nil }
         return UIImage(cgImage: cg)
@@ -533,7 +488,7 @@ struct PlaceEditView: View {
     @State private var showNearby = true
     @State private var satellite = false
 
-    private static let presets: [(String, String)] = [("Home", "🏠"), ("Work", "💼"), ("School", "🎓"), ("Gym/Activity", "🥋"), ("Other", "📍")]
+    private static let presets: [(String, String)] = [("Home", "house.fill"), ("Work", "briefcase.fill"), ("School", "graduationcap.fill"), ("Gym/Activity", "figure.run"), ("Other", "mappin")]
 
     private var canSave: Bool { !place.name.trimmingCharacters(in: .whitespaces).isEmpty && center != nil && !working }
 
@@ -563,6 +518,16 @@ struct PlaceEditView: View {
             }
             if isNew {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            }
+        }
+        .task {
+            // Started at a spot (a dropped pin or a suggested place): show its address.
+            guard isNew, search.isEmpty, let center, place.latitude != 0 else { return }
+            if let mark = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: center.latitude, longitude: center.longitude)).first {
+                search = Self.addressLine(MKPlacemark(placemark: mark)) ?? ""
+                if place.name.trimmingCharacters(in: .whitespaces).isEmpty, let name = mark.areasOfInterest?.first ?? mark.name, name != mark.thoroughfare {
+                    place.name = name
+                }
             }
         }
         .task(id: center.map { "\(($0.latitude * 500).rounded()),\(($0.longitude * 500).rounded())" } ?? "") {
@@ -610,7 +575,7 @@ struct PlaceEditView: View {
                                 place.name = name == "Gym/Activity" ? "Gym" : name
                             }
                         } label: {
-                            Text("\(emoji) \(name)")
+                            Label(name, systemImage: emoji)
                                 .font(.system(size: 14, weight: on ? .semibold : .regular))
                                 .foregroundStyle(on ? Color.white : .primary)
                                 .padding(.horizontal, 11).frame(height: 32)
@@ -874,7 +839,8 @@ struct PlaceEditView: View {
         if place.name.trimmingCharacters(in: .whitespaces).isEmpty, let name = item.name {
             place.name = name
         }
-        search = item.name ?? search
+        // Show where it is: the street address (the name goes in Place name).
+        search = Self.addressLine(item.placemark) ?? item.name ?? search
         results = []
     }
 

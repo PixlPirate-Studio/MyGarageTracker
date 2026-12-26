@@ -5,6 +5,7 @@ struct WelcomeView: View {
     @Environment(AppModel.self) private var app
     @State private var showConnect = false
     @State private var showStart = false
+    @State private var showCode = false
 
     var body: some View {
         NavigationStack {
@@ -50,17 +51,25 @@ struct WelcomeView: View {
                     Button("Try the demo") { app.startDemo() }
                         .font(.subheadline.weight(.semibold))
                         .padding(.top, 4)
-                    Text("Got an invite? Just tap the link you were sent.")
+                    Button {
+                        showCode = true
+                    } label: {
+                        Label("Have an invite code?", systemImage: "person.badge.plus")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    Text("Got an invite link? Just tap it.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     Button("Use my own server") { showConnect = true }
                         .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 12)
             }
             .navigationDestination(isPresented: $showConnect) { ConnectView() }
             .sheet(isPresented: $showStart) { StartFamilyView().presentationDetents([.medium, .large]) }
+            .sheet(isPresented: $showCode) { JoinCodeView().presentationDetents([.medium]) }
         }
     }
 }
@@ -126,6 +135,69 @@ struct StartFamilyView: View {
                 }
             }
             .onAppear { focused = true }
+        }
+    }
+}
+
+/// Join with the 8-character code someone sent (no server needed).
+struct JoinCodeView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @State private var code = ""
+    @State private var working = false
+    @State private var error: String?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text("Enter your invite code").font(.title2.bold()).padding(.top, 24)
+            Text("It's the 8 letters and numbers in the invite you were sent, like ABCD-2345.")
+                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            TextField("ABCD-2345", text: $code)
+                .font(.system(size: 28, weight: .bold, design: .monospaced))
+                .multilineTextAlignment(.center)
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled()
+                .focused($focused)
+                .padding(14)
+                .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .onChange(of: code) { _, new in
+                    let clean = String(new.uppercased().filter { $0.isLetter || $0.isNumber }.prefix(8))
+                    let shown = clean.count > 4 ? clean.prefix(4) + "-" + clean.dropFirst(4) : Substring(clean)
+                    if String(shown) != new { code = String(shown) }
+                }
+            if let error {
+                Text(error).font(.footnote.weight(.semibold)).foregroundStyle(.red).multilineTextAlignment(.center)
+            }
+            Button {
+                join()
+            } label: {
+                Group {
+                    if working { ProgressView().tint(.white) } else { Text("Join").font(.headline) }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .disabled(code.filter { $0 != "-" }.count != 8 || working)
+            Spacer()
+        }
+        .padding(.horizontal, 22)
+        .onAppear { focused = true }
+    }
+
+    private func join() {
+        working = true
+        error = nil
+        Task {
+            defer { working = false }
+            do {
+                try await app.joinWithCode(code)
+                dismiss()
+            } catch {
+                self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            }
         }
     }
 }

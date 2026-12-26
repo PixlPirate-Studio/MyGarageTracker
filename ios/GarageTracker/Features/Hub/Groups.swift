@@ -18,27 +18,37 @@ struct AddPersonFlow: View {
     struct Role: Identifiable, Hashable {
         let id: String
         let title: String
-        let emoji: String
+        let symbol: String
         var detail: String = ""
-        var tint: UInt32 = 0xE8EEF7
     }
 
+    /// Adding someone who only has a cellular Apple Watch.
+    enum WatchStep { case intro, install, scan, done }
+    @State private var watchStep: WatchStep?
+    @State private var watchError: String?
+    @State private var watchWorking = false
+    @State private var scanAttempt = 0
+
     static let roles: [Role] = [
-        Role(id: "mom", title: "Mom", emoji: "👩", detail: "Mother or maternal guardian", tint: 0xFBE3DA),
-        Role(id: "dad", title: "Dad", emoji: "👨", detail: "Father or paternal guardian", tint: 0xDCEBFA),
-        Role(id: "child", title: "Son, daughter or child", emoji: "🧒", detail: "Kids, teens and dependents", tint: 0xFCF0C8),
-        Role(id: "grandparent", title: "Grandparent", emoji: "👵", detail: "Grandmother or grandfather", tint: 0xFBE6D3),
-        Role(id: "partner", title: "Partner or spouse", emoji: "💑", detail: "Husband, wife or significant other", tint: 0xFBDDE6),
-        Role(id: "friend", title: "Friend", emoji: "🙌", detail: "A friend or close contact", tint: 0xE5F2EA),
-        Role(id: "other", title: "Someone else", emoji: "🙂", detail: "Extended family, sitter or other", tint: 0xE6EAF2),
+        Role(id: "mom", title: "Mom", symbol: "figure.stand.dress", detail: "Mother or maternal guardian"),
+        Role(id: "dad", title: "Dad", symbol: "figure.stand", detail: "Father or paternal guardian"),
+        Role(id: "child", title: "Son, daughter or child", symbol: "figure.child", detail: "Kids, teens and dependents"),
+        Role(id: "grandparent", title: "Grandparent", symbol: "figure.walk", detail: "Grandmother or grandfather"),
+        Role(id: "partner", title: "Partner or spouse", symbol: "heart.fill", detail: "Husband, wife or significant other"),
+        Role(id: "friend", title: "Friend", symbol: "person.2.fill", detail: "A friend or close contact"),
+        Role(id: "other", title: "Someone else", symbol: "person.fill", detail: "Extended family, sitter or other"),
     ]
 
     var body: some View {
         VStack(spacing: 0) {
-            SheetHeader(title: invite == nil ? "Add to Group" : "Invite") { dismiss() }
+            SheetHeader(title: watchStep != nil ? "Apple Watch" : invite == nil ? "Add to Group" : "Add a person") {
+                if watchStep != nil && watchStep != .done { withAnimation(.snappy) { watchStep = nil } } else { dismiss() }
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    if let invite {
+                    if let watchStep {
+                        watchView(watchStep)
+                    } else if let invite {
                         codeStep(invite)
                     } else if let role {
                         nameStep(role)
@@ -52,6 +62,7 @@ struct AddPersonFlow: View {
         .background(Color.hubBackground)
         .animation(.snappy, value: role)
         .animation(.snappy, value: invite)
+        .animation(.snappy, value: watchStep)
     }
 
     private var roleStep: some View {
@@ -67,9 +78,11 @@ struct AddPersonFlow: View {
                     nameFocused = true
                 } label: {
                     HStack(spacing: 12) {
-                        Text(option.emoji).font(.system(size: 28))
+                        Image(systemName: option.symbol)
+                            .font(.system(size: 21, weight: .semibold))
+                            .foregroundStyle(Color.brand)
                             .frame(width: 51, height: 51)
-                            .background(Color(hex: option.tint), in: Circle())
+                            .background(Color.brand.opacity(0.13), in: Circle())
                         VStack(alignment: .leading, spacing: 3) {
                             Text(option.title).font(.rounded(16, .semibold)).foregroundStyle(.primary)
                             Text(option.detail).font(.rounded(12)).foregroundStyle(.secondary)
@@ -84,7 +97,7 @@ struct AddPersonFlow: View {
                 }
                 .buttonStyle(.plain)
             }
-            Button("Skip for now") { role = Role(id: "", title: "", emoji: "") }
+            Button("Skip for now") { role = Role(id: "", title: "", symbol: "") }
                 .font(.rounded(14, .medium))
                 .foregroundStyle(Color.navy.opacity(0.8))
                 .frame(maxWidth: .infinity)
@@ -120,82 +133,143 @@ struct AddPersonFlow: View {
         }
     }
 
-    @ViewBuilder private func codeStep(_ invite: Invite) -> some View {
-        if invite.code.hasPrefix("https://"), let link = URL(string: invite.code) {
-            linkStep(invite, link)
-        } else {
-            serverCodeStep(invite)
+    private func codeStep(_ invite: Invite) -> some View {
+        InvitePanel(invite: invite, onWatch: { watchStep = .intro }, onDone: { dismiss() })
+    }
+
+    // MARK: Apple Watch
+
+    private var firstName: String {
+        let n = (invite?.name ?? name).split(separator: " ").first.map(String.init) ?? ""
+        return n.isEmpty || n == "them" ? "them" : n
+    }
+
+    @ViewBuilder private func watchView(_ step: WatchStep) -> some View {
+        switch step {
+        case .intro: watchIntro
+        case .install: watchInstall
+        case .scan: watchScan
+        case .done: watchDone
         }
     }
 
-    /// iCloud: one link they tap to join.
-    private func linkStep(_ invite: Invite, _ link: URL) -> some View {
-        let first = invite.name.split(separator: " ").first.map(String.init) ?? invite.name
-        return VStack(spacing: 14) {
-            Text("Send \(first) your invite")
-                .font(.hubTitle)
-                .multilineTextAlignment(.center)
-            ShareLink(item: link, message: Text("Join me on GarageTracker so we can see each other on the map. Tap this link on your iPhone.")) {
-                Label("Send the invite", systemImage: "square.and.arrow.up")
-            }
-            .buttonStyle(.pill(.strong))
-            Text("\(first) taps the link on their iPhone, and GarageTracker opens and adds them. The link keeps working until you remove them.")
-                .font(.rounded(12))
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            if let qr = QRCode.image(for: link.absoluteString) {
-                Image(uiImage: qr)
-                    .interpolation(.none)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 148, height: 148)
-                    .padding(10)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 18))
-                    .accessibilityLabel("QR code to join, for scanning in person")
-                Text("Together? They can scan this with their iPhone's Camera.").font(.rounded(11)).foregroundStyle(.secondary)
-            }
-            Button("Done") { dismiss() }
-                .buttonStyle(.pill(.soft))
+    private func stepHeader(_ symbol: String, _ title: String, _ text: String) -> some View {
+        VStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 44, weight: .semibold))
+                .foregroundStyle(Color.brand)
+                .frame(width: 104, height: 104)
+                .background(Color.brand.opacity(0.12), in: Circle())
+            Text(title).font(.hubTitle).multilineTextAlignment(.center)
+            Text(text).font(.rounded(14)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 8)
+    }
+
+    private func pointRow(_ symbol: String, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.brand)
+                .frame(width: 30, height: 30)
+                .background(Color.brand.opacity(0.12), in: Circle())
+            Text(text).font(.rounded(14)).foregroundStyle(.primary)
+            Spacer(minLength: 0)
         }
     }
 
-    private func serverCodeStep(_ invite: Invite) -> some View {
-        VStack(spacing: 14) {
-            Text("Share this code with \(invite.name.split(separator: " ").first.map(String.init) ?? invite.name)")
-                .font(.hubTitle)
-                .multilineTextAlignment(.center)
-            Text(Self.pretty(invite.code))
-                .font(.system(size: 33, weight: .bold))
-                .tracking(4)
-                .monospaced()
-                .padding(.vertical, 18)
-                .frame(maxWidth: .infinity)
-                .background(Color.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .textSelection(.enabled)
-                .accessibilityLabel("Code \(invite.code.map(String.init).joined(separator: " "))")
-            Text("They install GarageTracker, tap \"Use my own server\" and enter it, or just tap the link you send. It works once, for \(invite.expiresIn / 3600) hours.")
-                .font(.rounded(12))
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            if let link = app.inviteLink(invite) {
-                ShareLink(item: link, message: Text("Join our family on GarageTracker. Install the app, then tap this link. Code: \(Self.pretty(invite.code))")) {
-                    Label("Share invite", systemImage: "square.and.arrow.up")
-                }
+    private var watchIntro: some View {
+        VStack(spacing: 18) {
+            stepHeader("applewatch", "Keep up with \(firstName) on an Apple Watch", "No iPhone needed. A cellular Apple Watch with GarageTracker puts \(firstName) on your family map.")
+            VStack(alignment: .leading, spacing: 14) {
+                pointRow("location.fill", "Their spot on the map, updated through the day")
+                pointRow("bell.badge.fill", "Arrive and leave alerts for your places")
+                pointRow("sos", "An SOS button on their wrist that alerts the family")
+                pointRow("lock.fill", "Private like everything else here. Nothing is sold or shared.")
+            }
+            .padding(16)
+            .background(Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            Text("You'll need a cellular Apple Watch with a data plan, set up through Family Setup or paired to an iPhone.")
+                .font(.rounded(12)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Button("Get started") { watchStep = .install }
                 .buttonStyle(.pill(.strong))
-                if let qr = QRCode.image(for: link.absoluteString) {
-                    Image(uiImage: qr)
-                        .interpolation(.none)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 148, height: 148)
-                        .padding(10)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 18))
-                        .accessibilityLabel("QR code to join, for scanning in person")
-                    Text("Or scan it in person").font(.rounded(11)).foregroundStyle(.secondary)
-                }
+        }
+    }
+
+    private var watchInstall: some View {
+        VStack(spacing: 18) {
+            stepHeader("arrow.down.app.fill", "First, put GarageTracker on the watch", "")
+            VStack(alignment: .leading, spacing: 14) {
+                pointRow("1.circle.fill", "On the watch, open the App Store and search for GarageTracker.")
+                pointRow("2.circle.fill", "Install it, then open it.")
+                pointRow("3.circle.fill", "Tap \"Join a family\". The watch shows a QR code.")
             }
+            .padding(16)
+            .background(Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            Text("Using Family Setup? You can also install it from the Watch app on your iPhone, under their watch's App Store.")
+                .font(.rounded(12)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Button("I see the QR code") { watchError = nil; watchStep = .scan }
+                .buttonStyle(.pill(.strong))
+        }
+    }
+
+    private var watchScan: some View {
+        VStack(spacing: 16) {
+            Text("Scan the code on the watch").font(.hubTitle).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+            Text("Hold your iPhone over the watch so the code fits in the box.")
+                .font(.rounded(14)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            ZStack {
+                if QRScannerView.isAvailable && !watchWorking {
+                    QRScannerView { found in linkWatch(found) }
+                        .id(scanAttempt)
+                } else {
+                    Color.black.opacity(0.85)
+                    if watchWorking {
+                        VStack(spacing: 10) {
+                            ProgressView().tint(.white)
+                            Text("Adding \(firstName)…").font(.rounded(13, .semibold)).foregroundStyle(.white)
+                        }
+                    } else {
+                        Text("The camera isn't available.").font(.rounded(13)).foregroundStyle(.white)
+                    }
+                }
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .strokeBorder(.white.opacity(0.9), style: StrokeStyle(lineWidth: 3, dash: [18, 10]))
+                    .padding(40)
+            }
+            .frame(height: 300)
+            .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            if let watchError {
+                Text(watchError).font(.rounded(13, .semibold)).foregroundStyle(.red).multilineTextAlignment(.center)
+                Button("Try again") { self.watchError = nil; scanAttempt += 1 }
+                    .buttonStyle(.pill(.soft))
+            }
+        }
+    }
+
+    private var watchDone: some View {
+        VStack(spacing: 18) {
+            stepHeader("checkmark.circle.fill", "\(firstName.capitalized) is all set", "The watch joins your group in a moment. Leave GarageTracker open on it until their spot shows up on your map.")
             Button("Done") { dismiss() }
-                .buttonStyle(.pill(.soft))
+                .buttonStyle(.pill(.strong))
+        }
+    }
+
+    private func linkWatch(_ code: String) {
+        guard !watchWorking else { return }
+        watchWorking = true
+        watchError = nil
+        Task {
+            defer { watchWorking = false }
+            do {
+                try await app.linkWatch(code: code, name: invite?.name ?? name)
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                watchStep = .done
+            } catch {
+                UINotificationFeedbackGenerator().notificationOccurred(.error)
+                watchError = errorText(error)
+            }
         }
     }
 
@@ -582,7 +656,14 @@ struct GroupManageView: View {
     @State private var error: String?
     @State private var confirmLeave = false
     @State private var removing: FamilyMember?
+    @State private var removingEverywhere: FamilyMember?
+    @State private var inviting = false
     private var isAdmin: Bool { app.isDemo || app.profile?.isAdmin == true }
+    /// Only the people in this group (and you).
+    private var inGroup: [FamilyMember] {
+        members.filter { member in member.isYou || group.members.contains { $0.userId == member.userId } }
+            .sorted { ($0.isYou ? 0 : 1, $0.name) < ($1.isYou ? 0 : 1, $1.name) }
+    }
 
     init(group: CircleInfo, changed: @escaping () async -> Void) {
         _group = State(initialValue: group)
@@ -613,39 +694,36 @@ struct GroupManageView: View {
                 Text("\"Everything\" includes the day's history and driving reports. If someone is in two groups, they see the most that either group allows.")
             }
             Section {
-                ForEach(members) { member in
+                ForEach(inGroup) { member in
                     HStack(spacing: 12) {
-                        Toggle("", isOn: Binding(
-                            get: { group.members.contains { $0.userId == member.userId } },
-                            set: { setMember(member, in: $0) }
-                        ))
-                        .labelsHidden()
-                        .tint(Color.brand)
-                        .disabled(member.isYou)
                         memberLabel(member)
                         Spacer(minLength: 0)
-                        if !member.isYou && isAdmin {
+                        if !member.isYou {
                             Button {
                                 removing = member
                             } label: {
-                                Image(systemName: "trash.fill")
-                                    .font(.system(size: 13, weight: .semibold))
+                                Image(systemName: "minus")
+                                    .font(.system(size: 13, weight: .bold))
                                     .foregroundStyle(.white)
-                                    .frame(width: 30, height: 30)
+                                    .frame(width: 28, height: 28)
                                     .background(Color.red, in: Circle())
                             }
                             .buttonStyle(.borderless)
-                            .accessibilityLabel("Remove \(member.name)")
+                            .accessibilityLabel("Remove \(member.name) from this group")
                         }
                     }
-                    .opacity(group.members.contains { $0.userId == member.userId } ? 1 : 0.55)
+                }
+                Button {
+                    app.inviteGroup = group.id
+                    inviting = true
+                } label: {
+                    Label("Invite someone to \(group.name)", systemImage: "person.badge.plus")
+                        .foregroundStyle(Color.brand)
                 }
             } header: {
-                Text("People")
+                Text("People in this group")
             } footer: {
-                Text(isAdmin
-                    ? "The switch shows or hides someone in this group. The red button removes them completely: they leave every group and stop seeing everyone."
-                    : "The switch shows or hides someone in this group.")
+                Text("Only people in \(group.name) see each other here. Someone in another group only shows up if you invite them to this one too.")
             }
             if let error {
                 Section { Text(error).foregroundStyle(.red) }
@@ -659,11 +737,27 @@ struct GroupManageView: View {
         .fontDesign(.default)
         .task { members = (try? await app.members()) ?? [] }
         .onDisappear { save(name: name) }
+        .sheet(isPresented: $inviting, onDismiss: { Task { await changed(); members = (try? await app.members()) ?? members } }) {
+            AddPersonFlow()
+        }
         .confirmationDialog(
-            "Remove \(removing?.name ?? "them") completely?",
+            "Remove \(removing?.name ?? "them")?",
             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
             titleVisibility: .visible,
             presenting: removing
+        ) { member in
+            Button("Remove from \(group.name)", role: .destructive) { setMember(member, in: false) }
+            if isAdmin {
+                Button("Remove from every group", role: .destructive) { removingEverywhere = member }
+            }
+        } message: { member in
+            Text("Removing \(member.name) from \(group.name) keeps them in your other groups.")
+        }
+        .confirmationDialog(
+            "Remove \(removingEverywhere?.name ?? "them") completely?",
+            isPresented: Binding(get: { removingEverywhere != nil }, set: { if !$0 { removingEverywhere = nil } }),
+            titleVisibility: .visible,
+            presenting: removingEverywhere
         ) { member in
             Button("Remove \(member.name)", role: .destructive) {
                 Task {

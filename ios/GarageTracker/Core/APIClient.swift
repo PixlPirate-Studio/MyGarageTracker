@@ -32,6 +32,8 @@ actor APIClient {
     private var deviceKey: String?
     private var session: AppSession?
     private var sessionExpires = Date.distantPast
+    /// Who's signed in (once a session has been made).
+    var userId: Int? { session?.userId }
     private let urlSession: URLSession
 
     init(server: URL, deviceKey: String?) {

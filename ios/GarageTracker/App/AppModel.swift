@@ -730,21 +730,86 @@ final class AppModel {
 
     /// Invite someone new by name, or make a new join code for someone already in the family.
     func invite(name: String? = nil, userId: Int? = nil, role: String? = nil) async throws -> Invite {
-        if isDemo { return Invite(userId: userId ?? 9, name: name ?? "Jordan Rivera", code: "DEMO2345", expiresIn: 172_800) }
+        if isDemo {
+            return Invite(userId: userId ?? 9, name: name ?? "Jordan Rivera", code: "DEMO2345", expiresIn: 172_800,
+                          link: "https://www.icloud.com/share/0DemoRiveraFamily", groupName: "Rivera family")
+        }
         if usesCloud {
-            // The link is an iCloud invite to your group; it works until you remove them.
+            // An iCloud invite to your group (works until you remove them), plus
+            // a short code that points at it, for typing in or reading aloud.
             let url = try await cloud.inviteLink(for: inviteGroup)
-            return Invite(userId: userId ?? 0, name: name ?? "them", code: url.absoluteString, expiresIn: 0)
+            let code = Self.makeInviteCode()
+            let posted = (try? await CloudFamily.postInviteCode(code, link: url.absoluteString)) != nil
+            let groups = cloud.circles()
+            let group = groups.first { $0.id == inviteGroup }?.name ?? groups.first?.name
+            return Invite(userId: userId ?? 0, name: name ?? "them", code: posted ? code : "", expiresIn: 172_800,
+                          link: url.absoluteString, groupName: group)
         }
         var body: [String: Any?] = [:]
         if let name { body["name"] = name }
         if let userId { body["user_id"] = userId }
         if let role { body["role"] = role }
+        if let inviteGroup { body["circle_id"] = inviteGroup }
         return try await requireClient().send("POST", "/api/app/invite", body: body)
+    }
+
+    /// Add someone who only has a cellular Apple Watch. Their watch shows a
+    /// QR code (garagetracker://watch?id=…); this phone scans it and leaves
+    /// the group's invite where only that watch knows to look. The watch
+    /// picks it up, joins, and shares its location like a phone.
+    func linkWatch(code: String, name: String) async throws {
+        guard let url = URL(string: code), url.scheme == "garagetracker", url.host == "watch",
+              let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "id" })?.value,
+              id.count >= 16
+        else { throw WatchLinkError.notAWatchCode }
+        if isDemo { return }
+        let made = try await invite(name: name)
+        guard let link = inviteLink(made) else { throw WatchLinkError.noInvite }
+        try await CloudFamily.postWatchInvite(pairId: id, invite: link.absoluteString, name: name)
+    }
+
+    enum WatchLinkError: LocalizedError {
+        case notAWatchCode, noInvite
+        var errorDescription: String? {
+            switch self {
+            case .notAWatchCode: return "That isn't the code from GarageTracker on an Apple Watch. Open GarageTracker on the watch and scan the code it shows."
+            case .noInvite: return "Couldn't make an invite for the watch. Try again in a moment."
+            }
+        }
+    }
+
+    /// Eight letters and numbers that are hard to mix up (no 0/O, 1/I/L).
+    nonisolated static func makeInviteCode() -> String {
+        let letters = Array("ABCDEFGHJKMNPQRSTUVWXYZ23456789")
+        return String((0..<8).map { _ in letters.randomElement()! })
+    }
+
+    /// Someone typed an invite code (no server): find that family's invite and join.
+    func joinWithCode(_ text: String) async throws {
+        let code = text.uppercased().filter { $0.isLetter || $0.isNumber }
+        guard code.count == 8 else { throw CloudError("Invite codes are 8 letters and numbers, like ABCD-2345.") }
+        if code == "DEMO2345" { startDemo(); return }
+        guard let link = try await CloudFamily.lookupInviteCode(code), let url = URL(string: link) else {
+            throw CloudError("That code didn't work. Check it, or ask them to send a new invite.")
+        }
+        let metadata = try await CKContainer(identifier: CloudFamily.containerID).shareMetadata(for: url, shouldFetchRootRecord: false)
+        acceptInvite(metadata)
+    }
+
+    /// A link that opens nicely anywhere: a web page with the app's icon that
+    /// hands off to the app (server), or the iCloud invite itself.
+    func shareLink(_ invite: Invite) -> URL? {
+        if let link = invite.link { return URL(string: link) }
+        guard let server = isDemo ? URL(string: "https://garage.example.com") : serverURL else { return nil }
+        var parts = URLComponents(url: server.appendingPathComponent("join"), resolvingAgainstBaseURL: false)
+        parts?.queryItems = [URLQueryItem(name: "code", value: invite.code)]
+        if let group = invite.groupName { parts?.queryItems?.append(URLQueryItem(name: "name", value: group)) }
+        return parts?.url
     }
 
     /// The link (and QR code) a family member opens to join.
     func inviteLink(_ invite: Invite) -> URL? {
+        if let link = invite.link { return URL(string: link) }
         if invite.code.hasPrefix("https://") { return URL(string: invite.code) }
         guard let server = isDemo ? URL(string: "https://garage.example.com") : serverURL else { return nil }
         var parts = URLComponents()
@@ -766,7 +831,9 @@ final class AppModel {
                 demoCircles[i] = next
                 return next
             }
-            var made = CircleInfo(id: (demoCircles.map(\.id).max() ?? 0) + 1, name: name, members: [])
+            // A new group starts with just you; invite people into it.
+            var made = CircleInfo(id: (demoCircles.map(\.id).max() ?? 0) + 1, name: name,
+                                  members: [CircleMember(userId: 1, name: profile?.name ?? "Alex Rivera")])
             made.sharing = sharing
             made.endsAt = endsAt ?? nil
             demoCircles.append(made)
@@ -1004,8 +1071,33 @@ final class AppModel {
 
     func placeSuggestions() async -> [PlaceSuggestion] {
         if isDemo { return [PlaceSuggestion(latitude: 39.7860, longitude: -86.1450, days: 5, names: ["Sam Rivera"])] }
-        guard let client else { return [] }
+        guard let client else { return localPlaceSuggestions() }
         return (try? await client.get("/api/places/suggestions")) ?? []
+    }
+
+    /// Without a server: spots this phone's drives keep ending at (3 or more
+    /// different days in the last 30) that aren't saved places yet.
+    private func localPlaceSuggestions() -> [PlaceSuggestion] {
+        let since = Date().addingTimeInterval(-30 * 86_400)
+        let trips = (try? localStore.mainContext.fetch(FetchDescriptor<Trip>(predicate: #Predicate { $0.start > since }))) ?? []
+        var spots: [(coordinate: CLLocation, days: Set<Date>)] = []
+        for trip in trips {
+            guard trip.end != nil, let last = trip.route.last, last.count >= 2 else { continue }
+            let here = CLLocation(latitude: last[0], longitude: last[1])
+            let day = Calendar.current.startOfDay(for: trip.start)
+            if let i = spots.firstIndex(where: { $0.coordinate.distance(from: here) < 150 }) {
+                spots[i].days.insert(day)
+            } else {
+                spots.append((here, [day]))
+            }
+        }
+        let saved = places.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }
+        let me = profile?.name ?? "You"
+        return spots
+            .filter { $0.days.count >= 3 && !saved.contains(where: { s in s.distance(from: $0.coordinate) < 200 }) }
+            .sorted { $0.days.count > $1.days.count }
+            .prefix(3)
+            .map { PlaceSuggestion(latitude: $0.coordinate.coordinate.latitude, longitude: $0.coordinate.coordinate.longitude, days: $0.days.count, names: [me]) }
     }
 
     func setCircleMember(_ circle: CircleInfo, member: FamilyMember, inCircle: Bool) async throws -> CircleInfo {

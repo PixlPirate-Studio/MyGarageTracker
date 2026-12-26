@@ -6,6 +6,8 @@ import SwiftUI
 /// places, with the pull-up panel, the group switcher and the floating buttons.
 struct MapScreen: View {
     @Environment(AppModel.self) private var app
+    /// The panel is pulled all the way up: it covers the map, so its buttons hide.
+    @State private var panelExpanded = false
     @State private var camera: MapCameraPosition = .automatic
     @Query(sort: \Car.createdAt) private var cars: [Car]
     @State private var circles: [CircleInfo] = []
@@ -77,7 +79,8 @@ struct MapScreen: View {
                 selectedContent: selectedPerson.map { person in
                     AnyView(PersonPanelContent(person: person) { since in hereSince = since }.id(person.id))
                 },
-                closeSelected: closeSelected
+                closeSelected: closeSelected,
+                expanded: $panelExpanded
             ) {
                 if let person = selectedPerson {
                     // Street view (where there is one) rides just above their card.
@@ -136,8 +139,9 @@ struct MapScreen: View {
                 )
                 .overlay(alignment: .topTrailing) {
                     // The map buttons sit at the top right, level with the cog.
-                    if !switcherOpen {
+                    if !switcherOpen && !panelExpanded {
                         mapTools.padding(.trailing)
+                            .transition(.opacity)
                     }
                 }
                 .zIndex(1)

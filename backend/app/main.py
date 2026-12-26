@@ -598,6 +598,47 @@ if static_dir.exists():
     async def icon_512():
         return FileResponse(static_dir / "icon-512.png", media_type="image/png")
 
+    # Invite page: what a shared invite link opens. On an iPhone with the app
+    # it hands off to GarageTracker; otherwise it shows the code and where to
+    # get the app. Message apps read the og: tags for the preview card.
+    @app.get("/join", include_in_schema=False)
+    async def join_page(request: Request, code: str = "", name: str = ""):
+        import html as _html
+        from urllib.parse import quote
+
+        clean = re.sub(r"[^A-Za-z0-9]", "", code)[:16].upper()
+        who = _html.escape(name[:60]) if name else "your family"
+        base = str(request.base_url).rstrip("/")
+        app_link = f"garagetracker://pair?server={quote(base, safe='')}&code={quote(clean)}"
+        pretty = f"{clean[:4]}-{clean[4:]}" if len(clean) == 8 else clean
+        page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Join {who} on GarageTracker</title>
+<meta property="og:title" content="Join {who} on GarageTracker">
+<meta property="og:description" content="See each other on the map, get arrival alerts, and keep every vehicle's care in one place. Private and free.">
+<meta property="og:image" content="{base}/icon-512.png">
+<meta name="apple-itunes-app" content="app-argument={_html.escape(app_link)}">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+body{{margin:0;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;background:#f2f2f7;color:#0f1b2d;
+display:flex;min-height:100vh;align-items:center;justify-content:center}}
+.card{{background:#fff;border-radius:24px;padding:32px 24px;max-width:360px;width:calc(100% - 32px);text-align:center;
+box-shadow:0 8px 30px rgba(15,27,45,.08)}}
+img{{width:84px;height:84px;border-radius:20px;box-shadow:0 6px 16px rgba(0,0,0,.15)}}
+h1{{font-size:24px;margin:18px 0 6px}} p{{color:#5b6576;font-size:15px;line-height:1.4;margin:0 0 18px}}
+.code{{font:700 30px ui-monospace,SFMono-Regular,monospace;letter-spacing:4px;background:#eef3fb;border-radius:16px;padding:14px;margin-bottom:18px}}
+a.btn{{display:block;background:#1c2b45;color:#fff;text-decoration:none;font-weight:600;padding:15px;border-radius:999px}}
+small{{display:block;color:#7a8494;margin-top:14px;font-size:13px}}
+</style></head><body><div class="card">
+<img src="/icon-512.png" alt="">
+<h1>Join {who}</h1>
+<p>You're invited to GarageTracker: see each other on the map, get arrival alerts, and send SOS. Private and free.</p>
+<div class="code">{_html.escape(pretty)}</div>
+<a class="btn" href="{_html.escape(app_link)}">Open in GarageTracker</a>
+<small>Don't have the app yet? Install GarageTracker, then tap this link again or enter the code.</small>
+</div></body></html>"""
+        return HTMLResponse(page, headers=_NO_CACHE)
+
     # Serve root index.html
     @app.get("/", include_in_schema=False)
     async def root():

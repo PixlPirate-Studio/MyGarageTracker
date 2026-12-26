@@ -27,7 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.database import get_db
-from app.models.garagetracker import AppDevice, AppPairCode
+from app.models.garagetracker import AppDevice, AppPairCode, Circle, CircleMember
 from app.models.settings import Setting
 from app.models.user import User
 
@@ -313,6 +313,8 @@ class InviteIn(BaseModel):
     #: someone who already has an account.
     name: str | None = Field(default=None, min_length=1, max_length=80)
     user_id: int | None = None
+    #: Put them straight into this group (and only this one, if they're new).
+    circle_id: int | None = None
     #: Who they are to the family: mom, dad, child, grandparent, partner,
     #: friend or other. Optional.
     role: str | None = Field(
@@ -450,6 +452,11 @@ async def invite(
         await db.flush()
     else:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Enter their name.")
+
+    if payload.circle_id is not None and await db.get(Circle, payload.circle_id) is not None:
+        exists = await db.get(CircleMember, (payload.circle_id, member.id))
+        if exists is None:
+            db.add(CircleMember(circle_id=payload.circle_id, user_id=member.id))
 
     await db.execute(
         delete(AppPairCode).where(
