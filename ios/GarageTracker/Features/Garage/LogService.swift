@@ -677,10 +677,15 @@ struct ServiceTimelineView: View {
                 .background(Color.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 
                 HStack(spacing: 8) {
-                    ForEach([("all", "All"), ("service", "Upkeep"), ("repair", "Repairs"), ("mod", "Mods")], id: \.0) { id, label in
-                        ChipButton(selected: filter == id) { filter = id } label: { Text(label) }
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach([("all", "All"), ("service", "Upkeep"), ("repair", "Repairs"), ("mod", "Mods")], id: \.0) { id, label in
+                                ChipButton(selected: filter == id) { filter = id } label: {
+                                    Text(label).font(.system(size: 15, weight: .medium)).lineLimit(1).fixedSize()
+                                }
+                            }
+                        }
                     }
-                    Spacer()
                     Button {
                         newest.toggle()
                     } label: { Image(systemName: "arrow.up.arrow.down").padding(10).background(Color.card, in: Circle()) }
