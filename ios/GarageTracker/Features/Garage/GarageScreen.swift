@@ -35,11 +35,11 @@ struct GarageScreen: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    header
                     if cars.isEmpty {
-                        header.padding(.top, 54)
                         if !app.isConnected || app.vehicles.isEmpty { emptyState }
                     } else {
-                        fleetHero.padding(.horizontal, -16)
+                        summaryCard
                     }
                     ForEach(cars) { car in
                         CarCard(car: car, path: $path) { code in
@@ -70,7 +70,6 @@ struct GarageScreen: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 30)
             }
-            .ignoresSafeArea(edges: .top)
             .background(Color.hubBackground)
             .refreshable { await app.refresh() }
             .toolbar(.hidden, for: .navigationBar)
