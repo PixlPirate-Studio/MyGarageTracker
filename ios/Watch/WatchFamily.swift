@@ -127,7 +127,7 @@ final class WatchFamily {
         guard try await container.accountStatus() == .available else {
             throw WatchError("Sign in to iCloud on this watch first (Settings on the watch, or Family Setup on the iPhone that manages it).")
         }
-        let metadata = try await container.shareMetadata(for: url, shouldFetchRootRecord: false)
+        let metadata = try await container.shareMetadata(for: url)
         _ = try await container.accept(metadata)
         mode = .cloud
     }

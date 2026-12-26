@@ -792,7 +792,7 @@ final class AppModel {
         guard let link = try await CloudFamily.lookupInviteCode(code), let url = URL(string: link) else {
             throw CloudError("That code didn't work. Check it, or ask them to send a new invite.")
         }
-        let metadata = try await CKContainer(identifier: CloudFamily.containerID).shareMetadata(for: url, shouldFetchRootRecord: false)
+        let metadata = try await CKContainer(identifier: CloudFamily.containerID).shareMetadata(for: url)
         acceptInvite(metadata)
     }
 
