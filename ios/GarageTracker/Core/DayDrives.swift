@@ -1,3 +1,4 @@
+import SwiftUI
 import CoreLocation
 import Foundation
 import MapKit
@@ -19,6 +20,8 @@ struct DayDrive: Identifiable, Hashable {
     let topSpeedKmh: Double?
     /// The server's own record of the same drive, for risky moments.
     var summary: DriveSummary?
+    /// Each risky moment on the drive, when known (time, speed, where).
+    var events: [DrivingEvent] = []
 
     var coordinates: [CLLocationCoordinate2D] { points.map(\.coordinate) }
     var minutes: Int { max(1, Int(end.timeIntervalSince(start) / 60)) }
@@ -123,5 +126,58 @@ extension DayDrive {
                         from: from, to: points.last?.coordinate ?? from,
                         fromPlace: trip.startName, toPlace: trip.endName,
                         distanceKm: trip.distanceKm, topSpeedKmh: trip.maxSpeedKmh, summary: nil)
+    }
+}
+
+
+extension DayDrive {
+    /// The kind of risky moment going on at a time on the drive, if any.
+    func event(at time: Date) -> DrivingEvent? {
+        let order: [DriveEventKind] = [.speeding, .phone, .braking, .accel]
+        let active = events.filter { e in
+            let lead: TimeInterval = e.seconds > 0 ? 0 : 25
+            let tail: TimeInterval = e.seconds > 0 ? TimeInterval(e.seconds) : 25
+            return time >= e.time.addingTimeInterval(-lead) && time <= e.time.addingTimeInterval(tail)
+        }
+        return active.min { (order.firstIndex(of: $0.kind) ?? 9) < (order.firstIndex(of: $1.kind) ?? 9) }
+    }
+
+    /// The route cut into short pieces, each colored by what was happening:
+    /// red for speeding, yellow for phone use, orange for hard braking,
+    /// purple for rapid acceleration, and the normal blue otherwise.
+    var coloredSegments: [(coordinates: [CLLocationCoordinate2D], kind: DriveEventKind?)] {
+        let pts = points.filter { $0.timestamp != nil }
+        guard pts.count > 1, !events.isEmpty else { return [(coordinates, nil)] }
+        var out: [(coordinates: [CLLocationCoordinate2D], kind: DriveEventKind?)] = []
+        for (a, b) in zip(pts, pts.dropFirst()) {
+            let ta = a.timestamp!, tb = b.timestamp!
+            let steps = 12
+            for i in 0..<steps {
+                let f0 = Double(i) / Double(steps), f1 = Double(i + 1) / Double(steps)
+                func at(_ f: Double) -> CLLocationCoordinate2D {
+                    CLLocationCoordinate2D(latitude: a.latitude + (b.latitude - a.latitude) * f, longitude: a.longitude + (b.longitude - a.longitude) * f)
+                }
+                let mid = ta.addingTimeInterval(tb.timeIntervalSince(ta) * (f0 + f1) / 2)
+                let kind = event(at: mid)?.kind
+                if let last = out.last, last.kind == kind {
+                    out[out.count - 1].coordinates.append(at(f1))
+                } else {
+                    out.append(([at(f0), at(f1)], kind))
+                }
+            }
+        }
+        return out
+    }
+}
+
+extension DriveEventKind {
+    /// The route color for this kind of moment.
+    var routeColor: Color {
+        switch self {
+        case .speeding: return .red
+        case .phone: return Color(red: 0.98, green: 0.78, blue: 0.1)
+        case .braking: return .orange
+        case .accel: return .purple
+        }
     }
 }

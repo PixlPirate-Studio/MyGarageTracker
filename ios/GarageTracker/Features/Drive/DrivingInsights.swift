@@ -501,7 +501,7 @@ struct DrivingInsightsView: View {
                     .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
                     Text("\(drive.fromName ?? "Start") → \(drive.toName ?? "End")").font(.rounded(13, .bold)).lineLimit(1)
-                    Text("\(drive.start.formatted(.dateTime.weekday(.abbreviated).hour().minute())) • \(Format.distance(km: drive.distanceKm)) • \(drive.minutes) min")
+                    Text("\(drive.start.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())), \(drive.start.formatted(date: .omitted, time: .shortened)) • \(Format.distance(km: drive.distanceKm)) • \(drive.minutes) min")
                         .font(.rounded(11)).foregroundStyle(.secondary)
                 }
                 Spacer()

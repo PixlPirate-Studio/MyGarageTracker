@@ -286,6 +286,13 @@ final class AppModel {
         serverURL = nil
         client = nil
         tracking.configure(ingestURL: nil, identifier: nil)
+        // Left last time: start the demo garage fresh. (Erasing it while it
+        // was still on screen crashed, so it's done here instead.)
+        if defaults.bool(forKey: "demo.reset") {
+            demoStore = LocalStore.memory()
+            LocalStore.eraseDemo()
+            defaults.set(false, forKey: "demo.reset")
+        }
         demoStore = LocalStore.demo()
         // Fill it with the made-up family's garage the first time only.
         let existing = (try? demoStore.mainContext.fetchCount(FetchDescriptor<Car>())) ?? 0
@@ -301,7 +308,8 @@ final class AppModel {
 
     /// Leave the demo and go back to the first screen.
     func leaveDemo() {
-        LocalStore.eraseDemo()
+        // The demo garage is wiped the next time the demo starts.
+        defaults.set(true, forKey: "demo.reset")
         defaults.set(false, forKey: Key.demo)
         isDemo = false
         drive.attach(localStore.mainContext, demo: false)

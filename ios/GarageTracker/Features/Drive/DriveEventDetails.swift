@@ -116,7 +116,7 @@ struct EventDetailSheet: View {
     private func row(_ event: DrivingEvent) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack {
-                Text(event.time.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) + " • " + event.time.formatted(date: .omitted, time: .shortened))
+                Text(event.time.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year()) + " • " + event.time.formatted(date: .omitted, time: .shortened))
                     .font(.system(size: 16, weight: .semibold))
                 Spacer()
                 severityTag(event.severity)
@@ -184,12 +184,13 @@ enum DemoDrives {
                 guard end <= now, range.contains(start) else { continue }
                 let seed = ordinal * 31 + n * 7 + userId * 13
                 let route = n == 0 ? DemoData.demoRoute : Array(DemoData.demoRoute.reversed())
-                let points = route.enumerated().map { i, p in
+                let basePoints = route.enumerated().map { i, p in
                     HistoryDay.Point(latitude: p[0], longitude: p[1],
                                      timestamp: start.addingTimeInterval(minutes * 60 * Double(i) / Double(route.count - 1)),
                                      speedKmh: 40 + Double((i * 17 + seed) % 45))
                 }
                 var events: [DrivingEvent] = []
+                var points = basePoints
                 func at(_ fraction: Double) -> Date { start.addingTimeInterval(minutes * 60 * fraction) }
                 func street(_ k: Int) -> String { streets[(seed + k) % streets.count] }
                 if seed % 12 < h.speeding {
@@ -213,12 +214,26 @@ enum DemoDrives {
                     events.append(DrivingEvent(id: "p\(seed)", kind: .phone, time: at(0.55), seconds: secs, place: street(4),
                                                severity: secs >= 120 ? .severe : secs >= 70 ? .moderate : .minor))
                 }
+                // Show the speeding on the replay too.
+                for e in events where e.kind == .speeding {
+                    if let i = points.indices.min(by: { abs(points[$0].timestamp!.timeIntervalSince(e.time)) < abs(points[$1].timestamp!.timeIntervalSince(e.time)) }) {
+                        let p = points[i]
+                        points[i] = HistoryDay.Point(latitude: p.latitude, longitude: p.longitude, timestamp: p.timestamp, speedKmh: e.speedKmh)
+                    }
+                }
                 let km = h.km * (0.85 + Double(seed % 4) / 10)
                 let top = events.compactMap(\.speedKmh).max() ?? (60 + Double(seed % 25))
-                let drive = DayDrive(id: start, start: start, end: end, points: points,
+                let sorted = events.sorted { $0.time > $1.time }
+                let probe = InsightDrive(id: "", start: start, end: end, distanceKm: km, maxSpeedKmh: top, events: sorted,
+                                         coordinates: [], fromName: nil, toName: nil, dayDrive: nil)
+                var drive = DayDrive(id: start, start: start, end: end, points: points,
                                      from: points.first!.coordinate, to: points.last!.coordinate,
                                      fromPlace: n == 0 ? "Home" : "Work", toPlace: n == 0 ? "Work" : "Home",
-                                     distanceKm: km, topSpeedKmh: top, summary: nil)
+                                     distanceKm: km, topSpeedKmh: top,
+                                     summary: DriveSummary(id: seed, startedAt: start, endedAt: end, distanceKm: km, maxSpeedKmh: top,
+                                                           hardBrakes: probe.hardBrakes, rapidAccels: probe.rapidAccels,
+                                                           speedingSeconds: probe.speedingSeconds, phoneSeconds: probe.phoneSeconds, score: probe.score))
+                drive.events = sorted
                 out.append(InsightDrive(id: "demo-\(userId)-\(seed)", start: start, end: end, distanceKm: km, maxSpeedKmh: top,
                                         events: events.sorted { $0.time > $1.time }, coordinates: points.map(\.coordinate),
                                         fromName: drive.fromPlace, toName: drive.toPlace, dayDrive: drive))

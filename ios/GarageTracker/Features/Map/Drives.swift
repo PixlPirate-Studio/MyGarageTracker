@@ -154,8 +154,10 @@ struct DrivePlaybackView: View {
         let here = now
         ZStack(alignment: .bottom) {
             Map(position: $camera) {
-                MapPolyline(coordinates: drive.coordinates)
-                    .stroke(Color.brand, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
+                ForEach(Array(drive.coloredSegments.enumerated()), id: \.offset) { _, piece in
+                    MapPolyline(coordinates: piece.coordinates)
+                        .stroke(piece.kind?.routeColor ?? Color.brand, style: StrokeStyle(lineWidth: piece.kind == nil ? 6 : 8, lineCap: .round, lineJoin: .round))
+                }
                 Annotation("", coordinate: drive.coordinates.first ?? drive.from) {
                     Image(systemName: "car.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.brand)
                         .frame(width: 25, height: 25).background(.white, in: Circle())
@@ -268,7 +270,7 @@ struct DrivePlaybackView: View {
             Capsule().fill(Color.secondary.opacity(0.4)).frame(width: 33, height: 4)
                 .frame(maxWidth: .infinity).padding(.top, 10)
             Text("\(fromName ?? "…") → \(toName ?? "…")").font(.rounded(17, .bold)).lineLimit(2).padding(.top, 12)
-            Text("\(drive.start.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) • \(Format.distance(km: drive.distanceKm)) • \(drive.minutes) min total")
+            Text("\(drive.start.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year())) • \(Format.distance(km: drive.distanceKm)) • \(drive.minutes) min total")
                 .font(.rounded(12)).foregroundStyle(.secondary).padding(.top, 2)
 
             HStack(alignment: .top) {
@@ -288,6 +290,28 @@ struct DrivePlaybackView: View {
             }
             .padding(.top, 16)
 
+            if let event = drive.event(at: here.time) {
+                HStack(spacing: 8) {
+                    Circle().fill(event.kind.routeColor).frame(width: 10, height: 10)
+                    Text("\(event.kind.title): \(event.detail)").font(.rounded(13, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 10).frame(height: 32)
+                .background(event.kind.routeColor.opacity(0.15), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .padding(.top, 10)
+                .transition(.opacity)
+            }
+            if !drive.events.isEmpty {
+                HStack(spacing: 10) {
+                    ForEach(DriveEventKind.allCases.filter { k in drive.events.contains { $0.kind == k } }) { k in
+                        HStack(spacing: 4) {
+                            Capsule().fill(k.routeColor).frame(width: 14, height: 5)
+                            Text(k.short).font(.rounded(10)).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .padding(.top, 8)
+            }
             Slider(value: Binding(get: { progress }, set: { progress = $0 }), in: 0...1)
                 .tint(Color.brandDeep)
                 .padding(.top, 10)
