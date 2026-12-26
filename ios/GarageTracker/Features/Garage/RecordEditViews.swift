@@ -203,6 +203,7 @@ struct ReminderEditView: View {
 
     @State private var hasOdometer = false
     @State private var confirmDelete = false
+    @State private var confirmDone = false
 
     private var kind: ServiceCatalog.Kind { ServiceCatalog.find(code: item?.code ?? "", name: title) }
     private var canSave: Bool { !title.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -307,10 +308,7 @@ struct ReminderEditView: View {
 
                     if let item {
                         Button {
-                            item.done = true
-                            Notifier.cancel(item)
-                            try? context.save()
-                            dismiss()
+                            confirmDone = true
                         } label: {
                             Label("Mark as completed", systemImage: "checkmark")
                                 .font(.system(size: 17)).foregroundStyle(Color.brand)
@@ -342,6 +340,12 @@ struct ReminderEditView: View {
                     Button("Save") { save() }.disabled(!canSave)
                 }
             }
+            .confirmationDialog("Mark \(title) as done?", isPresented: $confirmDone, titleVisibility: .visible) {
+                Button("Done today\(car.odometerKm > 0 ? " at \(Format.distance(km: car.odometerKm))" : "")") { complete(log: true) }
+                Button("Just clear this reminder") { complete(log: false) }
+            } message: {
+                Text("Done today adds it to the service history and starts the countdown to the next one.")
+            }
             .confirmationDialog("Delete this reminder?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) {
                     if let item {
@@ -364,6 +368,33 @@ struct ReminderEditView: View {
                 starred = item.starred
             }
         }
+    }
+
+    /// Done: log the job (which moves a repeating reminder on to the next
+    /// one), or just clear it.
+    private func complete(log: Bool) {
+        guard let item else { return }
+        if log {
+            let entry = ServiceEntry(date: Date(), kind: item.title, odometerKm: car.odometerKm > 0 ? car.odometerKm : nil)
+            entry.code = item.code.isEmpty ? ServiceCatalog.find(code: "", name: item.title).code : item.code
+            context.insert(entry)
+            entry.car = car
+            car.scheduleNext(after: entry, in: context)
+            if !item.done, item.repeatMonths != nil || item.repeatKm != nil {
+                // A custom repeating reminder the catalog doesn't know: move it on.
+                if let months = item.repeatMonths { item.dueDate = Calendar.current.date(byAdding: .month, value: months, to: Date()) }
+                if let km = item.repeatKm, car.odometerKm > 0 { item.dueOdometerKm = car.odometerKm + km }
+                Notifier.schedule(item)
+            } else {
+                item.done = true
+                Notifier.cancel(item)
+            }
+        } else {
+            item.done = true
+            Notifier.cancel(item)
+        }
+        try? context.save()
+        dismiss()
     }
 
     private func sectionLabel(_ text: String) -> some View {

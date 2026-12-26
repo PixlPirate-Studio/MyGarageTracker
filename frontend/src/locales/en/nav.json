@@ -59,5 +59,8 @@
   "safety": "Safety",
   "groupFamily": "Family",
   "groupGarage": "Garage",
-  "mainNav": "Main"
+  "mainNav": "Main",
+  "activity": "Activity",
+  "groupApp": "GarageTracker",
+  "groupGarageMore": "Garage tools"
 }

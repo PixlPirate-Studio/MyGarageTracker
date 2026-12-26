@@ -59,9 +59,9 @@ struct EventDetailSheet: View {
                     HStack(spacing: 12) {
                         Image(systemName: kind.symbol)
                             .font(.system(size: 20, weight: .semibold))
-                            .foregroundStyle(Color.brandDeep)
+                            .foregroundStyle(kind.color)
                             .frame(width: 52, height: 52)
-                            .background(Color.brand.opacity(0.14), in: Circle())
+                            .background(kind.color.opacity(0.16), in: Circle())
                         VStack(alignment: .leading, spacing: 2) {
                             Text(kind.title).font(.system(size: 26, weight: .bold))
                             Text(subtitle).font(.system(size: 14)).foregroundStyle(.secondary)
@@ -121,15 +121,22 @@ struct EventDetailSheet: View {
                 Spacer()
                 severityTag(event.severity)
             }
-            Label(event.detail, systemImage: kind == .speeding ? "gauge.with.dots.needle.67percent" : kind.symbol)
-                .font(.system(size: 15))
+            HStack(spacing: 8) {
+                Image(systemName: kind.symbol).foregroundStyle(kind.color)
+                Text(event.detail)
+            }
+            .font(.system(size: 15))
             let extra = [event.seconds > 0 ? "Duration: \(max(1, event.seconds / 60)) min" : nil, event.place].compactMap { $0 }
             if !extra.isEmpty {
                 Text(extra.joined(separator: " • ")).font(.system(size: 12)).foregroundStyle(.secondary)
             }
         }
         .padding(12)
+        .padding(.leading, 4)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(alignment: .leading) {
+            RoundedRectangle(cornerRadius: 2).fill(kind.color).frame(width: 4).padding(.vertical, 10).padding(.leading, 4)
+        }
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.primary.opacity(0.06), lineWidth: 1))
     }
 

@@ -171,13 +171,6 @@ extension DayDrive {
 }
 
 extension DriveEventKind {
-    /// The route color for this kind of moment.
-    var routeColor: Color {
-        switch self {
-        case .speeding: return .red
-        case .phone: return Color(red: 0.98, green: 0.78, blue: 0.1)
-        case .braking: return .orange
-        case .accel: return .purple
-        }
-    }
+    /// The route color for this kind of moment: the same color as its icon.
+    var routeColor: Color { color }
 }

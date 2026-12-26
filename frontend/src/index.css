@@ -106,10 +106,10 @@
    * Radii — one value per role. The prototype drifts 1-2px on identical
    * components; these are the dominant values.
    * ------------------------------------------------------------------- */
-  --radius-card:    24px;
-  --radius-panel:   22px;
-  --radius-row:     16px;
-  --radius-tile:    18px;
+  --radius-card:    18px;
+  --radius-panel:   18px;
+  --radius-row:     14px;
+  --radius-tile:    16px;
   --radius-control: 14px;
   --radius-icon:    12px;
   --radius-chip:    12px;
@@ -169,9 +169,11 @@
 
   /* Fonts — v4 token names. The old --font-family-* names were inert, which is
    * why font-mono fell through to Tailwind's default ui-monospace stack. */
-  --font-sans: ui-rounded, 'SF Pro Rounded', 'Inter Variable', Inter, system-ui, sans-serif;
-  /* Titles and big numbers, like the app (Sentient, self-hosted). */
-  --font-display: Sentient, 'Iowan Old Style', Georgia, serif;
+  /* The app uses Apple's San Francisco everywhere; the website matches on
+   * Apple devices and falls back to Inter elsewhere. */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter Variable', Inter, system-ui, sans-serif;
+  /* Titles and big numbers: the same San Francisco, bold, like the app. */
+  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter Variable', Inter, system-ui, sans-serif;
   /* GarageTracker: numbers use Inter, not a coding font. Tabular figures
    * (below) keep columns of numbers lined up the way monospace did. */
   --font-mono: 'Inter Variable', Inter, system-ui, sans-serif;
@@ -276,7 +278,7 @@
   }
   h1, h2, .font-display {
     font-family: var(--font-display);
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
   }
   body {
     -webkit-font-smoothing: antialiased;
@@ -316,7 +318,8 @@
    * declare these on a descendant: an inline custom property on a child beats
    * this rule for its whole subtree and would kill light mode. */
   html.light {
-    --color-bg:          #f2f3f7;
+    /* iOS grouped background, like the app's pages. */
+    --color-bg:          #f2f2f7;
     --color-nav:         rgba(255, 255, 255, .92);
     --color-surface:     #ffffff;
     --color-surface-2:   #f6f8fb;

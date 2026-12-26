@@ -36,9 +36,9 @@ interface ThemeProviderProps {
 function readStoredTheme(): Theme {
   try {
     const stored = localStorage.getItem('theme');
-    return stored === 'light' || stored === 'dark' ? stored : 'dark';
+    return stored === 'light' || stored === 'dark' ? stored : 'light';
   } catch {
-    return 'dark';
+    return 'light';
   }
 }
 

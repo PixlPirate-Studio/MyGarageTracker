@@ -36,14 +36,14 @@ describe('TopNav', () => {
 })
 
 describe('SideNav', () => {
-  it('groups the pages under Family and Garage, map first', () => {
+  it('puts the app tabs Map, Garage and Activity first, then Family and Garage tools', () => {
     setup(<SideNav />)
     const nav = screen.getByRole('navigation', { name: 'mainNav' })
     const hrefs = within(nav).getAllByRole('link').map((l) => l.getAttribute('href'))
-    expect(hrefs.slice(0, 2)).toEqual(['/', '/safety'])
+    expect(hrefs.slice(0, 3)).toEqual(['/', '/garage', '/activity'])
     expect(hrefs).toContain('/garage')
     expect(within(nav).getByText('nav:groupFamily')).toBeInTheDocument()
-    expect(within(nav).getByText('nav:groupGarage')).toBeInTheDocument()
+    expect(within(nav).getByText('nav:groupGarageMore')).toBeInTheDocument()
   })
 
   it('shows only on a computer and marks the current page', () => {

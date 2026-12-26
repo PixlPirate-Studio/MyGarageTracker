@@ -534,9 +534,9 @@ struct DrivingInsightsView: View {
                 HStack(spacing: 10) {
                     Image(systemName: kind.symbol)
                         .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Color.brandDeep)
+                        .foregroundStyle(kind.color)
                         .frame(width: 39, height: 39)
-                        .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background(kind.color.opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(kind.title).font(.rounded(14, .bold))
                         Text(eventLine(kind)).font(.rounded(11)).foregroundStyle(.secondary)

@@ -11,7 +11,7 @@ describe('HamburgerPanel', () => {
       </MemoryRouter>
     )
     expect(screen.getByRole('button', { name: 'searchPlaceholder' })).toBeInTheDocument()
-    for (const name of ['nav:familyMap', 'nav:garage', 'nav:safety', 'nav:analytics', 'nav:addressBook', 'nav:supplies', 'nav:findPOI', 'nav:calendar']) {
+    for (const name of ['nav:map', 'nav:garage', 'nav:activity', 'nav:safety', 'nav:analytics', 'nav:addressBook', 'nav:supplies', 'nav:findPOI', 'nav:calendar']) {
       expect(screen.getByRole('link', { name })).toBeInTheDocument()
     }
   })
