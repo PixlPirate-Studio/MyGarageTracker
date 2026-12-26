@@ -42,7 +42,7 @@ struct ServiceEditView: View {
     private var needsName: Bool { ["other_service", "general_repair", "modification"].contains(kind.code) }
     /// The job was already picked (on the "What did you do?" page), so it's
     /// just the title here, not a choice again.
-    private var jobChosen: Bool { entry == nil && preset != nil }
+    private var jobChosen: Bool { entry != nil || preset != nil }
 
     var body: some View {
         NavigationStack {
@@ -199,6 +199,11 @@ struct ServiceEditView: View {
     private var whenCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("WHEN").font(.rounded(10, .bold)).tracking(1).foregroundStyle(.secondary)
+            if entry != nil {
+                // Editing: just the date.
+                DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date)
+                    .font(.rounded(15, .semibold))
+            } else {
             HStack(spacing: 8) {
                 ForEach(When.allCases, id: \.self) { option in
                     ChipButton(selected: when == option) {
@@ -213,6 +218,7 @@ struct ServiceEditView: View {
                     .datePickerStyle(.wheel)
                     .labelsHidden()
                     .frame(maxWidth: .infinity)
+            }
             }
         }
         .card()
