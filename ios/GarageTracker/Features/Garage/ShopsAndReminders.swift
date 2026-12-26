@@ -1,3 +1,5 @@
+import CoreLocation
+import PhotosUI
 import SwiftData
 import SwiftUI
 
@@ -44,10 +46,14 @@ struct ShopsView: View {
         let visits = services.filter { $0.shop.caseInsensitiveCompare(shop.name) == .orderedSame }
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
-                GTIcon(name: "shop-\(shop.kind)", symbol: Shop.symbol(shop.kind), size: 18)
-                    .foregroundStyle(Color.brand)
-                    .frame(width: 38, height: 38)
-                    .background(Color.brand.opacity(0.14), in: Circle())
+                if let data = shop.photo, let image = UIImage(data: data) {
+                    Image(uiImage: image).resizable().scaledToFill().frame(width: 38, height: 38).clipShape(Circle())
+                } else {
+                    GTIcon(name: "shop-\(shop.kind)", symbol: Shop.symbol(shop.kind), size: 18)
+                        .foregroundStyle(Color.brand)
+                        .frame(width: 38, height: 38)
+                        .background(Color.brand.opacity(0.14), in: Circle())
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(shop.name).font(.rounded(14, .bold)).lineLimit(1)
                     Text([Shop.label(shop.kind), shop.address].filter { !$0.isEmpty }.joined(separator: " · ")).font(.rounded(11)).foregroundStyle(.secondary).lineLimit(1)
@@ -83,6 +89,7 @@ struct ShopsView: View {
 struct ShopEditView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppModel.self) private var app
     let shop: Shop?
     @State private var name = ""
     @State private var kind = "mechanic"
@@ -90,43 +97,129 @@ struct ShopEditView: View {
     @State private var address = ""
     @State private var notes = ""
     @State private var favorite = false
+    @State private var photo: Data?
+    @State private var pickedPhoto: PhotosPickerItem?
+    @State private var locating = false
     @State private var confirmDelete = false
+
+    private var canSave: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(spacing: 10) {
+                    photoPicker
+                    // Name
+                    HStack(spacing: 14) {
+                        Image(systemName: "building.2").font(.system(size: 20)).foregroundStyle(.secondary).frame(width: 26)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Name").font(.system(size: 13)).foregroundStyle(.secondary)
+                            TextField("Like Joe's Auto or Main St Dealer", text: $name).font(.system(size: 17))
+                        }
+                    }
+                    .padding(14)
+                    .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                    // Category
                     VStack(alignment: .leading, spacing: 10) {
-                        CardField(label: "Name", prompt: "Like Joe's Auto", text: $name)
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Kind").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
-                            WrapLayout(spacing: 8) {
-                                ForEach(Shop.kinds, id: \.self) { option in
-                                    ChipButton(selected: kind == option) { kind = option } label: { Label(Shop.label(option), systemImage: Shop.symbol(option)) }
+                        Text("Service Category").font(.system(size: 15, weight: .semibold))
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                            ForEach(Shop.kinds, id: \.self) { option in
+                                let on = kind == option
+                                Button { withAnimation(.snappy) { kind = option } } label: {
+                                    HStack(spacing: 8) {
+                                        Image(systemName: Shop.symbol(option)).frame(width: 20)
+                                        Text(Shop.label(option)).lineLimit(1).minimumScaleFactor(0.8)
+                                        Spacer(minLength: 0)
+                                        if on { Image(systemName: "checkmark.circle.fill") }
+                                    }
+                                    .font(.system(size: 15, weight: .medium))
+                                    .foregroundStyle(on ? Color.white : .primary)
+                                    .padding(.horizontal, 12).frame(height: 42)
+                                    .background(on ? Color.navy : Color.chip, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                                 }
+                                .buttonStyle(.plain)
                             }
                         }
-                        CardField(label: "Phone", prompt: "Optional", text: $phone, keyboard: .phonePad)
-                        CardField(label: "Address or area", prompt: "Optional", text: $address)
-                        CardField(label: "Notes", prompt: "Like ask for Sam", text: $notes)
-                        Toggle("Favorite", isOn: $favorite).font(.rounded(13, .semibold))
                     }
-                    .card()
-                    Button("Save", action: save).buttonStyle(.pill(.strong)).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .padding(14)
+                    .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                    // Phone, address, notes
+                    VStack(spacing: 0) {
+                        row("phone.fill", "Phone") {
+                            TextField("(317) 555-0194", text: $phone).keyboardType(.phonePad)
+                        } trailing: {
+                            if phone.isEmpty { pill("Optional") }
+                        }
+                        Divider().padding(.leading, 54)
+                        row("mappin", "Address") {
+                            TextField("Street, city or area", text: $address, axis: .vertical).lineLimit(1...3)
+                        } trailing: {
+                            Button { Task { await useCurrent() } } label: {
+                                if locating { ProgressView().controlSize(.small) } else {
+                                    Label("Current", systemImage: "location.fill")
+                                        .font(.system(size: 13, weight: .medium)).foregroundStyle(Color.navy)
+                                        .padding(.horizontal, 9).frame(height: 28)
+                                        .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        Divider().padding(.leading, 54)
+                        row("note.text", "Notes") {
+                            TextField("Like ask for Sam, closes at 5 on Saturdays", text: $notes, axis: .vertical).lineLimit(1...4)
+                        } trailing: { EmptyView() }
+                    }
+                    .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                    // Favorite
+                    HStack(spacing: 14) {
+                        Image(systemName: "star.fill").font(.system(size: 20)).foregroundStyle(.yellow).frame(width: 26)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Add to Favorites").font(.system(size: 16))
+                            Text("Shows first when you log a service").font(.system(size: 12)).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Toggle("Favorite", isOn: $favorite).labelsHidden()
+                    }
+                    .padding(14)
+                    .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                    Button(action: save) {
+                        Text(shop == nil ? "Save Contact" : "Save Changes")
+                            .font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
+                            .frame(maxWidth: .infinity).frame(height: 54)
+                            .background(canSave ? Color.navy : Color.navy.opacity(0.4), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!canSave)
+                    .padding(.top, 4)
                     if shop != nil {
-                        Button("Delete", role: .destructive) { confirmDelete = true }.font(.rounded(13, .semibold)).frame(maxWidth: .infinity)
+                        Button("Delete Contact", role: .destructive) { confirmDelete = true }
+                            .font(.system(size: 15, weight: .semibold)).padding(.top, 4)
                     }
                 }
-                .padding(16)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 20)
             }
             .background(Color.hubBackground)
-            .navigationTitle(shop == nil ? "New contact" : "Edit contact")
+            .navigationTitle(shop == nil ? "New Contact" : "Edit Contact")
             .navigationBarTitleDisplayMode(.inline)
-            .fontDesign(.default)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(!canSave) }
+            }
             .onAppear {
                 guard let shop else { return }
-                name = shop.name; kind = shop.kind; phone = shop.phone; address = shop.address; notes = shop.notes; favorite = shop.favorite
+                name = shop.name; kind = shop.kind; phone = shop.phone; address = shop.address; notes = shop.notes; favorite = shop.favorite; photo = shop.photo
+            }
+            .onChange(of: pickedPhoto) { _, item in
+                Task {
+                    if let data = try? await item?.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                        photo = image.preparingThumbnail(of: CGSize(width: 400, height: 400))?.jpegData(compressionQuality: 0.85)
+                    }
+                }
             }
             .confirmationDialog("Delete this contact?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) {
@@ -137,7 +230,63 @@ struct ShopEditView: View {
         }
     }
 
+    private var photoPicker: some View {
+        PhotosPicker(selection: $pickedPhoto, matching: .images) {
+            HStack(spacing: 10) {
+                ZStack(alignment: .bottomTrailing) {
+                    Group {
+                        if let photo, let image = UIImage(data: photo) {
+                            Image(uiImage: image).resizable().scaledToFill()
+                        } else {
+                            LinearGradient(colors: [Color(white: 0.62), Color(white: 0.45)], startPoint: .top, endPoint: .bottom)
+                                .overlay(Image(systemName: Shop.symbol(kind)).font(.system(size: 30, weight: .semibold)).foregroundStyle(.white))
+                        }
+                    }
+                    .frame(width: 84, height: 84)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(.white, lineWidth: 3))
+                    .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+                    Image(systemName: "camera.fill").font(.system(size: 11)).foregroundStyle(.white)
+                        .frame(width: 26, height: 26).background(Color.navy, in: Circle())
+                        .overlay(Circle().stroke(.white, lineWidth: 2))
+                }
+                Text(photo == nil ? "Add Photo\nor Logo" : "Change\nPhoto").font(.system(size: 13, weight: .medium)).foregroundStyle(.primary)
+            }
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, 4)
+    }
+
+    private func row<Field: View, Trailing: View>(_ symbol: String, _ label: String, @ViewBuilder field: () -> Field, @ViewBuilder trailing: () -> Trailing) -> some View {
+        HStack(alignment: .center, spacing: 14) {
+            Image(systemName: symbol).font(.system(size: 18)).foregroundStyle(.secondary).frame(width: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label).font(.system(size: 13)).foregroundStyle(.secondary)
+                field().font(.system(size: 16))
+            }
+            Spacer(minLength: 4)
+            trailing()
+        }
+        .padding(14)
+    }
+
+    private func pill(_ text: String) -> some View {
+        Text(text).font(.system(size: 12)).foregroundStyle(.secondary)
+            .padding(.horizontal, 8).frame(height: 24)
+            .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+    }
+
+    private func useCurrent() async {
+        locating = true
+        defer { locating = false }
+        guard let spot = await app.safety.currentLocation(),
+              let place = try? await CLGeocoder().reverseGeocodeLocation(spot).first else { return }
+        address = [place.subThoroughfare.map { "\($0) \(place.thoroughfare ?? "")" } ?? place.thoroughfare,
+                   place.locality, place.administrativeArea].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
     private func save() {
+        guard canSave else { return }
         let target = shop ?? Shop()
         if shop == nil { context.insert(target) }
         target.name = name.trimmingCharacters(in: .whitespaces)
@@ -146,6 +295,7 @@ struct ShopEditView: View {
         target.address = address
         target.notes = notes
         target.favorite = favorite
+        target.photo = photo
         try? context.save()
         dismiss()
     }

@@ -726,9 +726,16 @@ struct ServiceTimelineView: View {
     @State private var search = ""
     @State private var newest = true
     @State private var adding = false
+    /// A day picked on the calendar (nil: every service).
+    @State private var pickedDay: Date?
+    @State private var month = Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: Date())) ?? Date()
+    @State private var shareURL: URL?
 
     private var entries: [ServiceEntry] {
         let list = car.sortedServices.filter { entry in
+            guard let pickedDay else { return true }
+            return Calendar.current.isDate(entry.date, inSameDayAs: pickedDay)
+        }.filter { entry in
             switch filter {
             case "service": return entry.category == "service"
             case "repair": return entry.category == "repair"
@@ -751,6 +758,7 @@ struct ServiceTimelineView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
+                ServiceCalendar(car: car, month: $month, picked: $pickedDay)
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Spent on upkeep").font(.rounded(12, .semibold)).foregroundStyle(.secondary)
                     HStack(alignment: .firstTextBaseline) {
@@ -812,12 +820,27 @@ struct ServiceTimelineView: View {
             .padding(16)
         }
         .background(Color.hubBackground)
-        .navigationTitle("History")
+        .navigationTitle("Service History")
         .navigationBarTitleDisplayMode(.inline)
         .fontDesign(.default)
         .toolbar {
-            Button { adding = true } label: { Image(systemName: "plus") }
-                .accessibilityLabel("Log a service")
+            ToolbarItemGroup(placement: .primaryAction) {
+                if let shareURL {
+                    ShareLink(item: shareURL) { Image(systemName: "square.and.arrow.up") }
+                        .accessibilityLabel("Share, save or print all services")
+                }
+                Button { adding = true } label: { Image(systemName: "plus") }
+                    .accessibilityLabel("Log a service")
+            }
+        }
+        .task(id: car.sortedServices.count) {
+            shareURL = ResalePDF.make(car: car, receipts: false)
+        }
+        .onAppear {
+            // Open on the month of the latest service.
+            let cal = Calendar.current
+            if let last = car.sortedServices.first?.date,
+               let start = cal.date(from: cal.dateComponents([.year, .month], from: last)) { month = start }
         }
         .sheet(isPresented: $adding) { LogServiceSheet(car: car) }
     }
@@ -910,5 +933,97 @@ struct PhotoPager: View {
             .padding()
             .accessibilityLabel("Close")
         }
+    }
+}
+
+
+/// A strip of days for one month, with a dot on each day a service was done.
+/// Tap a day to see just that day; arrows (or swiping) change the month.
+struct ServiceCalendar: View {
+    let car: Car
+    @Binding var month: Date
+    @Binding var picked: Date?
+
+    private var cal: Calendar { Calendar.current }
+
+    private var days: [Date] {
+        guard let range = cal.range(of: .day, in: .month, for: month) else { return [] }
+        return range.compactMap { cal.date(byAdding: .day, value: $0 - 1, to: month) }
+    }
+
+    private var serviceDays: Set<Date> {
+        Set(car.sortedServices.map { cal.startOfDay(for: $0.date) })
+    }
+
+    var body: some View {
+        let marked = serviceDays
+        VStack(spacing: 10) {
+            HStack {
+                Button { step(-1) } label: { Image(systemName: "chevron.left").frame(width: 32, height: 32) }
+                Spacer()
+                Text(month.formatted(.dateTime.month(.wide).year())).font(.system(size: 17, weight: .semibold))
+                Spacer()
+                Button { step(1) } label: { Image(systemName: "chevron.right").frame(width: 32, height: 32) }
+            }
+            .foregroundStyle(.secondary)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        ForEach(days, id: \.self) { day in
+                            let has = marked.contains(day)
+                            let on = picked.map { cal.isDate($0, inSameDayAs: day) } ?? false
+                            let today = cal.isDateInToday(day)
+                            Button {
+                                withAnimation(.snappy) { picked = on ? nil : day }
+                            } label: {
+                                VStack(spacing: 4) {
+                                    Text(day.formatted(.dateTime.weekday(.abbreviated))).font(.system(size: 12))
+                                        .foregroundStyle(on ? Color.white.opacity(0.85) : .secondary)
+                                    Text(day.formatted(.dateTime.day())).font(.system(size: 19, weight: on || today ? .bold : .regular))
+                                    Circle().fill(has ? (on ? Color.white : Color.brand) : .clear).frame(width: 6, height: 6)
+                                }
+                                .foregroundStyle(on ? Color.white : .primary)
+                                .frame(width: 40, height: 66)
+                                .background(on ? Color.brand : today ? Color.chip : .clear, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                            .id(day)
+                        }
+                    }
+                }
+                .onAppear { scroll(proxy, animated: false) }
+                .onChange(of: month) { scroll(proxy, animated: true) }
+            }
+            Button {
+                withAnimation(.snappy) { picked = nil }
+            } label: {
+                Label(picked == nil ? "Viewing All Services (\(car.sortedServices.count))" : "View All Services (\(car.sortedServices.count))", systemImage: "list.bullet")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .frame(maxWidth: .infinity).frame(height: 44)
+                    .overlay(Capsule().stroke(Color.primary.opacity(picked == nil ? 0.1 : 0.25), lineWidth: 1.5))
+            }
+            .buttonStyle(.plain)
+            .disabled(picked == nil)
+        }
+        .card()
+        .gesture(DragGesture(minimumDistance: 30).onEnded { v in
+            if abs(v.translation.width) > 80, abs(v.translation.height) < 40, v.startLocation.y < 50 { step(v.translation.width < 0 ? 1 : -1) }
+        })
+    }
+
+    private func step(_ by: Int) {
+        if let next = cal.date(byAdding: .month, value: by, to: month) { withAnimation(.snappy) { month = next } }
+    }
+
+    /// Show the picked day, today, or the latest service in this month.
+    private func scroll(_ proxy: ScrollViewProxy, animated: Bool) {
+        let inMonth = days
+        let target = picked.flatMap { p in inMonth.first { cal.isDate($0, inSameDayAs: p) } }
+            ?? inMonth.first { cal.isDateInToday($0) }
+            ?? inMonth.last { serviceDays.contains($0) }
+            ?? inMonth.first
+        guard let target else { return }
+        if animated { withAnimation { proxy.scrollTo(target, anchor: .center) } } else { proxy.scrollTo(target, anchor: .center) }
     }
 }

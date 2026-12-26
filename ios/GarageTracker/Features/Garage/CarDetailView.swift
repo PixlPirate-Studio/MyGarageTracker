@@ -435,6 +435,8 @@ struct CarDetailView: View {
                 Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(.tertiary)
             }
             .padding(.horizontal, 12).padding(.vertical, 10)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -447,7 +449,7 @@ struct CarDetailView: View {
         return VStack(spacing: 10) {
             NavigationLink { ServiceTimelineView(car: car) } label: {
                 HStack(spacing: 6) {
-                    (Text("Recent History: ").bold() + Text("\(car.sortedServices.count) \(car.sortedServices.count == 1 ? "record" : "records")\(last.map { " • Last service \($0.formatted(date: .abbreviated, time: .omitted))" } ?? "")"))
+                    (Text("Service History: ").bold() + Text("\(car.sortedServices.count) \(car.sortedServices.count == 1 ? "record" : "records")\(last.map { " • Last service \($0.formatted(date: .abbreviated, time: .omitted))" } ?? "")"))
                         .font(.rounded(14)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.8)
                     Spacer(minLength: 0)
                     if car.overdueCount > 0 {

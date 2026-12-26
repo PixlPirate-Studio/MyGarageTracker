@@ -406,6 +406,8 @@ final class Shop {
     var notes: String = ""
     var favorite: Bool = false
     var createdAt: Date = Date()
+    /// A photo or logo.
+    @Attribute(.externalStorage) var photo: Data?
 
     init(name: String = "", kind: String = "mechanic") {
         self.name = name
@@ -417,8 +419,8 @@ final class Shop {
     static func label(_ kind: String) -> String {
         switch kind {
         case "mechanic": return "Mechanic"
-        case "dealer": return "Dealer"
-        case "tires": return "Tires"
+        case "dealer": return "Dealership"
+        case "tires": return "Tires & Wheels"
         case "towing": return "Towing"
         case "body": return "Body shop"
         case "parts": return "Parts store"
