@@ -416,7 +416,7 @@ struct ServiceEditView: View {
             Task {
                 for item in items {
                     if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
-                        photos.append(ReceiptScannerView.shrink(image))
+                        if let small = ReceiptScannerView.shrink(image) { photos.append(small) }
                     }
                 }
                 pickedPhotos = []
