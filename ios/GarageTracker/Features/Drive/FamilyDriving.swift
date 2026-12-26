@@ -119,18 +119,6 @@ struct FamilyDrivingView: View {
                     .lineLimit(1).minimumScaleFactor(0.8)
             }
             Spacer(minLength: 8)
-            HStack(spacing: 10) {
-                if let w = shown {
-                    ShareLink(item: shareText(w)) { roundIcon("square.and.arrow.up") }
-                        .accessibilityLabel("Share the report")
-                }
-                NavigationLink {
-                    DrivingInsightsView()
-                } label: {
-                    roundIcon("person.3.fill")
-                }
-                .accessibilityLabel("Driving insights")
-            }
         }
         .padding(.top, 6)
     }

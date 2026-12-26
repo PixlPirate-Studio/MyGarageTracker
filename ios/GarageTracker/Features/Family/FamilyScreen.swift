@@ -527,132 +527,47 @@ struct PlaceEditView: View {
         }
     }
 
-    private static let sizes: [Int] = [75, 100, 150, 200, 300, 500, 800, 1200]
+    /// Fence sizes (radius in meters): about 250, 500, 1,000 and 2,500 ft across.
+    private static let sizes: [Int] = [38, 76, 152, 381]
+    @State private var nearby: [MKMapItem] = []
+    @State private var showNearby = true
+    @State private var satellite = false
+
+    private static let presets: [(String, String)] = [("Home", "🏠"), ("Work", "💼"), ("School", "🎓"), ("Gym/Activity", "🥋"), ("Other", "📍")]
+
+    private var canSave: Bool { !place.name.trimmingCharacters(in: .whitespaces).isEmpty && center != nil && !working }
 
     var body: some View {
-        let form = Form {
-            Section {
-                LabeledField("Name", prompt: "Like Home, Work or School", text: $place.name)
-                Toggle("Arrive and leave alerts", isOn: $place.notify)
-            }
-            if place.notify {
-                Section {
-                    Toggle("Only on some days", isOn: Binding(
-                        get: { place.alertDays != nil },
-                        set: { place.alertDays = $0 ? "1111100" : nil }
-                    ))
-                    if place.alertDays != nil {
-                        DaysPicker(days: Binding(
-                            get: { place.alertDays ?? "1111111" },
-                            set: { place.alertDays = $0 }
-                        ))
-                    }
-                    Toggle("Only at certain times", isOn: Binding(
-                        get: { place.alertStartMin != nil },
-                        set: { on in
-                            place.alertStartMin = on ? 7 * 60 : nil
-                            place.alertEndMin = on ? 16 * 60 : nil
-                        }
-                    ))
-                    if let start = place.alertStartMin, let end = place.alertEndMin {
-                        DatePicker("From", selection: Binding(
-                            get: { Weekdays.date(start) },
-                            set: { place.alertStartMin = Weekdays.minute($0) }
-                        ), displayedComponents: .hourAndMinute)
-                        DatePicker("To", selection: Binding(
-                            get: { Weekdays.date(end) },
-                            set: { place.alertEndMin = Weekdays.minute($0) }
-                        ), displayedComponents: .hourAndMinute)
-                    }
-                } header: {
-                    Text("When to alert")
-                } footer: {
-                    Text("Like School on weekdays, 7 AM to 4 PM. Arrivals are still noted on the map at other times, just without an alert.")
-                }
-            }
-            Section {
-                HStack {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField("Type an address or place", text: $search)
-                        .textContentType(.fullStreetAddress)
-                        .submitLabel(.search)
-                        .onSubmit { Task { await find() } }
-                    if searching { ProgressView() }
-                }
-                ForEach(results, id: \.self) { item in
-                    Button {
-                        pick(item)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.name ?? "Result").foregroundStyle(.primary)
-                            if let line = Self.addressLine(item.placemark) {
-                                Text(line).font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-            } header: {
-                Text("Find it")
-            } footer: {
-                if results.isEmpty {
-                    Text("Search for an address, or move the map below.")
-                }
-            }
-            Section {
-                ZStack {
-                    Map(position: $camera) {
-                        UserAnnotation()
-                        if let center {
-                            MapCircle(center: center, radius: CLLocationDistance(place.radiusM))
-                                .foregroundStyle(.tint.opacity(0.18))
-                                .stroke(.tint, lineWidth: 2)
-                        }
-                    }
-                    .onMapCameraChange(frequency: .continuous) { context in
-                        center = context.region.center
-                    }
-                    Image(systemName: "mappin")
-                        .font(.title.bold())
-                        .foregroundStyle(.red)
-                        .offset(y: -14)
-                        .allowsHitTesting(false)
-                }
-                .frame(height: 246)
-                .listRowInsets(EdgeInsets())
-                Picker("Size", selection: $place.radiusM) {
-                    ForEach(Self.sizes, id: \.self) { meters in
-                        Text(sizeLabel(meters)).tag(meters)
-                    }
-                }
-                Button {
-                    withAnimation { camera = .userLocation(fallback: .automatic) }
-                } label: {
-                    Label("Use where I am", systemImage: "location.fill")
-                }
-            } header: {
-                Text("Where")
-            } footer: {
-                Text("Move the map so the pin is on the place. The shaded circle is where someone counts as there.")
-            }
-            if !isNew {
-                Section {
+        let form = ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                nameCard
+                locationCard
+                if !nearby.isEmpty { nearbyCard }
+                alertsCard
+                if !isNew {
                     Button("Delete this place", role: .destructive) { confirmDelete = true }
+                        .font(.system(size: 15, weight: .semibold)).frame(maxWidth: .infinity).padding(.top, 4)
                 }
+                if let error { Text(error).font(.system(size: 14)).foregroundStyle(.red) }
             }
-            if let error {
-                Section { Text(error).foregroundStyle(.red) }
-            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 12)
         }
-        .navigationTitle(isNew ? "Add a place" : place.name)
+        .background(Color.hubBackground)
+        .saveBar("Save Place", enabled: canSave) { save() }
+        .navigationTitle(isNew ? "Add a Place" : place.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save") { save() }
-                    .disabled(place.name.trimmingCharacters(in: .whitespaces).isEmpty || center == nil || working)
+                Button("Save") { save() }.disabled(!canSave)
             }
             if isNew {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
+        }
+        .task(id: center.map { "\(($0.latitude * 500).rounded()),\(($0.longitude * 500).rounded())" } ?? "") {
+            try? await Task.sleep(for: .milliseconds(600))
+            await loadNearby()
         }
         .confirmationDialog("Delete \(place.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
@@ -670,6 +585,265 @@ struct PlaceEditView: View {
         } else {
             form
         }
+    }
+
+    private func heading(_ text: String) -> some View {
+        Text(text).font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+    }
+
+    private var nameCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            heading("PLACE NAME")
+            HStack(spacing: 10) {
+                Image(systemName: "mappin").foregroundStyle(.secondary)
+                TextField("Like Home, Work or School", text: $place.name).font(.system(size: 17))
+            }
+            .padding(.horizontal, 12).frame(height: 46)
+            .background(Color.chip, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(Self.presets, id: \.0) { name, emoji in
+                        let on = place.name == name || (name == "Gym/Activity" && place.name == "Gym")
+                        Button {
+                            let names = Self.presets.map(\.0) + ["Gym"]
+                            if place.name.trimmingCharacters(in: .whitespaces).isEmpty || names.contains(place.name) {
+                                place.name = name == "Gym/Activity" ? "Gym" : name
+                            }
+                        } label: {
+                            Text("\(emoji) \(name)")
+                                .font(.system(size: 14, weight: on ? .semibold : .regular))
+                                .foregroundStyle(on ? Color.white : .primary)
+                                .padding(.horizontal, 11).frame(height: 32)
+                                .background(on ? Color.navy : Color.card, in: Capsule())
+                                .overlay(Capsule().stroke(on ? Color.clear : Color.primary.opacity(0.15), lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .formCard()
+    }
+
+    private var locationCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            heading("LOCATION")
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Search an address or place", text: $search)
+                    .textContentType(.fullStreetAddress)
+                    .submitLabel(.search)
+                    .onSubmit { Task { await find() } }
+                if searching { ProgressView() }
+                if !search.isEmpty {
+                    Button { search = ""; results = [] } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                        .buttonStyle(.plain)
+                }
+            }
+            .font(.system(size: 16))
+            .padding(.horizontal, 12).frame(height: 44)
+            .background(Color.chip, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            ForEach(results, id: \.self) { item in
+                Button { pick(item) } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "mappin.circle.fill").foregroundStyle(Color.brand)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(item.name ?? "Result").font(.system(size: 15, weight: .medium)).foregroundStyle(.primary)
+                            if let line = Self.addressLine(item.placemark) {
+                                Text(line).font(.system(size: 12)).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                    }
+                    .padding(.vertical, 4)
+                }
+                .buttonStyle(.plain)
+            }
+            Button {
+                withAnimation { camera = .userLocation(fallback: .automatic) }
+            } label: {
+                Label("Use current location", systemImage: "location")
+                    .font(.system(size: 15, weight: .medium)).foregroundStyle(.primary)
+                    .frame(maxWidth: .infinity).frame(height: 38)
+                    .background(Color.chip, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            ZStack {
+                Map(position: $camera) {
+                    UserAnnotation()
+                    if let center {
+                        MapCircle(center: center, radius: CLLocationDistance(place.radiusM))
+                            .foregroundStyle(Color.brand.opacity(0.18))
+                            .stroke(Color.brand, lineWidth: 2)
+                    }
+                }
+                .mapStyle(satellite ? .hybrid : .standard)
+                .onMapCameraChange(frequency: .continuous) { context in
+                    center = context.region.center
+                }
+                Image(systemName: "mappin")
+                    .font(.title.bold())
+                    .foregroundStyle(.red)
+                    .offset(y: -14)
+                    .allowsHitTesting(false)
+            }
+            .frame(height: 220)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(alignment: .topTrailing) {
+                VStack(spacing: 8) {
+                    mapButton(satellite ? "map" : "map.fill") { satellite.toggle() }
+                    mapButton("scope") {
+                        if let center {
+                            withAnimation {
+                                camera = .region(MKCoordinateRegion(center: center, latitudinalMeters: Double(place.radiusM) * 5, longitudinalMeters: Double(place.radiusM) * 5))
+                            }
+                        }
+                    }
+                }
+                .padding(8)
+            }
+            Text("Move the map to adjust the pin. Anyone inside the circle counts as at this place.")
+                .font(.system(size: 13)).foregroundStyle(.secondary)
+            Divider()
+            Text("Fence Size: \(sizeLabel(place.radiusM))").font(.system(size: 16))
+            Picker("Fence size", selection: $place.radiusM) {
+                ForEach(sizeChoices, id: \.self) { meters in
+                    Text(shortSize(meters) + (meters == 152 ? " • Medium" : "")).tag(meters)
+                }
+            }
+            .pickerStyle(.segmented)
+        }
+        .formCard()
+    }
+
+    private var sizeChoices: [Int] {
+        Self.sizes.contains(place.radiusM) ? Self.sizes : (Self.sizes + [place.radiusM]).sorted()
+    }
+
+    private func mapButton(_ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.navy)
+                .frame(width: 36, height: 36)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var nearbyCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button { withAnimation { showNearby.toggle() } } label: {
+                HStack {
+                    heading("NEARBY SUGGESTIONS")
+                    Spacer()
+                    Image(systemName: showNearby ? "chevron.up" : "chevron.down").font(.system(size: 12)).foregroundStyle(.secondary)
+                }
+            }
+            .buttonStyle(.plain)
+            if showNearby {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(nearby, id: \.self) { item in
+                            Button { pick(item) } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "mappin.circle.fill").foregroundStyle(Color.purple)
+                                    VStack(alignment: .leading, spacing: 0) {
+                                        Text(item.name ?? "Place").font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                                        Text(Self.addressLine(item.placemark) ?? "").font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                                    }
+                                }
+                                .foregroundStyle(.primary)
+                                .padding(.horizontal, 10).frame(height: 44)
+                                .background(Color.chip, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+        }
+        .formCard()
+    }
+
+    private var alertsCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            heading("NOTIFICATIONS & SCHEDULE").padding(.bottom, 8)
+            Toggle(isOn: $place.notify.animation()) {
+                Label {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Arrive & leave alerts").font(.system(size: 16))
+                        Text("Notify when family members arrive or leave").font(.system(size: 12)).foregroundStyle(.secondary)
+                    }
+                } icon: { Image(systemName: "bell") }
+            }
+            .padding(.vertical, 8)
+            if place.notify {
+                Divider()
+                Toggle(isOn: Binding(
+                    get: { place.alertDays != nil },
+                    set: { on in withAnimation { place.alertDays = on ? "1111100" : nil } }
+                )) {
+                    Label("Only on some days", systemImage: "calendar").font(.system(size: 16))
+                }
+                .padding(.vertical, 8)
+                if place.alertDays != nil {
+                    DaysPicker(days: Binding(
+                        get: { place.alertDays ?? "1111111" },
+                        set: { place.alertDays = $0 }
+                    ))
+                    .padding(.leading, 34).padding(.bottom, 8)
+                }
+                Divider()
+                Toggle(isOn: Binding(
+                    get: { place.alertStartMin != nil },
+                    set: { on in
+                        withAnimation {
+                            place.alertStartMin = on ? 7 * 60 : nil
+                            place.alertEndMin = on ? 16 * 60 : nil
+                        }
+                    }
+                )) {
+                    Label("Only at certain times", systemImage: "clock").font(.system(size: 16))
+                }
+                .padding(.vertical, 8)
+                if let start = place.alertStartMin, let end = place.alertEndMin {
+                    HStack(spacing: 8) {
+                        DatePicker("From", selection: Binding(
+                            get: { Weekdays.date(start) },
+                            set: { place.alertStartMin = Weekdays.minute($0) }
+                        ), displayedComponents: .hourAndMinute).labelsHidden()
+                        Text("to").foregroundStyle(.secondary)
+                        DatePicker("To", selection: Binding(
+                            get: { Weekdays.date(end) },
+                            set: { place.alertEndMin = Weekdays.minute($0) }
+                        ), displayedComponents: .hourAndMinute).labelsHidden()
+                    }
+                    .padding(.leading, 34).padding(.bottom, 8)
+                }
+                Label("Visits are noted on the map at all times; alerts only come during these days and hours.", systemImage: "info.circle.fill")
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                    .padding(.top, 4)
+            }
+        }
+        .formCard()
+    }
+
+    private func loadNearby() async {
+        guard let center else { return }
+        let request = MKLocalPointsOfInterestRequest(center: center, radius: 500)
+        let found = (try? await MKLocalSearch(request: request).start())?.mapItems ?? []
+        let here = CLLocation(latitude: center.latitude, longitude: center.longitude)
+        nearby = Array(found.sorted {
+            here.distance(from: CLLocation(latitude: $0.placemark.coordinate.latitude, longitude: $0.placemark.coordinate.longitude))
+                < here.distance(from: CLLocation(latitude: $1.placemark.coordinate.latitude, longitude: $1.placemark.coordinate.longitude))
+        }.prefix(8))
+    }
+
+    private func shortSize(_ meters: Int) -> String {
+        if Units.miles {
+            let feet = Double(meters) * 3.28084 * 2
+            return feet >= 2_640 ? String(format: "%.1f mi", feet / 5_280) : "\(Int((feet / 250).rounded() * 250).formatted()) ft"
+        }
+        return meters * 2 >= 1_000 ? String(format: "%.1f km", Double(meters * 2) / 1_000) : "\(meters * 2) m"
     }
 
     private func find() async {
@@ -710,13 +884,7 @@ struct PlaceEditView: View {
         return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 
-    private func sizeLabel(_ meters: Int) -> String {
-        if Units.miles {
-            let feet = Double(meters) * 3.28084
-            return feet >= 2_640 ? String(format: "%.1f mi across", feet * 2 / 5_280) : "\(Int((feet * 2 / 50).rounded() * 50)) ft across"
-        }
-        return meters * 2 >= 1_000 ? String(format: "%.1f km across", Double(meters * 2) / 1_000) : "\(meters * 2) m across"
-    }
+    private func sizeLabel(_ meters: Int) -> String { shortSize(meters) + " across" }
 
     private func save() {
         guard let center else { return }
@@ -755,10 +923,11 @@ struct DaysPicker: View {
                     days = String(chars)
                 } label: {
                     Text(Weekdays.short[index])
-                        .font(.subheadline.weight(.semibold))
-                        .frame(width: 28, height: 28)
-                        .background(Circle().fill(on ? Color.accentColor : Color.secondary.opacity(0.15)))
-                        .foregroundStyle(on ? .white : .primary)
+                        .font(.system(size: 14, weight: .semibold))
+                        .frame(width: 32, height: 32)
+                        .background(on ? Color.navy : Color.card, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(on ? Color.clear : Color.primary.opacity(0.18), lineWidth: 1))
+                        .foregroundStyle(on ? .white : .secondary)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Weekdays.names[index])
