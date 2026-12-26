@@ -99,9 +99,16 @@ final class Car {
     }
 
     /// Oil life left, 0 to 1, from the km since the last oil change.
+    /// Uses whichever runs out first: miles since the change, or time (6 months).
     var oilLife: Double? {
-        guard let last = lastOilChange, let at = last.odometerKm, odometerKm > 0, oilIntervalKm > 0 else { return nil }
-        return max(0, min(1, 1 - (odometerKm - at) / oilIntervalKm))
+        guard let last = lastOilChange else { return nil }
+        var parts: [Double] = []
+        if let at = last.odometerKm, odometerKm > 0, oilIntervalKm > 0 {
+            parts.append(1 - max(0, odometerKm - at) / oilIntervalKm)
+        }
+        let days = Date().timeIntervalSince(last.date) / 86_400
+        parts.append(1 - max(0, days) / (6 * 30.4))
+        return max(0, min(1, parts.min() ?? 1))
     }
 
     /// Average economy (L/100 km) over full-tank fill-ups.

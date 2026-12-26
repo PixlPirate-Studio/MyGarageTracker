@@ -494,6 +494,24 @@ struct ServiceDetailView: View {
         car?.openReminders.first { $0.code == entry.code && !entry.code.isEmpty }
     }
 
+    /// When no reminder was made for this job, work its life out from the job itself.
+    private var fromEntry: ReminderItem? {
+        let kind = entry.catalog
+        guard kind.hasSchedule else { return nil }
+        let months = kind.everyMonths > 0 ? kind.everyMonths : nil
+        var everyKm: Double? = kind.everyKm > 0 ? kind.everyKm : nil
+        if kind.code == "engine_oil_filter", let car { everyKm = car.oilIntervalKm }
+        let item = ReminderItem(
+            title: kind.name,
+            dueDate: months.flatMap { Calendar.current.date(byAdding: .month, value: $0, to: entry.date) },
+            dueOdometerKm: everyKm.flatMap { every in entry.odometerKm.map { $0 + every } },
+            repeatMonths: months,
+            repeatKm: everyKm
+        )
+        item.code = kind.code
+        return item
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 10) {
@@ -595,8 +613,8 @@ struct ServiceDetailView: View {
     private var gauge: some View {
         let kind = entry.catalog
         let odo = car?.odometerKm ?? 0
-        let latest = car?.sortedServices.first { $0.code == entry.code } == entry
-        if latest, let reminder {
+        let latest = car?.sortedServices.first { $0.catalog.code == kind.code } == entry
+        if latest, kind.hasSchedule || reminder != nil, let reminder = reminder ?? fromEntry {
             let life = reminder.lifeLeft(odometerKm: odo)
             VStack(spacing: 10) {
                 ZStack {

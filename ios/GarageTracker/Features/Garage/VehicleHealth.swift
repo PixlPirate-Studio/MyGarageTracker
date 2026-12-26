@@ -9,6 +9,7 @@ struct VehicleHealthView: View {
     let car: Car
     @Query(sort: \Car.createdAt) private var cars: [Car]
     @State private var pairing = false
+    @Environment(\.modelContext) private var context
     @State private var confirmClear = false
     @State private var scanning = false
     @State private var lastScan: Date?
@@ -76,7 +77,7 @@ struct VehicleHealthView: View {
         .sheet(isPresented: $pairing) { DonglePairingView() }
         .confirmationDialog("Clear the trouble codes?", isPresented: $confirmClear, titleVisibility: .visible) {
             Button("Clear codes and turn off the light", role: .destructive) {
-                Task { await obd.clearCodes(); lastScan = Date() }
+                Task { await obd.clearCodes(); lastScan = Date(); keepCodes() }
             }
         } message: {
             Text("Only do this after the problem is fixed. The light comes back if it isn't. Clearing also resets the car's emissions readiness checks.")
@@ -331,5 +332,13 @@ struct VehicleHealthView: View {
         await obd.readCodes()
         lastScan = Date()
         scanning = false
+        keepCodes()
+    }
+
+    /// Save what the car reported, so the vehicle page shows the same.
+    private func keepCodes() {
+        guard live else { return }
+        car.troubleCodes = obd.codes.joined(separator: ",")
+        try? context.save()
     }
 }

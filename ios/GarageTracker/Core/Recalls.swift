@@ -10,8 +10,62 @@ struct Recall: Codable, Hashable, Identifiable {
     let summary: String
     let remedy: String
     let reportDate: String
+    var consequence: String? = nil
+    var notes: String? = nil
+    var manufacturer: String? = nil
+    var parkIt: Bool? = nil
+    var parkOutside: Bool? = nil
 
     var id: String { campaign }
+
+    /// Parking it, a fire, a crash or stalling: needs attention first.
+    var urgent: Bool {
+        if parkIt == true || parkOutside == true { return true }
+        let text = (consequence ?? summary).lowercased()
+        return ["fire", "crash", "stall", "injury", "loss of steering", "brak"].contains { text.contains($0) }
+    }
+
+    /// When NHTSA got the report.
+    var issued: Date? {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        for format in ["dd/MM/yyyy", "yyyy-MM-dd", "MM/dd/yyyy"] {
+            f.dateFormat = format
+            if let d = f.date(from: reportDate) { return d }
+        }
+        return nil
+    }
+
+    /// The first phone number in the notes (the maker's customer line).
+    var phone: String? {
+        let text = (notes ?? "") + " " + remedy
+        guard let match = text.range(of: #"1-\d{3}-\d{3}-\d{4}"#, options: .regularExpression) else { return nil }
+        return String(text[match])
+    }
+
+    /// The part name: "Seat Belts:Rear" → "Seat Belts: Rear".
+    var title: String {
+        let base = component.isEmpty ? "Safety recall" : component
+        return base.replacingOccurrences(of: ":", with: ": ").replacingOccurrences(of: "  ", with: " ")
+    }
+}
+
+/// What you've done about a recall, kept on this phone.
+enum RecallStatus: String, Codable { case open, completed, notMine }
+
+extension Recalls {
+    private static func statusKey(_ car: Car) -> String { "recalls.status.\(car.id.uuidString)" }
+
+    static func statuses(for car: Car) -> [String: RecallStatus] {
+        guard let data = UserDefaults.standard.data(forKey: statusKey(car)) else { return [:] }
+        return (try? JSONDecoder().decode([String: RecallStatus].self, from: data)) ?? [:]
+    }
+
+    static func setStatus(_ status: RecallStatus, for recall: Recall, car: Car) {
+        var all = statuses(for: car)
+        all[recall.campaign] = status == .open ? nil : status
+        UserDefaults.standard.set(try? JSONEncoder().encode(all), forKey: statusKey(car))
+    }
 }
 
 enum Recalls {
@@ -24,6 +78,11 @@ enum Recalls {
             let Summary: String?
             let Remedy: String?
             let ReportReceivedDate: String?
+            let Consequence: String?
+            let Notes: String?
+            let Manufacturer: String?
+            let parkIt: Bool?
+            let parkOutSide: Bool?
         }
 
         let results: [Item]
@@ -62,7 +121,12 @@ enum Recalls {
                 component: (item.Component ?? "").capitalized,
                 summary: item.Summary ?? "",
                 remedy: item.Remedy ?? "",
-                reportDate: item.ReportReceivedDate ?? ""
+                reportDate: item.ReportReceivedDate ?? "",
+                consequence: item.Consequence,
+                notes: item.Notes,
+                manufacturer: item.Manufacturer,
+                parkIt: item.parkIt,
+                parkOutside: item.parkOutSide
             )
         }
     }

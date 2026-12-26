@@ -205,10 +205,25 @@ struct CarDetailView: View {
         return parts.joined(separator: " • ")
     }
 
+    /// Oil life left: from the next-oil-change reminder when it was set from
+    /// the latest oil change, otherwise straight from that oil change.
+    static func oilLeft(_ car: Car) -> Double? {
+        let last = car.lastOilChange
+        if let oil = car.openReminders.first(where: { $0.code == "engine_oil_filter" }) {
+            // Only trust it if it counts from the latest oil change.
+            var fresh = true
+            if let last, let due = oil.dueDate, let months = oil.repeatMonths,
+               let start = Calendar.current.date(byAdding: .month, value: -months, to: due) {
+                fresh = start >= last.date.addingTimeInterval(-86_400)
+            }
+            if fresh { return oil.lifeLeft(odometerKm: car.odometerKm) }
+        }
+        return car.oilLife
+    }
+
     /// How much of the oil life is left, for the little bar on the hero.
     private var oilFraction: Double {
-        let oil = car.openReminders.first { $0.code == "engine_oil_filter" }
-        let left = oil?.lifeLeft(odometerKm: car.odometerKm) ?? car.oilLife ?? 0.5
+        let left = Self.oilLeft(car) ?? 0.5
         return max(0, min(1, left))
     }
 
@@ -286,8 +301,7 @@ struct CarDetailView: View {
     }
 
     private var oilCard: some View {
-        let oil = car.openReminders.first { $0.code == "engine_oil_filter" }
-        let life = oil?.lifeLeft(odometerKm: car.odometerKm) ?? car.oilLife
+        let life = Self.oilLeft(car)
         return NavigationLink { OilLifeView(car: car) } label: {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
@@ -455,13 +469,20 @@ struct CarDetailView: View {
                 linkRow("doc.richtext.fill", "Resale report", "Service history as a PDF") { ResaleReportView(car: car) }
                 if recallsOn {
                     Divider().padding(.leading, 52)
-                    linkRow("exclamationmark.shield.fill", "Recalls", "Check for safety recalls", tint: .red) { List { RecallsSection(car: car) }.navigationTitle("Recalls") }
+                    linkRow("exclamationmark.shield.fill", "Recalls", recallLine, tint: .red) { RecallsView(car: car) }
                 }
             }
             .background(Color.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
             .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
         }
+    }
+
+    private var recallLine: String {
+        guard Recalls.lastChecked(car) != nil else { return "Check for safety recalls" }
+        let marks = Recalls.statuses(for: car)
+        let open = Recalls.saved(for: car).filter { marks[$0.campaign] == nil }.count
+        return open == 0 ? "No open recalls" : open == 1 ? "1 open recall" : "\(open) open recalls"
     }
 
     // MARK: - Health and parking
