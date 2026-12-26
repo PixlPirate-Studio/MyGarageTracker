@@ -100,7 +100,7 @@ struct DrivingInsightsView: View {
         .onChange(of: customRange) { selectedDay = nil }
         .onChange(of: personId) { selectedDay = nil }
         .sheet(item: $explaining) { kind in
-            DriveEventExplainer(kind: kind, count: totals.count(kind), period: periodWord)
+            EventDetailSheet(kind: kind, count: totals.count(kind), events: totals.events.filter { $0.kind == kind }, periodWord: periodWord, rangeText: periodTitle)
         }
         .sheet(isPresented: $notificationsOpen) {
             NavigationStack {
@@ -556,10 +556,10 @@ struct DrivingInsightsView: View {
 
     private func eventLine(_ kind: DriveEventKind) -> String {
         switch kind {
-        case .speeding: return "\(minutes(totals.speedingSeconds)) over your speeding setting"
+        case .speeding: return "\(minutes(totals.speedingSeconds)) over the limit"
         case .phone: return "\(minutes(totals.phoneSeconds)) on the phone while moving"
-        case .accel: return "Sudden bursts of speed"
-        case .braking: return "Sudden stops"
+        case .accel: return "Sudden bursts of speed • tap to see when"
+        case .braking: return "Sudden stops • tap to see when"
         }
     }
 
@@ -584,6 +584,15 @@ struct DrivingInsightsView: View {
         var found: [InsightDrive] = []
         totalsOnly = nil
 
+        // The demo family: made-up drives with real-looking moments.
+        if app.isDemo, let who {
+            found = DemoDrives.drives(userId: who.userId, in: week)
+            drives = found
+            let span = week.duration
+            let before = DateInterval(start: week.start.addingTimeInterval(-span), duration: span)
+            previousScore = InsightTotals(drives: DemoDrives.drives(userId: who.userId, in: before)).score
+            return
+        }
         // Their drives, day by day, from the map history.
         if let who, !app.usesCloud {
             let summaries = await app.drivingReport(userId: who.userId)?.recent ?? []
@@ -642,6 +651,8 @@ struct InsightDrive: Identifiable {
     var fromName: String?
     var toName: String?
     var dayDrive: DayDrive?
+    /// Each risky moment, when it's known (time, speed, where).
+    var events: [DrivingEvent] = []
 
     var minutes: Int { max(1, Int(end.timeIntervalSince(start) / 60)) }
     var score: Int { InsightTotals.score(hardBrakes: hardBrakes, rapidAccels: rapidAccels, speedingSeconds: speedingSeconds, phoneSeconds: phoneSeconds) }
@@ -673,6 +684,24 @@ struct InsightDrive: Identifiable {
         dayDrive = drive
     }
 
+    init(id: String, start: Date, end: Date, distanceKm: Double, maxSpeedKmh: Double, events: [DrivingEvent],
+         coordinates: [CLLocationCoordinate2D], fromName: String?, toName: String?, dayDrive: DayDrive?) {
+        self.id = id
+        self.start = start
+        self.end = end
+        self.distanceKm = distanceKm
+        self.maxSpeedKmh = maxSpeedKmh
+        hardBrakes = events.filter { $0.kind == .braking }.count
+        rapidAccels = events.filter { $0.kind == .accel }.count
+        speedingSeconds = events.filter { $0.kind == .speeding }.reduce(0) { $0 + $1.seconds }
+        phoneSeconds = events.filter { $0.kind == .phone }.reduce(0) { $0 + $1.seconds }
+        self.coordinates = coordinates
+        self.fromName = fromName
+        self.toName = toName
+        self.dayDrive = dayDrive
+        self.events = events
+    }
+
     init(_ trip: Trip) {
         id = trip.id.uuidString
         start = trip.start
@@ -700,8 +729,10 @@ struct InsightTotals {
     var speedingSeconds = 0
     var phoneSeconds = 0
     var score: Int?
+    var events: [DrivingEvent] = []
 
     init(drives: [InsightDrive]) {
+        events = drives.flatMap(\.events).sorted { $0.time > $1.time }
         trips = drives.count
         distanceKm = drives.reduce(0) { $0 + $1.distanceKm }
         topSpeedKmh = drives.map(\.maxSpeedKmh).max() ?? 0
@@ -729,7 +760,9 @@ struct InsightTotals {
     }
 
     func count(_ kind: DriveEventKind) -> Int {
-        kind.count(hardBrakes: hardBrakes, rapidAccels: rapidAccels, speedingSeconds: speedingSeconds, phoneSeconds: phoneSeconds)
+        let known = events.filter { $0.kind == kind }.count
+        if known > 0 { return known }
+        return kind.count(hardBrakes: hardBrakes, rapidAccels: rapidAccels, speedingSeconds: speedingSeconds, phoneSeconds: phoneSeconds)
     }
 
     /// Same as each trip's score: start at 100, take points off for each event.

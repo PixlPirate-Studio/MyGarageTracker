@@ -228,12 +228,14 @@ extension DemoData {
     ]
 
     static func familyWeek(weeksAgo: Int) -> FamilyWeek {
-        let shrink = Double(max(1, 4 - weeksAgo)) / 4
-        let people = [
-            FamilyWeek.Person(userId: 1, name: "Alex Rivera", avatarUrl: nil, drives: Int(12 * shrink) + 2, distanceKm: 140 * shrink, maxSpeedKmh: 112, hardBrakes: 2, rapidAccels: 1, speedingSeconds: 60, phoneSeconds: 0, score: 92),
-            FamilyWeek.Person(userId: 2, name: "Sam Rivera", avatarUrl: nil, drives: Int(9 * shrink) + 1, distanceKm: 96 * shrink, maxSpeedKmh: 104, hardBrakes: 0, rapidAccels: 0, speedingSeconds: 0, phoneSeconds: 120, score: 88),
-            FamilyWeek.Person(userId: 3, name: "Jordan Rivera", avatarUrl: nil, drives: Int(5 * shrink), distanceKm: 41 * shrink, maxSpeedKmh: 118, hardBrakes: 3, rapidAccels: 2, speedingSeconds: 240, phoneSeconds: 30, score: 71),
-        ]
+        let anchor = Date().addingTimeInterval(Double(-weeksAgo) * 7 * 86_400)
+        let week = Calendar(identifier: .iso8601).dateInterval(of: .weekOfYear, for: anchor) ?? DateInterval(start: anchor, duration: 7 * 86_400)
+        let names = [(1, "Alex Rivera"), (2, "Sam Rivera"), (3, "Jordan Rivera")]
+        let people = names.map { id, name in
+            let t = InsightTotals(drives: DemoDrives.drives(userId: id, in: week))
+            return FamilyWeek.Person(userId: id, name: name, avatarUrl: nil, drives: t.trips, distanceKm: t.distanceKm, maxSpeedKmh: t.topSpeedKmh,
+                                     hardBrakes: t.hardBrakes, rapidAccels: t.rapidAccels, speedingSeconds: t.speedingSeconds, phoneSeconds: t.phoneSeconds, score: t.score)
+        }
         let monday = Calendar(identifier: .iso8601).dateInterval(of: .weekOfYear, for: Date().addingTimeInterval(Double(-weeksAgo) * 7 * 86_400))?.start ?? Date()
         let day = DateFormatter()
         day.dateFormat = "yyyy-MM-dd"
@@ -245,8 +247,8 @@ extension DemoData {
             rapidAccels: people.reduce(0) { $0 + $1.rapidAccels },
             speedingSeconds: people.reduce(0) { $0 + $1.speedingSeconds },
             phoneSeconds: people.reduce(0) { $0 + $1.phoneSeconds },
-            topSpeedKmh: 118,
-            topSpeedUserId: 3,
+            topSpeedKmh: people.map(\.maxSpeedKmh).max() ?? 0,
+            topSpeedUserId: people.max { $0.maxSpeedKmh < $1.maxSpeedKmh }?.userId,
             people: people
         )
     }
