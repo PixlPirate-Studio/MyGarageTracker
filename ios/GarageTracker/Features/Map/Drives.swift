@@ -118,6 +118,8 @@ struct DrivePlaybackView: View {
     @Environment(\.dismiss) private var dismiss
     let drive: DayDrive
     let driver: Driver
+    /// Start a little before this moment (a violation) instead of at the start.
+    var startAt: Date? = nil
 
     @State private var progress = 0.0 // 0...1 through the drive's time
     @State private var playing = true
@@ -235,7 +237,12 @@ struct DrivePlaybackView: View {
             .padding(.top, 4)
         }
         .fontDesign(.default)
-        .onAppear { camera = .rect(Self.wideFit(drive.coordinates)) }
+        .onAppear {
+            camera = .rect(Self.wideFit(drive.coordinates))
+            if let startAt {
+                progress = max(0, min(1, (startAt.timeIntervalSince(drive.start) - 15) / duration))
+            }
+        }
         .task(id: drive.id) {
             fromName = drive.fromPlace
             toName = drive.toPlace
@@ -263,8 +270,9 @@ struct DrivePlaybackView: View {
     private var card: some View {
         let here = now
         let s = drive.summary ?? drive.estimatedSummary
-        let limit = DriveService.speedingSetting
-        let speed = here.speed ?? 0
+        let active = drive.event(at: here.time)
+        let limit = active?.kind == .speeding ? (active?.limitKmh ?? DriveService.speedingSetting) : DriveService.speedingSetting
+        let speed = active?.kind == .speeding ? (active?.speedKmh ?? here.speed ?? 0) : (here.speed ?? 0)
         let elapsed = duration * progress
         return VStack(alignment: .leading, spacing: 0) {
             Capsule().fill(Color.secondary.opacity(0.4)).frame(width: 33, height: 4)

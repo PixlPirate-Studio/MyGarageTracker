@@ -380,6 +380,13 @@ struct LocationSharingView: View {
 struct DrivingSettingsView: View {
     @Environment(AppModel.self) private var app
     @AppStorage(AppMode.garageKey) private var garageOn = true
+    @AppStorage("drive.speedingKmh") private var speedingKmh = 128.75
+    private var speedingChoices: [Double] {
+        let values: [Double] = Units.miles ? [55, 60, 65, 70, 75, 80, 85, 90].map { $0 * Units.kmPerMile } : [90, 100, 110, 120, 130, 140]
+        // Use the saved value itself for its row, so the picker shows it picked.
+        let snapped = values.map { abs($0 - speedingKmh) < 0.5 ? speedingKmh : $0 }
+        return snapped.contains(speedingKmh) ? snapped : (snapped + [speedingKmh]).sorted()
+    }
     @AppStorage(Units.distanceKey) private var distanceUnit = "auto"
     @AppStorage(Units.volumeKey) private var volumeUnit = "auto"
     @AppStorage(Units.temperatureKey) private var temperatureUnit = "auto"
@@ -430,6 +437,17 @@ struct DrivingSettingsView: View {
                 Text("Features")
             } footer: {
                 Text("Turn off anything you don't use.")
+            }
+            Section {
+                Picker("Speeding alert", selection: $speedingKmh) {
+                    ForEach(speedingChoices, id: \.self) { kmh in
+                        Text(Format.speed(kmh: kmh)).tag(kmh)
+                    }
+                }
+            } header: {
+                Text("Speeding")
+            } footer: {
+                Text("Driving over the posted speed limit always counts. Going faster than this anywhere counts as speeding too, and shows in Driving Insights and alerts.")
             }
             Section {
                 Picker("Distance & speed", selection: $distanceUnit) {

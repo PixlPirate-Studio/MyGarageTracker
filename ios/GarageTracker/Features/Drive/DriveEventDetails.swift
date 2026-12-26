@@ -40,6 +40,8 @@ struct EventDetailSheet: View {
     let events: [DrivingEvent]
     let periodWord: String
     let rangeText: String
+    /// Tap a time to watch that drive from the moment it happened.
+    var onOpen: ((DrivingEvent) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
 
     private var totalSeconds: Int { events.reduce(0) { $0 + $1.seconds } }
@@ -85,7 +87,13 @@ struct EventDetailSheet: View {
                             .font(.system(size: 14)).foregroundStyle(.secondary)
                     } else {
                         Text("WHEN IT HAPPENED (\(rangeText.uppercased()))").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
-                        ForEach(events) { event in row(event) }
+                        ForEach(events) { event in
+                            if let onOpen {
+                                Button { onOpen(event) } label: { row(event) }.buttonStyle(.plain)
+                            } else {
+                                row(event)
+                            }
+                        }
                         let counts = [DrivingEvent.Severity.severe, .moderate, .minor].compactMap { level -> String? in
                             let n = events.filter { $0.severity == level }.count
                             return n == 0 ? nil : "\(n) \(level.rawValue)"
@@ -121,14 +129,21 @@ struct EventDetailSheet: View {
                 Spacer()
                 severityTag(event.severity)
             }
+            .foregroundStyle(.primary)
             HStack(spacing: 8) {
                 Image(systemName: kind.symbol).foregroundStyle(kind.color)
                 Text(event.detail)
             }
             .font(.system(size: 15))
             let extra = [event.seconds > 0 ? "Duration: \(max(1, event.seconds / 60)) min" : nil, event.place].compactMap { $0 }
-            if !extra.isEmpty {
-                Text(extra.joined(separator: " • ")).font(.system(size: 12)).foregroundStyle(.secondary)
+            HStack {
+                if !extra.isEmpty {
+                    Text(extra.joined(separator: " • ")).font(.system(size: 12)).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if onOpen != nil {
+                    Label("Watch", systemImage: "play.fill").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.brand)
+                }
             }
         }
         .padding(12)

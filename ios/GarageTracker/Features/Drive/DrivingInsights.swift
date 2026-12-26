@@ -26,6 +26,9 @@ struct DrivingInsightsView: View {
     @State private var explaining: DriveEventKind?
     @State private var notificationsOpen = false
     @State private var playing: DayDrive?
+    /// Where the replay starts (a violation's time), if not the beginning.
+    @State private var playFrom: Date?
+    @State private var pendingPlay: (drive: DayDrive, at: Date)?
     /// A day picked on the trend chart (nil: the whole week).
     @State private var selectedDay: Date?
     @State private var grow = 1.0
@@ -99,8 +102,21 @@ struct DrivingInsightsView: View {
         .onChange(of: weeksAgo) { selectedDay = nil }
         .onChange(of: customRange) { selectedDay = nil }
         .onChange(of: personId) { selectedDay = nil }
-        .sheet(item: $explaining) { kind in
-            EventDetailSheet(kind: kind, count: totals.count(kind), events: totals.events.filter { $0.kind == kind }, periodWord: periodWord, rangeText: periodTitle)
+        .sheet(item: $explaining, onDismiss: {
+            // Tapped a time: go to that day and play the drive from that moment.
+            guard let p = pendingPlay else { return }
+            pendingPlay = nil
+            section = .summary
+            pick(Calendar.current.startOfDay(for: p.at))
+            playFrom = p.at
+            playing = p.drive
+        }) { kind in
+            EventDetailSheet(kind: kind, count: totals.count(kind), events: totals.events.filter { $0.kind == kind }, periodWord: periodWord, rangeText: periodTitle) { event in
+                if let drive = drives.first(where: { $0.start <= event.time && $0.end >= event.time })?.dayDrive {
+                    pendingPlay = (drive, event.time)
+                }
+                explaining = nil
+            }
         }
         .sheet(isPresented: $notificationsOpen) {
             NavigationStack {
@@ -109,7 +125,7 @@ struct DrivingInsightsView: View {
             }
         }
         .fullScreenCover(item: $playing) { drive in
-            if let person { DrivePlaybackView(drive: drive, driver: person.asDriver) }
+            if let person { DrivePlaybackView(drive: drive, driver: person.asDriver, startAt: playFrom) }
         }
     }
 
@@ -446,6 +462,7 @@ struct DrivingInsightsView: View {
                     .font(.rounded(11)).foregroundStyle(.secondary)
             }
             Button {
+                playFrom = nil
                 playing = drive.dayDrive
             } label: {
                 VStack(spacing: 0) {
@@ -492,7 +509,7 @@ struct DrivingInsightsView: View {
     }
 
     private func driveRow(_ drive: InsightDrive) -> some View {
-        Button { playing = drive.dayDrive } label: {
+        Button { playFrom = nil; playing = drive.dayDrive } label: {
             HStack(spacing: 10) {
                 Image(systemName: "car.fill")
                     .font(.system(size: 15, weight: .semibold))

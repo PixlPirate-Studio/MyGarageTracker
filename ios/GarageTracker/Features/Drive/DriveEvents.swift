@@ -40,7 +40,7 @@ enum DriveEventKind: String, CaseIterable, Identifiable {
     var explanation: String {
         switch self {
         case .speeding:
-            return "Counted when the phone is going faster than your speeding setting (\(Format.speed(kmh: DriveService.speedingSetting))) for at least 30 seconds. You can change the setting under My trips."
+            return "Counted when the vehicle goes over the posted speed limit, or over your speeding alert speed (\(Format.speed(kmh: DriveService.speedingSetting))), for at least 30 seconds. Change the alert speed in Settings › Driving & vehicles."
         case .phone:
             return "Counted when the phone is picked up and used (texting, apps, holding it for a call) while the vehicle is moving. Hands-free calls and use while stopped don't count."
         case .accel:
