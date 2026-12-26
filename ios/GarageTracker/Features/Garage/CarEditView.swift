@@ -43,6 +43,8 @@ struct CarEditView: View {
     @State private var cardColor = ""
     @State private var personUserId: Int?
     @State private var personName = ""
+    @State private var pairingDongle = false
+    @State private var pairedFromHere = false
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var lookingUp = false
     @State private var message: String?
@@ -129,6 +131,8 @@ struct CarEditView: View {
                             WhosePicker(userId: $personUserId, name: $personName, columns: 4)
                         }
                     }
+
+                    if let car { dongleCard(car) }
 
                     group {
                         Text("Card color").font(.system(size: 17, weight: .semibold))
@@ -240,6 +244,66 @@ struct CarEditView: View {
                 }
             Text("The photo shows on the family map and in your garage.")
                 .font(.system(size: 12)).foregroundStyle(.secondary)
+        }
+    }
+
+    /// The OBD2 dongle that lives in this vehicle: connect one, or unlink it.
+    private func dongleCard(_ car: Car) -> some View {
+        let obd = app.drive.obd
+        let linked = car.obdPeripheralID != nil
+        let connectedHere = obd.state == .connected && obd.connectedID?.uuidString == car.obdPeripheralID
+        return group {
+            HStack(spacing: 12) {
+                Image(systemName: "dot.radiowaves.left.and.right")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.brand)
+                    .frame(width: 40, height: 40)
+                    .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("OBD2 dongle").font(.system(size: 17, weight: .semibold))
+                    Text(linked ? "\(car.obdName ?? "Dongle") • \(connectedHere ? "Connected" : "Connects when the car starts")" : "Not set up")
+                        .font(.system(size: 13)).foregroundStyle(connectedHere ? Color.green : .secondary)
+                }
+                Spacer()
+            }
+            if !linked {
+                if obd.state == .connected, let dongle = obd.connectedID {
+                    Button { app.drive.assign(dongle: dongle, to: car) } label: {
+                        Label("Use \(obd.connectedName ?? "the connected dongle") in this vehicle", systemImage: "link")
+                            .font(.system(size: 15, weight: .semibold)).foregroundStyle(Color.brand)
+                            .frame(maxWidth: .infinity).frame(height: 44)
+                            .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Button { pairedFromHere = true; pairingDongle = true } label: {
+                        Label("Connect a dongle", systemImage: "plus.circle")
+                            .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                            .frame(maxWidth: .infinity).frame(height: 44)
+                            .background(Color.brand, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+                Text("Plug a Bluetooth LE OBD2 dongle into the port under the dashboard, turn the car on, then connect. It reads engine codes, the battery, fuel and the odometer, and connects by itself after that.")
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+            } else {
+                Button(role: .destructive) {
+                    car.obdPeripheralID = nil
+                    car.obdName = nil
+                    try? context.save()
+                } label: {
+                    Label("Remove the dongle from this vehicle", systemImage: "xmark.circle")
+                        .font(.system(size: 15, weight: .semibold))
+                        .frame(maxWidth: .infinity).frame(height: 44)
+                        .background(Color.red.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .sheet(isPresented: $pairingDongle) { DonglePairingView() }
+        .onChange(of: obd.connectedID) { _, id in
+            // Connected from here: it lives in this vehicle.
+            if let id, pairedFromHere { app.drive.assign(dongle: id, to: car); pairedFromHere = false }
         }
     }
 

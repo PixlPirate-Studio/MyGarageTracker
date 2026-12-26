@@ -177,14 +177,7 @@ struct SOSFlowView: View {
             .background(Color(white: 0.07))
             .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.08)).frame(height: 1) }
 
-            ZStack {
-                // Faint rings behind
-                ForEach(0..<4) { i in
-                    Circle().stroke(Color.red.opacity(0.18 - Double(i) * 0.035), lineWidth: 1)
-                        .frame(width: 300 + CGFloat(i) * 90, height: 300 + CGFloat(i) * 90)
-                        .scaleEffect(pulse ? 1.03 : 0.98)
-                }
-                VStack(spacing: 22) {
+            VStack(spacing: 22) {
                     Text(practice ? "PRACTICE SOS IN" : "SENDING SOS IN")
                         .font(.system(size: 24, weight: .bold)).foregroundStyle(.white)
                     SOSDial(left: left, total: 10)
@@ -193,9 +186,20 @@ struct SOSFlowView: View {
                         .font(.system(size: 18, weight: .medium)).foregroundStyle(.white)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 28)
-                }
+                        .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxHeight: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
+                // Faint rings behind; in the background so they never widen the page.
+                ZStack {
+                    ForEach(0..<4) { i in
+                        Circle().stroke(Color.red.opacity(0.18 - Double(i) * 0.035), lineWidth: 1)
+                            .frame(width: 300 + CGFloat(i) * 90, height: 300 + CGFloat(i) * 90)
+                            .scaleEffect(pulse ? 1.03 : 0.98)
+                    }
+                }
+                .allowsHitTesting(false)
+            }
             .clipped()
 
             VStack(spacing: 14) {
