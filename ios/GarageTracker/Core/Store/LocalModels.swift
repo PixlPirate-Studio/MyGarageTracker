@@ -153,6 +153,8 @@ final class ServiceEntry {
         get { photosData.flatMap { try? PropertyListDecoder().decode([Data].self, from: $0) } ?? [] }
         set { photosData = newValue.isEmpty ? nil : try? PropertyListEncoder().encode(newValue) }
     }
+    /// The shop's address.
+    var address: String = ""
     /// Where it was done (saved when it's logged on the day).
     var latitude: Double?
     var longitude: Double?

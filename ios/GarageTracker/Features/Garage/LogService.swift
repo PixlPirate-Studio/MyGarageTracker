@@ -38,8 +38,12 @@ struct ServiceEditView: View {
     @State private var scanNote: String?
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var spot: CLLocationCoordinate2D?
+    @State private var address = ""
+    @State private var locating = false
 
     enum When: String, CaseIterable { case today = "Today", yesterday = "Yesterday", other = "Other date" }
+
+    private var canSave: Bool { !(needsName && customName.trimmingCharacters(in: .whitespaces).isEmpty) }
 
     private var needsName: Bool { ["other_service", "general_repair", "modification"].contains(kind.code) }
     /// The job was already picked (on the "What did you do?" page), so it's
@@ -59,25 +63,24 @@ struct ServiceEditView: View {
                     if entry == nil && kind.hasSchedule {
                         Toggle(isOn: $remindNext) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Remind me next time").font(.rounded(14, .bold))
-                                Text(scheduleText).font(.rounded(11)).foregroundStyle(.secondary)
+                                Text("Remind me next time").font(.system(size: 16, weight: .semibold))
+                                Text(scheduleText).font(.system(size: 13)).foregroundStyle(.secondary)
                             }
                         }
-                        .card()
+                        .formCard()
                     }
-                    Button(action: save) { Text("Save") }
-                        .buttonStyle(.pill(.strong))
-                        .disabled(needsName && customName.trimmingCharacters(in: .whitespaces).isEmpty)
-                        .padding(.top, 4)
                 }
-                .padding(16)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
             }
             .background(Color.hubBackground)
+            .saveBar(entry == nil ? "Save Service" : "Save Changes", enabled: canSave, action: save)
             .navigationTitle(entry == nil ? "Log a service" : "Edit service")
             .navigationBarTitleDisplayMode(.inline)
             .fontDesign(.default)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(!canSave) }
                 ToolbarItem(placement: .principal) {
                     HStack(spacing: 6) {
                         VehicleGlyph(type: car.vehicleType).frame(width: 22, height: 16)
@@ -111,7 +114,7 @@ struct ServiceEditView: View {
 
     private var whatCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("WHAT").font(.rounded(10, .bold)).tracking(1).foregroundStyle(.secondary)
+            Text("WHAT").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
             if showAll {
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
@@ -170,16 +173,16 @@ struct ServiceEditView: View {
                     .background(Color.chip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
         }
-        .card()
+        .formCard()
     }
 
     private var chosenHeader: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 GTIcon(name: "svc-\(kind.code)", symbol: kind.symbol, size: 34)
-                    .foregroundStyle(kind.color)
-                Text(kind.name)
-                    .font(.sentient(25, .bold))
+                    .foregroundStyle(Color.brand)
+                Text(needsName && !customName.isEmpty ? customName : kind.name)
+                    .font(.system(size: 28, weight: .bold))
                     .lineLimit(2)
                     .minimumScaleFactor(0.7)
             }
@@ -201,36 +204,39 @@ struct ServiceEditView: View {
 
     private var whenCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("WHEN").font(.rounded(10, .bold)).tracking(1).foregroundStyle(.secondary)
+            Text("WHEN").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
             if entry != nil {
                 // Editing: just the date.
-                DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date)
-                    .font(.rounded(15, .semibold))
+                HStack {
+                    Text("Date").font(.system(size: 16))
+                    Spacer()
+                    DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date).labelsHidden()
+                }
             } else {
-            HStack(spacing: 8) {
-                ForEach(When.allCases, id: \.self) { option in
-                    ChipButton(selected: when == option) {
-                        when = option
-                        if option == .today { date = Date() }
-                        if option == .yesterday { date = Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date() }
-                    } label: { Text(option.rawValue) }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(When.allCases, id: \.self) { option in
+                            CheckChip(title: option == .today ? "Today (\(Date().formatted(date: .abbreviated, time: .omitted)))" : option.rawValue,
+                                      selected: when == option) {
+                                when = option
+                                if option == .today { date = Date() }
+                                if option == .yesterday { date = Calendar.current.date(byAdding: .day, value: -1, to: Date()) ?? Date() }
+                            }
+                        }
+                    }
+                }
+                if when == .other {
+                    DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date)
+                        .datePickerStyle(.graphical)
                 }
             }
-            if when == .other {
-                DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date)
-                    .datePickerStyle(.wheel)
-                    .labelsHidden()
-                    .frame(maxWidth: .infinity)
-            }
-            }
+            OdometerField(label: "Odometer", text: $odometer, latest: car.odometerKm > 0 ? Units.displayDistance(km: car.odometerKm) : nil)
         }
-        .card()
+        .formCard()
     }
 
     private var detailsCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("DETAILS (OPTIONAL)").font(.rounded(10, .bold)).tracking(1).foregroundStyle(.secondary)
-            OdometerField(label: "Odometer", text: $odometer, latest: car.odometerKm > 0 ? Units.displayDistance(km: car.odometerKm) : nil)
             if itemized {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Parts and labor").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
@@ -263,58 +269,79 @@ struct ServiceEditView: View {
                     }
                 }
             } else {
-                CardField(label: "Cost", prompt: "0.00", text: $cost, keyboard: .decimalPad)
+                FormLabel("Total cost")
+                HStack(spacing: 2) {
+                    Text("$")
+                    TextField("0.00", text: $cost).keyboardType(.decimalPad)
+                }
+                .font(.system(size: 17)).formBox()
                 Button {
                     itemized = true
                     if items.isEmpty {
                         items = [.init(name: kind.name, quantity: 1, unitPrice: parseNumber(cost) ?? 0)]
                     }
                 } label: { Label("Break it down: parts and labor", systemImage: "list.bullet.rectangle") }
-                .font(.rounded(12, .bold))
+                .font(.system(size: 15, weight: .medium))
             }
-            CardField(label: "Notes", prompt: "Like 0W-20 full synthetic", text: $notes)
+            FormLabel("Notes")
+            TextField("Like 0W-20 full synthetic, premium filter", text: $notes, axis: .vertical)
+                .font(.system(size: 16)).formBox()
         }
-        .card()
+        .formCard()
     }
 
     private var whoCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("WHO DID IT").font(.rounded(10, .bold)).tracking(1).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Who Did It").font(.system(size: 14)).foregroundStyle(.secondary)
             HStack(spacing: 8) {
-                ChipButton(selected: !diy) { diy = false } label: { Label("A shop", systemImage: "building.2") }
-                ChipButton(selected: diy) { diy = true; shop = "" } label: { Label("I did it", systemImage: "person.fill") }
+                CheckChip(title: "A shop", symbol: "building.2", selected: !diy) { diy = false }
+                CheckChip(title: "I did it", symbol: "person.fill", selected: diy) { diy = true; shop = "" }
             }
             if !diy {
-                TextField("Shop name", text: $shop)
-                    .font(.rounded(14))
-                    .padding(10)
-                    .background(Color.chip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                HStack(spacing: 10) {
+                    Image(systemName: "wrench.and.screwdriver.fill").foregroundStyle(.secondary)
+                    TextField("Shop name", text: $shop)
+                }
+                .font(.system(size: 17)).formBox()
                 if !shops.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             ForEach(shops.sorted { $0.favorite && !$1.favorite }) { saved in
-                                Button {
+                                CheckChip(title: saved.name, symbol: saved.favorite ? "star.fill" : Shop.symbol(saved.kind), selected: shop == saved.name) {
                                     shop = saved.name
-                                } label: {
-                                    Label(saved.name, systemImage: saved.favorite ? "star.fill" : Shop.symbol(saved.kind))
-                                        .font(.rounded(11, .semibold))
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 8)
-                                        .background(shop == saved.name ? Color.brand.opacity(0.2) : Color.chip, in: Capsule())
+                                    if !saved.address.isEmpty { address = saved.address }
                                 }
-                                .buttonStyle(.plain)
                             }
                         }
                     }
                 }
             }
+            HStack(spacing: 10) {
+                Image(systemName: "mappin").foregroundStyle(.secondary)
+                TextField(diy ? "Where (optional)" : "Shop address (optional)", text: $address, axis: .vertical).lineLimit(1...2)
+                CurrentLocationPill(busy: locating) { Task { await useCurrent() } }
+            }
+            .font(.system(size: 15)).formBox()
+            if let place = spot ?? entry.flatMap({ e in e.latitude.flatMap { lat in e.longitude.map { CLLocationCoordinate2D(latitude: lat, longitude: $0) } } }) {
+                PlaceMapStrip(coordinate: place, name: diy ? "" : shop)
+            }
         }
-        .card()
+        .formCard()
+    }
+
+    private func useCurrent() async {
+        locating = true
+        defer { locating = false }
+        guard let here = await app.safety.currentLocation() else { return }
+        spot = here.coordinate
+        if let place = try? await CLGeocoder().reverseGeocodeLocation(here).first {
+            address = FuelEditView.addressLine(MKPlacemark(placemark: place))
+        }
     }
 
     private var receiptCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("RECEIPT").font(.rounded(10, .bold)).tracking(1).foregroundStyle(.secondary)
+            Text("Receipt").font(.system(size: 14)).foregroundStyle(.secondary)
             if let receipt, let image = UIImage(data: receipt) {
                 HStack(spacing: 10) {
                     Image(uiImage: image).resizable().scaledToFill().frame(width: 52, height: 69).clipShape(RoundedRectangle(cornerRadius: 10))
@@ -343,12 +370,12 @@ struct ServiceEditView: View {
                 Text("Read on your phone: nothing leaves it.").font(.rounded(11)).foregroundStyle(.secondary)
             }
         }
-        .card()
+        .formCard()
     }
 
     private var photosCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("PHOTOS").font(.rounded(10, .bold)).tracking(1).foregroundStyle(.secondary)
+            Text("Photos").font(.system(size: 14)).foregroundStyle(.secondary)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     ForEach(Array(photos.enumerated()), id: \.offset) { i, data in
@@ -383,7 +410,7 @@ struct ServiceEditView: View {
             }
             Text("The part, the work, before and after: add as many as you like.").font(.rounded(11)).foregroundStyle(.secondary)
         }
-        .card()
+        .formCard()
             .onChange(of: pickedPhotos) { _, items in
             guard !items.isEmpty else { return }
             Task {
@@ -420,6 +447,7 @@ struct ServiceEditView: View {
             shop = entry.shop
             notes = entry.notes
             receipt = entry.receipt
+            address = entry.address
             photos = entry.photos
         } else {
             if let preset { kind = ServiceCatalog.find(code: preset, name: preset) }
@@ -455,6 +483,12 @@ struct ServiceEditView: View {
         target.shop = diy ? "" : shop.trimmingCharacters(in: .whitespaces)
         target.notes = notes
         target.receipt = receipt
+        target.address = address
+        if let spot, entry != nil || !Calendar.current.isDateInToday(date) {
+            // Picked with "Use Current Location".
+            target.latitude = spot.latitude
+            target.longitude = spot.longitude
+        }
         target.photos = photos
         // Only when it was done today: then where you are is where it happened.
         if entry == nil, Calendar.current.isDateInToday(date), let spot {

@@ -369,104 +369,163 @@ struct FuelEditView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if ReceiptScannerView.isAvailable && entry == nil {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Label("Less typing", systemImage: "viewfinder").font(.rounded(15, .bold))
-                            Text("Scan the receipt or the pump and the numbers fill in.").font(.rounded(11)).foregroundStyle(.secondary)
-                            Button { scanning = true } label: { Label("Scan receipt", systemImage: "camera.fill") }
-                                .buttonStyle(.pill(.brand))
-                            if let scanNote { Text(scanNote).font(.rounded(11)).foregroundStyle(Color.brand) }
+                        Button { scanning = true } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "doc.viewfinder").font(.system(size: 20))
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text("Scan the receipt or pump").font(.system(size: 16, weight: .semibold))
+                                    Text(scanNote ?? "The numbers fill in for you").font(.system(size: 12)).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(.tertiary)
+                            }
+                            .foregroundStyle(.primary)
+                            .padding(12)
+                            .background(Color.brand.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
-                        .card()
-                        .background(Color.brand.opacity(0.08).clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous)))
+                        .buttonStyle(.plain)
                     }
 
-                    VStack(alignment: .leading, spacing: 10) {
-                        DatePicker("Date", selection: $date).font(.rounded(13, .semibold))
+                    // When and the odometer
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            Text("Date & Time").font(.system(size: 16, weight: .semibold))
+                            Spacer()
+                            DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date).labelsHidden()
+                            DatePicker("Time", selection: $date, displayedComponents: .hourAndMinute).labelsHidden()
+                        }
                         OdometerField(label: "Odometer", text: $odometer, latest: car.odometerKm > 0 ? Units.displayDistance(km: car.odometerKm) : nil)
                     }
-                    .card()
+                    .formCard()
 
+                    // Money and fuel
                     VStack(alignment: .leading, spacing: 10) {
-                        CardField(label: "Total paid", prompt: "0.00", text: $total, keyboard: .decimalPad)
-                        HStack(spacing: 10) {
-                            CardField(label: Units.gallons ? "Gallons" : "Liters", prompt: "0.000", text: $amount, keyboard: .decimalPad)
-                            CardField(label: "Price per \(Units.volumeUnit)", prompt: "0.000", text: $unitPrice, keyboard: .decimalPad)
+                        FormLabel("Total paid")
+                        HStack(spacing: 2) {
+                            Text("$").font(.system(size: 22, weight: .semibold))
+                            TextField("0.00", text: $total).keyboardType(.decimalPad).font(.system(size: 22, weight: .semibold))
                         }
-                        Text("Fill any two and the third is worked out.").font(.rounded(11)).foregroundStyle(.secondary)
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Fuel type").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 8) {
-                                    ForEach(Self.grades, id: \.self) { option in
-                                        ChipButton(selected: grade == option) { grade = grade == option ? "" : option } label: { Text(option) }
-                                    }
+                        .formBox(minHeight: 52)
+                        HStack(spacing: 10) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                FormLabel(Units.gallons ? "Gallons" : "Liters")
+                                HStack(spacing: 4) {
+                                    TextField("0.000", text: $amount).keyboardType(.decimalPad).fixedSize()
+                                    Text(Units.volumeUnit).foregroundStyle(.secondary)
+                                    Spacer(minLength: 0)
                                 }
-                                .padding(.vertical, 3)
+                                .font(.system(size: 17)).formBox()
                             }
+                            VStack(alignment: .leading, spacing: 6) {
+                                FormLabel("Price per \(Units.volumeUnit)")
+                                HStack(spacing: 2) {
+                                    Text("$")
+                                    TextField("0.000", text: $unitPrice).keyboardType(.decimalPad).fixedSize()
+                                    Text("/ \(Units.volumeUnit)").foregroundStyle(.secondary)
+                                    Spacer(minLength: 0)
+                                }
+                                .font(.system(size: 17)).formBox()
+                            }
+                        }
+                        Text("Fill any two, and the third is worked out.").font(.system(size: 13)).foregroundStyle(.secondary)
+                        Divider().padding(.vertical, 2)
+                        FormLabel("Fuel type")
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(Self.grades, id: \.self) { option in
+                                    CheckChip(title: option, selected: grade == option) { grade = grade == option ? "" : option }
+                                }
+                            }
+                            .padding(.vertical, 2)
                         }
                         Toggle(isOn: $fullTank) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Filled the tank").font(.rounded(13, .semibold))
-                                Text("Full tanks give your \(economyUnit).").font(.rounded(11)).foregroundStyle(.secondary)
+                                Text("Filled the tank").font(.system(size: 16, weight: .semibold))
+                                Text(estimateLine).font(.system(size: 13)).foregroundStyle(.secondary)
                             }
                         }
                     }
-                    .card()
+                    .formCard()
 
+                    // Where
                     VStack(alignment: .leading, spacing: 10) {
-                        locationRow
-                        CardField(label: "Station", prompt: "Like Costco", text: $station)
+                        FormLabel("Station & Location")
+                        HStack(spacing: 10) {
+                            Image(systemName: "fuelpump.fill").foregroundStyle(.secondary)
+                            TextField("Like Speedway or Costco", text: $station)
+                        }
+                        .font(.system(size: 17)).formBox()
                         if !knownStations.isEmpty {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 8) {
                                     ForEach(knownStations, id: \.self) { name in
-                                        Button(name) { station = name }
-                                            .font(.rounded(11, .semibold))
-                                            .padding(.horizontal, 10).padding(.vertical, 8)
-                                            .background(station == name ? Color.brand.opacity(0.2) : Color.chip, in: Capsule())
-                                            .buttonStyle(.plain)
+                                        CheckChip(title: name, symbol: "fuelpump", selected: station == name) { station = name }
                                     }
                                 }
                             }
                         }
-                        CardField(label: "Notes", prompt: "Optional", text: $notes)
-                    }
-                    .card()
-
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Receipt photo").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
-                        if let receipt, let image = UIImage(data: receipt) {
-                            HStack(spacing: 12) {
-                                Image(uiImage: image).resizable().scaledToFill().frame(width: 49, height: 66).clipShape(RoundedRectangle(cornerRadius: 10))
-                                Button("Remove", role: .destructive) { self.receipt = nil }.font(.rounded(12, .bold))
-                            }
-                        } else {
-                            PhotosPicker(selection: $pickedPhoto, matching: .images) { Label("Add a photo", systemImage: "photo.badge.plus") }
-                                .buttonStyle(.pill(.soft))
+                        locationRow
+                        HStack(spacing: 10) {
+                            Image(systemName: "mappin").foregroundStyle(.secondary)
+                            TextField("Address", text: $address, axis: .vertical).lineLimit(1...2)
+                            CurrentLocationPill(busy: locating) { Task { await locate(force: true) } }
+                        }
+                        .font(.system(size: 15)).formBox()
+                        if let place = spot ?? entry.flatMap({ e in e.latitude.flatMap { lat in e.longitude.map { CLLocationCoordinate2D(latitude: lat, longitude: $0) } } }) {
+                            PlaceMapStrip(coordinate: place, name: station)
                         }
                     }
-                    .card()
+                    .formCard()
 
-                    Button("Save", action: save)
-                        .buttonStyle(.pill(.strong))
-                        .disabled(resolvedAmount == nil)
+                    // Notes and receipt
+                    VStack(alignment: .leading, spacing: 10) {
+                        FormLabel("Notes")
+                        TextField("Optional notes, pump #, etc.", text: $notes, axis: .vertical)
+                            .font(.system(size: 16)).formBox()
+                        FormLabel("Receipt photo")
+                        if let receipt, let image = UIImage(data: receipt) {
+                            HStack(spacing: 12) {
+                                Image(uiImage: image).resizable().scaledToFill().frame(width: 49, height: 66).clipShape(RoundedRectangle(cornerRadius: 8))
+                                Button("Remove", role: .destructive) { self.receipt = nil }.font(.system(size: 15, weight: .semibold))
+                                Spacer()
+                            }
+                        } else {
+                            PhotosPicker(selection: $pickedPhoto, matching: .images) {
+                                HStack(spacing: 10) {
+                                    Image(systemName: "camera.fill")
+                                    Text("Add receipt photo")
+                                    Spacer()
+                                }
+                                .font(.system(size: 16, weight: .medium)).foregroundStyle(.primary)
+                                .formBox()
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .formCard()
+
                     if entry != nil {
                         Button("Delete this fill-up", role: .destructive) { confirmDelete = true }
-                            .font(.rounded(13, .semibold))
+                            .font(.system(size: 15, weight: .semibold))
                             .frame(maxWidth: .infinity)
+                            .padding(.top, 4)
                     }
                 }
-                .padding(16)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
             }
             .background(Color.hubBackground)
-            .navigationTitle(entry == nil ? "New fill-up" : "Edit fill-up")
+            .saveBar(entry == nil ? "Save Fuel Up" : "Save Changes", enabled: resolvedAmount != nil, action: save)
             .navigationBarTitleDisplayMode(.inline)
-            .fontDesign(.default)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .principal) {
-                    Text(car.title).font(.rounded(13, .bold))
+                    VStack(spacing: 0) {
+                        Text(car.subtitle ?? car.title).font(.system(size: 16, weight: .semibold)).lineLimit(1)
+                        Text(entry == nil ? "New Fuel Up" : "Edit Fuel Up").font(.system(size: 12)).foregroundStyle(.secondary)
+                    }
                 }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(resolvedAmount == nil) }
             }
             .onAppear(perform: load)
             .task {
@@ -541,7 +600,8 @@ struct FuelEditView: View {
     }
 
     /// Where you are now, and the nearest gas station (within a few hundred feet).
-    private func locate() async {
+    private func locate(force: Bool = false) async {
+        if force { address = "" ; nearby = nil }
         locating = true
         defer { locating = false }
         guard let here = await app.safety.currentLocation() else { return }
@@ -564,6 +624,17 @@ struct FuelEditView: View {
     static func addressLine(_ place: MKPlacemark) -> String {
         let street = [place.subThoroughfare, place.thoroughfare].compactMap { $0 }.joined(separator: " ")
         return [street, place.locality, place.administrativeArea].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    /// "Full tanks give your MPG (~29.8 MPG estimated)".
+    private var estimateLine: String {
+        let base = "Full tanks give your \(economyUnit)"
+        guard fullTank, let shown = resolvedAmount, let odo = parseNumber(odometer).map(Units.km(fromDisplay:)) else { return base + "." }
+        let previous = car.sortedFuelings.first { $0 !== entry && $0.fullTank && $0.date < date && ($0.odometerKm ?? 0) > 0 }
+        guard let from = previous?.odometerKm, odo > from else { return base + "." }
+        let liters = Units.liters(fromDisplay: shown)
+        guard liters > 0 else { return base + "." }
+        return base + " (~\(Format.economy(lPer100km: liters / (odo - from) * 100)) estimated)."
     }
 
     /// Price per unit, from the total and amount when both are there.

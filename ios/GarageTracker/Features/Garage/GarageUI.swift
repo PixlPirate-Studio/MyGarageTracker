@@ -273,23 +273,27 @@ struct OdometerField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.rounded(11, .semibold)).foregroundStyle(.secondary)
-            HStack(spacing: 10) {
+            Text(label).font(.system(size: 14)).foregroundStyle(.secondary)
+            HStack(spacing: 6) {
                 TextField("0", text: $text)
-                    .font(.rounded(16, .semibold))
+                    .font(.system(size: 17))
                     .keyboardType(.decimalPad)
-                Text(Units.distanceUnit).font(.rounded(12, .semibold)).foregroundStyle(.secondary)
+                    .fixedSize()
+                Text(Units.distanceUnit).font(.system(size: 17)).foregroundStyle(.secondary)
+                Spacer(minLength: 4)
                 if CameraPicker.isAvailable {
                     Button {
                         camera = true
                     } label: {
-                        if reading { ProgressView() } else { Image(systemName: "camera.viewfinder").font(.title3) }
+                        if reading { ProgressView() } else {
+                            Label("Scan", systemImage: "camera.viewfinder").font(.system(size: 15)).foregroundStyle(.primary)
+                        }
                     }
+                    .buttonStyle(.plain)
                     .accessibilityLabel("Read the odometer from a photo")
                 }
             }
-            .padding(11)
-            .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .formBox()
             if let note {
                 Text(note).font(.rounded(11)).foregroundStyle(.secondary)
             } else if let latest, latest > 0 {
@@ -327,15 +331,14 @@ struct CardField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.rounded(11, .semibold)).foregroundStyle(.secondary)
+            Text(label).font(.system(size: 14)).foregroundStyle(.secondary)
             HStack {
                 TextField(prompt, text: $text, axis: keyboard == .default ? .vertical : .horizontal)
-                    .font(.rounded(14))
+                    .font(.system(size: 17))
                     .keyboardType(keyboard)
-                if let unit { Text(unit).font(.rounded(12, .semibold)).foregroundStyle(.secondary) }
+                if let unit { Text(unit).font(.system(size: 17)).foregroundStyle(.secondary) }
             }
-            .padding(11)
-            .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .formBox()
         }
     }
 }

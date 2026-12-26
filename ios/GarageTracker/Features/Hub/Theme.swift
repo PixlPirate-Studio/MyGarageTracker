@@ -128,9 +128,10 @@ struct ChipButton<Label: View>: View {
     var body: some View {
         Button(action: action) {
             label()
-                .font(.rounded(17, selected ? .semibold : .regular))
-                .padding(.horizontal, 18)
-                .frame(height: 44)
+                .font(.system(size: 15, weight: selected ? .semibold : .regular))
+                .lineLimit(1)
+                .padding(.horizontal, 14)
+                .frame(height: 36)
                 .frame(minWidth: 52)
                 .foregroundStyle(selected ? Color.white : .primary)
                 .background(selected ? Color.navy : Color.chip, in: Capsule())

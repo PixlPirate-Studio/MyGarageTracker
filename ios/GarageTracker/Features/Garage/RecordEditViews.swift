@@ -201,57 +201,155 @@ struct ReminderEditView: View {
     @State private var repeatDistance = ""
     @State private var starred = false
 
+    @State private var hasOdometer = false
+    @State private var confirmDelete = false
+
+    private var kind: ServiceCatalog.Kind { ServiceCatalog.find(code: item?.code ?? "", name: title) }
+    private var canSave: Bool { !title.trimmingCharacters(in: .whitespaces).isEmpty }
+
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    LabeledField("What's due", prompt: "Like Oil change", text: $title)
-                    Toggle("On a date", isOn: $hasDate)
-                    if hasDate {
-                        DatePicker("Due", selection: $dueDate, displayedComponents: .date)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    // What
+                    HStack(spacing: 12) {
+                        KindIcon(kind: kind, size: 48)
+                        VStack(alignment: .leading, spacing: 2) {
+                            if item == nil {
+                                TextField("What's due, like Oil change", text: $title)
+                                    .font(.system(size: 22, weight: .bold))
+                            } else {
+                                Text(title).font(.system(size: 22, weight: .bold)).lineLimit(2)
+                            }
+                            Text(["Scheduled Maintenance", car.odometerKm > 0 ? "\(Format.distance(km: car.odometerKm)) current" : nil].compactMap { $0 }.joined(separator: " • "))
+                                .font(.system(size: 14)).foregroundStyle(.secondary)
+                        }
                     }
-                    LabeledField("Or when the odometer reaches (\(Units.distanceUnit))", text: $dueOdometer, keyboard: .numberPad)
-                } footer: {
-                    if car.odometerKm > 0 {
-                        Text("Odometer now: \(Format.distance(km: car.odometerKm)).")
+                    .padding(.horizontal, 4)
+
+                    // When it's due
+                    VStack(alignment: .leading, spacing: 0) {
+                        sectionLabel("DUE DATE")
+                        Toggle("Remind on a date", isOn: $hasDate.animation()).font(.system(size: 17)).padding(.vertical, 8)
+                        if hasDate {
+                            Divider()
+                            HStack {
+                                Text("Due date").font(.system(size: 17))
+                                Spacer()
+                                DatePicker("Due", selection: $dueDate, displayedComponents: .date).labelsHidden()
+                            }
+                            .padding(.top, 8)
+                            Text(dateNote).font(.system(size: 13)).foregroundStyle(.secondary).padding(.top, 4).padding(.bottom, 8)
+                        }
+                        sectionLabel("MILEAGE TARGET").padding(.top, 8)
+                        Toggle("Remind by odometer", isOn: $hasOdometer.animation()).font(.system(size: 17)).padding(.vertical, 8)
+                        if hasOdometer {
+                            Divider()
+                            HStack(spacing: 10) {
+                                Image(systemName: "gauge.with.dots.needle.67percent").foregroundStyle(.secondary)
+                                TextField("0", text: $dueOdometer).keyboardType(.numberPad).fixedSize()
+                                Text(Units.distanceUnit).foregroundStyle(.secondary)
+                                Spacer()
+                            }
+                            .font(.system(size: 17))
+                            .padding(.top, 10)
+                            if car.odometerKm > 0 {
+                                Text(odometerNote).font(.system(size: 13)).foregroundStyle(.secondary).padding(.top, 4)
+                            }
+                        }
                     }
-                }
-                Section("Repeat") {
-                    Picker("Every", selection: $repeatMonths) {
-                        Text("Doesn't repeat").tag(0)
-                        Text("3 months").tag(3)
-                        Text("6 months").tag(6)
-                        Text("Year").tag(12)
-                        Text("2 years").tag(24)
+                    .formCard()
+
+                    // Repeat
+                    VStack(alignment: .leading, spacing: 0) {
+                        sectionLabel("REPEAT")
+                        HStack {
+                            Label("Time interval", systemImage: "calendar").font(.system(size: 17))
+                            Spacer()
+                            Menu {
+                                Picker("Every", selection: $repeatMonths) {
+                                    Text("Doesn't repeat").tag(0)
+                                    Text("Every 3 months").tag(3)
+                                    Text("Every 6 months").tag(6)
+                                    Text("Every year").tag(12)
+                                    Text("Every 2 years").tag(24)
+                                }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Text(repeatMonths == 0 ? "Doesn't repeat" : repeatMonths == 12 ? "Every year" : repeatMonths == 24 ? "Every 2 years" : "Every \(repeatMonths) months")
+                                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 11))
+                                }
+                                .font(.system(size: 16)).foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.vertical, 10)
+                        Divider()
+                        HStack {
+                            Label("Mileage interval", systemImage: "gauge.with.dots.needle.33percent").font(.system(size: 17))
+                            Spacer()
+                            Text("Every").foregroundStyle(.secondary)
+                            TextField("0", text: $repeatDistance).keyboardType(.numberPad).multilineTextAlignment(.trailing).fixedSize()
+                            Text(Units.distanceUnit).foregroundStyle(.secondary)
+                        }
+                        .font(.system(size: 16))
+                        .padding(.vertical, 10)
+                        Text("The reminder resets by itself after each time you log this job.").font(.system(size: 13)).foregroundStyle(.secondary)
                     }
-                    LabeledField("Or every (\(Units.distanceUnit))", text: $repeatDistance, keyboard: .numberPad)
-                }
-                Section {
-                    Toggle("Show on the vehicle's page", isOn: $starred)
-                }
-                if let item {
-                    Section {
-                        Button("Mark done") {
+                    .formCard()
+
+                    Toggle(isOn: $starred) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Show on vehicle page").font(.system(size: 17))
+                            Text("Pinned to the vehicle's page when due or coming up").font(.system(size: 13)).foregroundStyle(.secondary)
+                        }
+                    }
+                    .formCard()
+
+                    if let item {
+                        Button {
                             item.done = true
                             Notifier.cancel(item)
                             try? context.save()
                             dismiss()
+                        } label: {
+                            Label("Mark as completed", systemImage: "checkmark")
+                                .font(.system(size: 17)).foregroundStyle(Color.brand)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 14).frame(height: 48)
+                                .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
-                        Button("Delete reminder", role: .destructive) {
-                            Notifier.cancel(item)
-                            context.delete(item)
-                            try? context.save()
-                            dismiss()
+                        .buttonStyle(.plain)
+                        Button { confirmDelete = true } label: {
+                            Label("Delete reminder", systemImage: "trash")
+                                .font(.system(size: 17)).foregroundStyle(.red)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 14).frame(height: 48)
+                                .background(Color.red.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
+                        .buttonStyle(.plain)
                     }
                 }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
             }
-            .navigationTitle(item == nil ? "Add reminder" : "Reminder")
+            .background(Color.hubBackground)
+            .saveBar("Save Reminder", enabled: canSave) { save() }
+            .navigationTitle(item == nil ? "New Reminder" : "Service Reminder")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }.disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button("Save") { save() }.disabled(!canSave)
+                }
+            }
+            .confirmationDialog("Delete this reminder?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("Delete", role: .destructive) {
+                    if let item {
+                        Notifier.cancel(item)
+                        context.delete(item)
+                        try? context.save()
+                    }
+                    dismiss()
                 }
             }
             .onAppear {
@@ -259,12 +357,35 @@ struct ReminderEditView: View {
                 title = item.title
                 hasDate = item.dueDate != nil
                 if let d = item.dueDate { dueDate = d }
+                hasOdometer = item.dueOdometerKm != nil
                 dueOdometer = numberText(item.dueOdometerKm.map { Units.displayDistance(km: $0) })
                 repeatMonths = item.repeatMonths ?? 0
                 repeatDistance = numberText(item.repeatKm.map { Units.displayDistance(km: $0) })
                 starred = item.starred
             }
         }
+    }
+
+    private func sectionLabel(_ text: String) -> some View {
+        Text(text).font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+    }
+
+    private var dateNote: String {
+        let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: Date()), to: Calendar.current.startOfDay(for: dueDate)).day ?? 0
+        if days < 0 { return "\(-days) days ago" }
+        if days == 0 { return "Today" }
+        let months = Int((Double(days) / 30.4).rounded())
+        return months >= 1 ? "In ~\(months) \(months == 1 ? "month" : "months") (\(days) days)" : "In \(days) \(days == 1 ? "day" : "days")"
+    }
+
+    private var odometerNote: String {
+        let now = Units.displayDistance(km: car.odometerKm)
+        var line = "Odometer now: \(Units.number(now)) \(Units.distanceUnit)"
+        if let target = parseNumber(dueOdometer) {
+            let left = target - now
+            line += left >= 0 ? " (\(Units.number(left)) \(Units.distanceUnit) remaining)" : " (\(Units.number(-left)) \(Units.distanceUnit) over)"
+        }
+        return line
     }
 
     private func save() {
@@ -275,7 +396,7 @@ struct ReminderEditView: View {
         }
         target.title = title.trimmingCharacters(in: .whitespaces)
         target.dueDate = hasDate ? dueDate : nil
-        target.dueOdometerKm = parseNumber(dueOdometer).map(Units.km(fromDisplay:))
+        target.dueOdometerKm = hasOdometer ? parseNumber(dueOdometer).map(Units.km(fromDisplay:)) : nil
         target.repeatMonths = repeatMonths > 0 ? repeatMonths : nil
         target.repeatKm = parseNumber(repeatDistance).map(Units.km(fromDisplay:))
         target.starred = starred
