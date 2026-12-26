@@ -12,6 +12,7 @@ struct CarDetailView: View {
 
     @State private var sheet: Sheet?
     @State private var confirmDelete = false
+    @State private var showDetails = false
     @AppStorage(FeatureFlag.recalls.key) private var recallsOn = true
 
     enum Sheet: Identifiable {
@@ -51,7 +52,6 @@ struct CarDetailView: View {
                     healthCard
                     parkedCard
                     serverCard
-                    detailsCard
                 }
                 .padding(.horizontal, 16)
             }
@@ -112,7 +112,7 @@ struct CarDetailView: View {
                     LinearGradient(colors: [.black.opacity(0.35), .clear, .clear, Color.hubBackground.opacity(0.9), Color.hubBackground],
                                    startPoint: .top, endPoint: .bottom)
                 )
-            Button { sheet = .odometer } label: {
+            Button { withAnimation(.snappy) { showDetails.toggle() } } label: {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 6) {
                         if let year = car.year { chip(String(year)) }
@@ -157,6 +157,17 @@ struct CarDetailView: View {
                             .frame(width: 110, height: 6)
                         }
                     }
+                    if showDetails {
+                        Divider().padding(.vertical, 4)
+                        detailsGrid
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(showDetails ? 180 : 0))
+                        .frame(maxWidth: .infinity)
+                        .accessibilityLabel(showDetails ? "Show less" : "Show vehicle details")
                 }
                 .foregroundStyle(.primary)
                 .padding(16)
@@ -439,8 +450,6 @@ struct CarDetailView: View {
                 Divider().padding(.leading, 52)
                 linkRow("chart.bar.fill", "Cost analysis", "\(moneyShort(spent)) this year") { CostReportView(carID: car.id) }
                 Divider().padding(.leading, 52)
-                linkRow("dot.radiowaves.left.and.right", "Dongle", app.drive.obd.state == .connected && app.drive.activeCar?.id == car.id ? "Connected • live data" : "Check engine and live data") { DongleView(car: car) }
-                Divider().padding(.leading, 52)
                 linkRow("road.lanes", "Trips", "\(car.sortedTrips.count) drives") { TripsListView(car: car) }
                 Divider().padding(.leading, 52)
                 linkRow("doc.richtext.fill", "Resale report", "Service history as a PDF") { ResaleReportView(car: car) }
@@ -459,12 +468,17 @@ struct CarDetailView: View {
 
     @ViewBuilder private var healthCard: some View {
         let live = app.drive.activeCarID == car.id && app.drive.obd.state == .connected
-        if live || car.fuelLevelPct != nil || car.batteryVolts != nil || !car.troubleCodes.isEmpty {
+        NavigationLink { VehicleHealthView(car: car) } label: {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Text("Health").font(.rounded(16, .bold))
                     Spacer()
                     if live { Label("Live", systemImage: "dot.radiowaves.left.and.right").font(.rounded(11, .bold)).foregroundStyle(Color.brand) }
+                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(.tertiary)
+                }
+                if !live && car.fuelLevelPct == nil && car.batteryVolts == nil && car.troubleCodes.isEmpty {
+                    Text(app.drive.obd.rememberedID == nil ? "Connect an OBD2 dongle for check engine codes, battery and live numbers." : "Live numbers show up when the dongle connects.")
+                        .font(.rounded(12)).foregroundStyle(.secondary)
                 }
                 if let fuel = car.fuelLevelPct {
                     gaugeRow("Fuel", "fuelpump.fill", fuel / 100, "\(Int(fuel))%", fuel < 20 ? Color.important : Color.brand)
@@ -484,8 +498,10 @@ struct CarDetailView: View {
                     }
                 }
             }
+            .foregroundStyle(.primary)
             .card()
         }
+        .buttonStyle(.plain)
     }
 
     private func gaugeRow(_ title: String, _ symbol: String, _ value: Double, _ text: String, _ color: Color) -> some View {
@@ -550,28 +566,19 @@ struct CarDetailView: View {
         }
     }
 
-    @ViewBuilder private var detailsCard: some View {
+    /// Make, model, trim and the rest, shown when you tap the top card.
+    private var detailsGrid: some View {
         let rows: [(String, String)] = [
             ("Make", car.make), ("Model", car.model), ("Trim", car.trim), ("Engine", car.engine), ("Fuel", car.fuelType),
-            ("VIN", car.vin.hasPrefix("DEMO") ? "" : car.vin), ("Plate", car.plate),
+            ("VIN", car.vin.hasPrefix("DEMO") ? "" : car.vin), ("Plate", car.plate), ("Type", car.vehicleType),
         ].filter { !$0.1.isEmpty }
-        if !rows.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text("Vehicle details").font(.rounded(16, .bold))
-                    Spacer()
-                    Button { sheet = .edit } label: { Image(systemName: "pencil") }
-                }
-                LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], spacing: 12) {
-                    ForEach(rows.indices, id: \.self) { i in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(rows[i].0).font(.rounded(10)).foregroundStyle(.secondary)
-                            Text(rows[i].1).font(.rounded(13, .semibold)).lineLimit(2).textSelection(.enabled)
-                        }
-                    }
+        return LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], spacing: 10) {
+            ForEach(rows.indices, id: \.self) { i in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(rows[i].0).font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text(rows[i].1).font(.system(size: 15, weight: .semibold)).lineLimit(2).textSelection(.enabled)
                 }
             }
-            .card()
         }
     }
 }

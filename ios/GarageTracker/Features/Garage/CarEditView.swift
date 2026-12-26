@@ -52,97 +52,132 @@ struct CarEditView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    HStack {
-                        TextField("17-character VIN", text: $vin)
-                            .textInputAutocapitalization(.characters)
-                            .autocorrectionDisabled()
-                            .font(.body.monospaced())
-                        if VINScannerView.isAvailable {
-                            Button {
-                                scanning = true
-                            } label: {
-                                Image(systemName: "barcode.viewfinder")
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    photoBanner
+
+                    group {
+                        field("Nickname", prompt: "Optional, like The Truck", text: $name, symbol: "pencil")
+                        HStack(spacing: 8) {
+                            field("Year", text: $year, keyboard: .numberPad)
+                            field("Make", text: $make)
+                            field("Model", text: $model)
+                        }
+                        field("Trim", prompt: "Optional", text: $trim)
+                        HStack(spacing: 8) {
+                            field("License plate", prompt: "Optional", text: $plate)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Type").font(.system(size: 12)).foregroundStyle(.secondary)
+                                Menu {
+                                    ForEach(types + (types.contains(vehicleType) || vehicleType.isEmpty ? [] : [vehicleType]), id: \.self) { t in
+                                        Button(t) { vehicleType = t }
+                                    }
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "car.side.fill").font(.system(size: 12))
+                                        Text(vehicleType.isEmpty ? "Choose" : vehicleType).font(.system(size: 16))
+                                        Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .semibold))
+                                        Spacer(minLength: 0)
+                                    }
+                                    .foregroundStyle(.primary)
+                                }
                             }
-                            .accessibilityLabel("Scan the VIN")
+                            .padding(.horizontal, 12).padding(.vertical, 9)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        }
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("VIN").font(.system(size: 12)).foregroundStyle(.secondary)
+                                TextField("17-character VIN", text: $vin)
+                                    .textInputAutocapitalization(.characters)
+                                    .autocorrectionDisabled()
+                                    .font(.system(size: 16).monospaced())
+                            }
+                            if VINScannerView.isAvailable {
+                                Button { scanning = true } label: {
+                                    Label("Scan VIN", systemImage: "barcode.viewfinder").font(.system(size: 15, weight: .semibold))
+                                }
+                                .foregroundStyle(.primary)
+                            }
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 9)
+                        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        HStack(spacing: 8) {
+                            Button { Task { await lookUp() } } label: {
+                                HStack(spacing: 4) {
+                                    if lookingUp { ProgressView().controlSize(.mini) } else { Image(systemName: "magnifyingglass") }
+                                    Text("Look up VIN")
+                                }
+                                .font(.system(size: 13, weight: .medium))
+                                .padding(.horizontal, 10).frame(height: 28)
+                                .background(Color.primary.opacity(0.08), in: Capsule())
+                            }
+                            .disabled(!VINDecoder.isValid(vin) || lookingUp)
+                            if let message {
+                                Text(message).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(2)
+                            }
                         }
                     }
-                    Button {
-                        Task { await lookUp() }
-                    } label: {
+
+                    if app.hasFamily {
+                        group {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Whose is it?").font(.system(size: 17, weight: .semibold))
+                                Text("It shows up with them on the family map.").font(.system(size: 13)).foregroundStyle(.secondary)
+                            }
+                            WhosePicker(userId: $personUserId, name: $personName, columns: 4)
+                        }
+                    }
+
+                    group {
+                        Text("Card color").font(.system(size: 17, weight: .semibold))
+                        CardColorPicker(choice: $cardColor, kind: "car")
+                    }
+
+                    VStack(spacing: 0) {
                         HStack {
-                            Text("Look up this VIN")
+                            Text("Odometer").font(.system(size: 16))
                             Spacer()
-                            if lookingUp { ProgressView() }
+                            HStack(spacing: 6) {
+                                TextField("0", text: $odometer)
+                                    .keyboardType(.decimalPad)
+                                    .multilineTextAlignment(.trailing)
+                                    .frame(maxWidth: 110)
+                                Text(Units.distanceUnit).foregroundStyle(.secondary)
+                                Image(systemName: "gauge.with.dots.needle.33percent").foregroundStyle(.secondary)
+                            }
+                            .font(.system(size: 16))
+                            .padding(.horizontal, 10).frame(height: 36)
+                            .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                         }
-                    }
-                    .disabled(!VINDecoder.isValid(vin) || lookingUp)
-                    if let message {
-                        Text(message).font(.footnote).foregroundStyle(.secondary)
-                    }
-                } header: {
-                    Text("VIN")
-                } footer: {
-                    Text("It's on the driver's side of the dashboard (look through the windshield), the driver's door frame, your registration, or insurance card.")
-                }
-
-                Section("Vehicle") {
-                    LabeledField("Nickname", prompt: "Optional, like The Truck", text: $name)
-                    LabeledField("Year", text: $year, keyboard: .numberPad)
-                    LabeledField("Make", text: $make)
-                    LabeledField("Model", text: $model)
-                    LabeledField("Trim", prompt: "Optional", text: $trim)
-                    LabeledField("License plate", prompt: "Optional", text: $plate)
-                    Picker("Type", selection: $vehicleType) {
-                        ForEach(types + (types.contains(vehicleType) || vehicleType.isEmpty ? [] : [vehicleType]), id: \.self) { Text($0).tag($0) }
-                    }
-                }
-
-                if app.hasFamily {
-                    Section {
-                        WhosePicker(userId: $personUserId, name: $personName)
-                            .padding(.vertical, 6)
-                    } header: {
-                        Text("Whose is it?")
-                    } footer: {
-                        Text("It shows up with them on the family map, and their map look can use its photo or make.")
-                    }
-                }
-
-                Section {
-                    PhotosPicker(selection: $pickedPhoto, matching: .images) {
-                        if let photo, let image = UIImage(data: photo) {
-                            Color.clear
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 131)
-                                .overlay { Image(uiImage: image).resizable().scaledToFill() }
-                                .clipShape(RoundedRectangle(cornerRadius: 12))
-                        } else {
-                            Label("Choose a photo", systemImage: "photo")
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        Divider().padding(.leading, 14)
+                        HStack {
+                            Text("Oil change interval").font(.system(size: 16))
+                            Spacer()
+                            HStack(spacing: 4) {
+                                Text("Every").foregroundStyle(.secondary)
+                                TextField("5,000", text: $oilInterval)
+                                    .keyboardType(.numberPad)
+                                    .multilineTextAlignment(.trailing)
+                                    .frame(maxWidth: 70)
+                                Text(Units.distanceUnit).foregroundStyle(.secondary)
+                            }
+                            .font(.system(size: 16))
                         }
+                        .padding(.horizontal, 14).padding(.vertical, 12)
                     }
-                    if photo != nil {
-                        Button("Remove photo", role: .destructive) { photo = nil }
-                    }
-                    // Same colors as the insurance cards; used when there's no photo.
-                    CardColorPicker(choice: $cardColor, kind: "car")
-                        .padding(.vertical, 6)
-                } header: {
-                    Text("Photo and color")
-                } footer: {
-                    Text("The color shows on the vehicle's card when there's no photo.")
+                    .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+                    Label("A connected OBD2 dongle keeps the mileage up to date automatically.", systemImage: "checkmark")
+                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
                 }
-
-                Section {
-                    LabeledField("Odometer (\(Units.distanceUnit))", text: $odometer, keyboard: .decimalPad)
-                    LabeledField("Oil change every (\(Units.distanceUnit))", text: $oilInterval, keyboard: .numberPad)
-                } header: {
-                    Text("Mileage")
-                } footer: {
-                    Text("A connected OBD2 dongle keeps the odometer up to date if your car reports it; otherwise your recorded drives are added.")
-                }
+                .padding(.horizontal, 14)
+                .padding(.bottom, 30)
             }
+            .background(Color.hubBackground)
             .navigationTitle(car == nil ? "Add vehicle" : "Edit vehicle")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -169,6 +204,64 @@ struct CarEditView: View {
                 .ignoresSafeArea()
             }
         }
+    }
+
+    /// The photo across the top, with buttons to change or remove it.
+    private var photoBanner: some View {
+        VStack(spacing: 6) {
+            Color.clear.frame(height: 150).frame(maxWidth: .infinity)
+                .overlay {
+                    if let photo, let image = UIImage(data: photo) {
+                        Image(uiImage: image).resizable().scaledToFill()
+                    } else {
+                        LinearGradient(colors: [Color.brand.opacity(0.8), Color.navy], startPoint: .topLeading, endPoint: .bottomTrailing)
+                            .overlay(VehicleGlyph(type: vehicleType).frame(width: 140, height: 80).foregroundStyle(.white.opacity(0.85)).offset(y: -14))
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(alignment: .bottom) {
+                    HStack(spacing: 8) {
+                        PhotosPicker(selection: $pickedPhoto, matching: .images) {
+                            Label(photo == nil ? "Add photo" : "Change photo", systemImage: "camera.fill")
+                        }
+                        if photo != nil {
+                            Button { photo = nil } label: { Label("Remove", systemImage: "trash") }
+                        }
+                    }
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .labelStyle(.titleAndIcon)
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 2)
+                    .background(Color.clear)
+                    .padding(10)
+                    .environment(\.colorScheme, .dark)
+                    .modifier(GlassPills())
+                }
+            Text("The photo shows on the family map and in your garage.")
+                .font(.system(size: 12)).foregroundStyle(.secondary)
+        }
+    }
+
+    private func group<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) { content() }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+    }
+
+    private func field(_ label: String, prompt: String = "", text: Binding<String>, keyboard: UIKeyboardType = .default, symbol: String? = nil) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label).font(.system(size: 12)).foregroundStyle(.secondary)
+                TextField(prompt, text: text).font(.system(size: 16)).keyboardType(keyboard)
+            }
+            if let symbol { Image(systemName: symbol).font(.system(size: 13)).foregroundStyle(.secondary) }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func load() {
@@ -322,5 +415,16 @@ struct VINScannerView: UIViewControllerRepresentable {
                 }
             }
         }
+    }
+}
+
+
+/// Each button inside gets its own glass pill (for buttons over a photo).
+private struct GlassPills: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, 14).frame(height: 36)
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay(Capsule().stroke(.white.opacity(0.25), lineWidth: 1))
     }
 }

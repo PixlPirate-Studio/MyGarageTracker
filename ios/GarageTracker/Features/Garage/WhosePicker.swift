@@ -8,10 +8,11 @@ struct WhosePicker: View {
     @Binding var name: String
     /// Light text on the dark add-a-vehicle screens.
     var onDark = false
+    var columns = 3
     @State private var members: [FamilyMember] = []
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 14) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns), spacing: 12) {
             ForEach(members) { member in
                 choice(selected: userId == member.userId, title: member.isYou ? "Me" : member.name.split(separator: " ").first.map(String.init) ?? member.name) {
                     userId = member.userId
