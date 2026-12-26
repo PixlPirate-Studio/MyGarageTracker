@@ -269,17 +269,6 @@ struct DrivingInsightsView: View {
                 lastDriveCard(last)
             }
         }
-        if isMe {
-            NavigationLink {
-                MyTripsView()
-            } label: {
-                Label("Mileage log and my trips", systemImage: "road.lanes")
-                    .font(.rounded(13, .semibold))
-                    .foregroundStyle(Color.brand)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
-            }
-        }
     }
 
     private var scoreCard: some View {
