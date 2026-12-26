@@ -29,6 +29,9 @@ struct DrivingInsightsView: View {
     /// A day picked on the trend chart (nil: the whole week).
     @State private var selectedDay: Date?
     @State private var grow = 1.0
+    /// A range picked on the calendar (nil: a whole week).
+    @State private var customRange: DateInterval?
+    @State private var calendarOpen = false
 
     /// Whose insights to show first (nil: yours).
     init(personId: Int? = nil) {
@@ -43,6 +46,7 @@ struct DrivingInsightsView: View {
     private var firstName: String { person.map { $0.asDriver.firstName } ?? "You" }
 
     private var week: DateInterval {
+        if let customRange { return customRange }
         let calendar = Calendar(identifier: .iso8601)
         let day = Date().addingTimeInterval(Double(-weeksAgo) * 7 * 86_400)
         return calendar.dateInterval(of: .weekOfYear, for: day) ?? DateInterval(start: day, duration: 7 * 86_400)
@@ -56,7 +60,11 @@ struct DrivingInsightsView: View {
         return drives.filter { Calendar.current.isDate($0.start, inSameDayAs: selectedDay) }
     }
 
-    private var periodWord: String { selectedDay != nil ? "that day" : weeksAgo == 0 ? "this week" : "that week" }
+    private var periodWord: String {
+        if selectedDay != nil { return "that day" }
+        if customRange != nil { return "in these days" }
+        return weeksAgo == 0 ? "this week" : "that week"
+    }
 
     var body: some View {
         ScrollView {
@@ -64,7 +72,7 @@ struct DrivingInsightsView: View {
                 header
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Driving Insights").font(.rounded(28, .bold))
-                    Text(selectedDay.map { "\(firstName) • \($0.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))" } ?? "\(firstName) • \(weekName) (\(weekRange))")
+                    Text(selectedDay.map { "\(firstName) • \($0.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))" } ?? "\(firstName) • \(periodTitle)")
                         .font(.rounded(14)).foregroundStyle(.secondary)
                         .contentTransition(.opacity)
                 }
@@ -87,8 +95,9 @@ struct DrivingInsightsView: View {
         .toolbar(isPushed ? .visible : .hidden, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
         .task { people = (try? await app.members()) ?? [] }
-        .task(id: "\(weeksAgo)-\(personId ?? -1)-\(trips.count)") { await load() }
+        .task(id: "\(weeksAgo)-\(personId ?? -1)-\(trips.count)-\(customRange?.start.timeIntervalSince1970 ?? 0)-\(customRange?.end.timeIntervalSince1970 ?? 0)") { await load() }
         .onChange(of: weeksAgo) { selectedDay = nil }
+        .onChange(of: customRange) { selectedDay = nil }
         .onChange(of: personId) { selectedDay = nil }
         .sheet(item: $explaining) { kind in
             DriveEventExplainer(kind: kind, count: totals.count(kind), period: periodWord)
@@ -139,19 +148,21 @@ struct DrivingInsightsView: View {
             }
             Spacer()
             circleButton("bell", label: "Notifications") { notificationsOpen = true }
-            Menu {
-                ForEach(0..<6) { n in
-                    Button(n == 0 ? "This week" : n == 1 ? "Last week" : range(for: n)) { weeksAgo = n }
+            circleButton("calendar.badge.clock", label: "Pick days") { calendarOpen = true }
+                .popover(isPresented: $calendarOpen, arrowEdge: .top) {
+                    InsightsCalendar(
+                        driveDays: driveDays,
+                        fullHistory: app.isConnected,
+                        current: week,
+                        onApply: { range, weeks in
+                            customRange = range
+                            if let weeks { weeksAgo = weeks }
+                            calendarOpen = false
+                        },
+                        onCancel: { calendarOpen = false }
+                    )
+                    .presentationCompactAdaptation(.popover)
                 }
-            } label: {
-                Image(systemName: "calendar.badge.clock")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.primary)
-                    .frame(width: 41, height: 41)
-                    .background(Color.card, in: Circle())
-                    .shadow(color: .black.opacity(0.1), radius: 6, y: 2)
-            }
-            .accessibilityLabel("Pick a week")
         }
         .padding(.top, 6)
     }
@@ -178,6 +189,22 @@ struct DrivingInsightsView: View {
         if isMe || activeNow { return "Active now" }
         if let seen = livePerson?.timestamp { return "Seen \(Format.ago(seen))" }
         return "In your family"
+    }
+
+    private var periodTitle: String {
+        guard let customRange else { return "\(weekName) (\(weekRange))" }
+        let end = customRange.end.addingTimeInterval(-1)
+        let days = (Calendar.current.dateComponents([.day], from: customRange.start, to: customRange.end).day ?? 0)
+        if days <= 1 { return customRange.start.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()) }
+        return "\(customRange.start.formatted(.dateTime.month(.abbreviated).day()))–\(end.formatted(.dateTime.month(.abbreviated).day())) (\(days) days)"
+    }
+
+    /// Days with drives, for the dots on the calendar.
+    private var driveDays: Set<Date> {
+        let cal = Calendar.current
+        var days = Set(drives.map { cal.startOfDay(for: $0.start) })
+        if isMe { for t in trips where t.end != nil { days.insert(cal.startOfDay(for: t.start)) } }
+        return days
     }
 
     private var weekName: String { weeksAgo == 0 ? "This Week" : weeksAgo == 1 ? "Last Week" : "Week of" }
@@ -256,7 +283,7 @@ struct DrivingInsightsView: View {
                     HStack(alignment: .firstTextBaseline) {
                         Text("Drives • \(selectedDay.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))").font(.rounded(16, .bold))
                         Spacer()
-                        Button("Whole week") { pick(nil) }.font(.rounded(12, .semibold)).foregroundStyle(Color.brand)
+                        Button(customRange == nil ? "Whole week" : "All days") { pick(nil) }.font(.rounded(12, .semibold)).foregroundStyle(Color.brand)
                     }
                     if shownDrives.isEmpty {
                         Text("No drives this day.").font(.rounded(13)).foregroundStyle(.secondary).padding(.vertical, 8)
@@ -347,16 +374,19 @@ struct DrivingInsightsView: View {
     // MARK: - Weekly trend
 
     private var days: [Date] {
-        (0..<7).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: week.start) }
+        let count = max(1, Calendar.current.dateComponents([.day], from: week.start, to: week.end).day ?? 7)
+        return (0..<count).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: week.start) }
     }
 
     private var trendChart: some View {
         let counts = days.map { day in drives.filter { Calendar.current.isDate($0.start, inSameDayAs: day) }.count }
         let top = max(counts.max() ?? 1, 1)
         return VStack(alignment: .leading, spacing: 4) {
-            Text("Weekly Driving Trend").font(.rounded(16, .bold))
-            Text(selectedDay == nil ? "Trips per day • tap a day to see its drives" : "Tap the day again for the whole week")
+            Text(customRange == nil ? "Weekly Driving Trend" : "Driving Trend").font(.rounded(16, .bold))
+            Text(selectedDay == nil ? "Trips per day • tap a day to see its drives" : customRange == nil ? "Tap the day again for the whole week" : "Tap the day again for all the days")
                 .font(.rounded(12)).foregroundStyle(.secondary)
+            ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .bottom, spacing: 6) {
                 ForEach(Array(days.enumerated()), id: \.offset) { i, day in
                     let today = Calendar.current.isDateInToday(day)
@@ -372,21 +402,28 @@ struct DrivingInsightsView: View {
                         Text("\(counts[i])").font(.rounded(13, .semibold))
                         RoundedRectangle(cornerRadius: 9, style: .continuous)
                             .fill(picked ? Color.navy : dim ? Color.brand.opacity(0.3) : today ? Color.brandDeep : Color.brand.opacity(0.75))
-                            .frame(width: 34, height: max(8, CGFloat(counts[i]) / CGFloat(top) * 96 * (picked || selectedDay == nil ? grow : 1)))
+                            .frame(width: days.count > 7 ? 26 : 34, height: max(8, CGFloat(counts[i]) / CGFloat(top) * 96 * (picked || selectedDay == nil ? grow : 1)))
                         Text(day.formatted(.dateTime.weekday(.abbreviated))).font(.rounded(12, today || picked ? .bold : .regular))
                         Text(day.formatted(.dateTime.month(.abbreviated).day())).font(.rounded(9)).foregroundStyle(.secondary)
                     }
                     .foregroundStyle(.primary)
-                    .frame(maxWidth: .infinity)
+                    .frame(width: days.count > 7 ? 44 : nil)
+                    .frame(maxWidth: days.count > 7 ? nil : .infinity)
                     .padding(.vertical, 6)
                     .background(picked ? Color.brand.opacity(0.14) : today ? Color.chip : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(picked ? Color.brand.opacity(0.5) : .clear, lineWidth: 1.5))
                     .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .id(i)
                 }
             }
             .frame(height: 210, alignment: .bottom)
+            .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in days.count > 7 ? max(width, CGFloat(days.count) * 50) : width }
+            }
+            .scrollDisabled(days.count <= 7)
+            .onAppear { if days.count > 7 { proxy.scrollTo(days.count - 1, anchor: .trailing) } }
+            }
             .padding(.top, 8)
         }
         .padding(.top, 6)
@@ -565,6 +602,13 @@ struct DrivingInsightsView: View {
         drives = found
 
         // Someone else with only weekly totals.
+        if customRange != nil {
+            // Compare with the same number of days just before.
+            let span = week.duration
+            let before = DateInterval(start: week.start.addingTimeInterval(-span), duration: span)
+            previousScore = isMe ? InsightTotals(drives: trips.filter { $0.end != nil && before.contains($0.start) }.map(InsightDrive.init)).score : nil
+            return
+        }
         let thisWeek = await app.familyWeek(weeksAgo: weeksAgo)
         if found.isEmpty, let p = thisWeek?.people.first(where: { $0.userId == who?.userId }) {
             totalsOnly = InsightTotals(person: p)
@@ -757,5 +801,204 @@ struct InsightRouteMap: View {
             .frame(width: 23, height: 23)
             .background(Color.brandDeep, in: Circle())
             .overlay(Circle().stroke(.white, lineWidth: 2))
+    }
+}
+
+
+/// Driving Insights opened over the map, with a close button.
+struct InsightsSheet: View {
+    let personId: Int?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            DrivingInsightsView(personId: personId)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button { dismiss() } label: { Image(systemName: "xmark") }
+                            .accessibilityLabel("Close")
+                    }
+                }
+        }
+    }
+}
+
+/// Pick the days for Driving Insights: a month you can page through with a
+/// dot on each day with drives, quick ranges, and any start and end day.
+struct InsightsCalendar: View {
+    let driveDays: Set<Date>
+    /// Connected to your own server: every day can be picked.
+    let fullHistory: Bool
+    let current: DateInterval
+    /// The range picked, and the week (weeks ago) when a whole week was picked.
+    let onApply: (DateInterval?, Int?) -> Void
+    let onCancel: () -> Void
+
+    @State private var month = Date()
+    @State private var start: Date?
+    @State private var end: Date?
+    @State private var preset: String?
+
+    private var cal: Calendar { Calendar.current }
+    private var today: Date { cal.startOfDay(for: Date()) }
+    private var earliest: Date { cal.date(byAdding: .day, value: -29, to: today) ?? today }
+
+    private func allowed(_ day: Date) -> Bool {
+        day <= today && (fullHistory || day >= earliest)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Button { page(-1) } label: { Image(systemName: "chevron.left").frame(width: 30, height: 30) }
+                Spacer()
+                Text(month.formatted(.dateTime.month(.wide).year())).font(.system(size: 18, weight: .semibold))
+                Spacer()
+                Button { page(1) } label: { Image(systemName: "chevron.right").frame(width: 30, height: 30) }
+                    .disabled(cal.isDate(month, equalTo: Date(), toGranularity: .month))
+            }
+            .foregroundStyle(.primary)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    chip("This Week") { pickWeek() }
+                    chip("Last 7 Days") { pickLast(7) }
+                    chip("Last 30 Days") { pickLast(30) }
+                }
+            }
+            Divider()
+            grid
+            Divider()
+            if !fullHistory {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "info.circle").foregroundStyle(.secondary)
+                    Text("Showing the past 30 days of driving kept on this phone. Connect your own GarageTracker server to keep and see your full driving history.")
+                        .font(.system(size: 13)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(10)
+                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            HStack {
+                Button("Cancel", action: onCancel).font(.system(size: 17)).foregroundStyle(.primary)
+                Spacer()
+                Button(action: apply) {
+                    Text("Apply Range").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 22).frame(height: 44)
+                        .background(start == nil ? Color.brand.opacity(0.4) : Color.brand, in: Capsule())
+                }
+                .disabled(start == nil)
+            }
+        }
+        .padding(16)
+        .frame(width: 340)
+        .onAppear {
+            start = cal.startOfDay(for: current.start)
+            end = cal.startOfDay(for: current.end.addingTimeInterval(-1))
+            month = cal.date(from: cal.dateComponents([.year, .month], from: Date())) ?? Date()
+        }
+    }
+
+    private var grid: some View {
+        let first = cal.date(from: cal.dateComponents([.year, .month], from: month)) ?? month
+        let lead = (cal.component(.weekday, from: first) - cal.firstWeekday + 7) % 7
+        let gridStart = cal.date(byAdding: .day, value: -lead, to: first) ?? first
+        let cells = (0..<42).compactMap { cal.date(byAdding: .day, value: $0, to: gridStart) }
+        let rows = cells.chunked(7).filter { row in row.contains { cal.isDate($0, equalTo: month, toGranularity: .month) } }
+        return VStack(spacing: 4) {
+            HStack(spacing: 0) {
+                ForEach(Array(cal.veryShortWeekdaySymbols.rotated(cal.firstWeekday - 1).enumerated()), id: \.offset) { _, d in
+                    Text(d).font(.system(size: 13)).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                }
+            }
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                HStack(spacing: 0) {
+                    ForEach(row, id: \.self) { day in cell(day) }
+                }
+            }
+        }
+    }
+
+    private func cell(_ day: Date) -> some View {
+        let inMonth = cal.isDate(day, equalTo: month, toGranularity: .month)
+        let ok = allowed(day)
+        let lo = start.map { min($0, end ?? $0) }
+        let hi = start.map { max($0, end ?? $0) }
+        let inRange = lo.map { day >= $0 && day <= (hi ?? $0) } ?? false
+        let isEdge = (lo.map { cal.isDate($0, inSameDayAs: day) } ?? false) || (hi.map { cal.isDate($0, inSameDayAs: day) } ?? false)
+        return Button { tap(day) } label: {
+            VStack(spacing: 2) {
+                Text(day.formatted(.dateTime.day()))
+                    .font(.system(size: 17, weight: isEdge ? .bold : .regular))
+                    .foregroundStyle(isEdge ? Color.white : !inMonth || !ok ? Color.secondary.opacity(0.5) : .primary)
+                    .frame(width: 36, height: 36)
+                    .background(isEdge ? Color.brand : .clear, in: Circle())
+                Circle().fill(driveDays.contains(day) && ok ? Color.brand : .clear).frame(width: 5, height: 5)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 2)
+            .background(inRange && !isEdge ? Color.brand.opacity(0.14) : .clear)
+        }
+        .buttonStyle(.plain)
+        .disabled(!ok)
+    }
+
+    private func chip(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.system(size: 14, weight: preset == title ? .semibold : .regular))
+                .foregroundStyle(preset == title ? Color.white : .primary)
+                .padding(.horizontal, 12).frame(height: 30)
+                .background(preset == title ? Color.brand : Color.brand.opacity(0.12), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(preset == title ? .isSelected : [])
+    }
+
+    private func tap(_ day: Date) {
+        preset = nil
+        if start == nil || end != nil && !cal.isDate(start!, inSameDayAs: end!) {
+            start = day; end = day
+        } else if let s = start, cal.isDate(s, inSameDayAs: end ?? s) {
+            end = day
+        } else {
+            start = day; end = day
+        }
+    }
+
+    private func page(_ by: Int) {
+        if let next = cal.date(byAdding: .month, value: by, to: month) { month = next }
+    }
+
+    private func pickWeek() {
+        preset = "This Week"
+        let w = Calendar(identifier: .iso8601).dateInterval(of: .weekOfYear, for: Date())
+        start = w.map { cal.startOfDay(for: $0.start) }
+        end = w.map { cal.startOfDay(for: $0.end.addingTimeInterval(-1)) }
+    }
+
+    private func pickLast(_ n: Int) {
+        preset = n == 7 ? "Last 7 Days" : "Last 30 Days"
+        start = cal.date(byAdding: .day, value: -(n - 1), to: today)
+        end = today
+    }
+
+    private func apply() {
+        guard let s = start else { return }
+        if preset == "This Week" { onApply(nil, 0); return }
+        let lo = min(s, end ?? s), hi = max(s, end ?? s)
+        let stop = cal.date(byAdding: .day, value: 1, to: hi) ?? hi
+        onApply(DateInterval(start: lo, end: stop), nil)
+    }
+}
+
+private extension Array {
+    func chunked(_ size: Int) -> [[Element]] {
+        stride(from: 0, to: count, by: size).map { Array(self[$0..<Swift.min($0 + size, count)]) }
+    }
+
+    func rotated(_ by: Int) -> [Element] {
+        guard !isEmpty else { return self }
+        let k = ((by % count) + count) % count
+        return Array(self[k...] + self[..<k])
     }
 }

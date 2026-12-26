@@ -404,7 +404,7 @@ struct HubPanel<Accessory: View>: View {
                 }
             }
             .sheet(item: $drivingFor) { driver in
-                NavigationStack { PersonDrivingView(driver: driver) }
+                InsightsSheet(personId: driver.userId)
             }
             .overlay(alignment: .top) {
                 // Sits just above the panel and rides up and down with it.

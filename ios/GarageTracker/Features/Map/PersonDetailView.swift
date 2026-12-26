@@ -44,7 +44,7 @@ struct PersonDetailView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .navigationDestination(isPresented: $showDriving) {
-                PersonDrivingView(driver: person.driver)
+                DrivingInsightsView(personId: person.driver.userId)
             }
             .sheet(item: $noShow) { rule in
                 NavigationStack {

@@ -43,7 +43,7 @@ struct PersonPanelContent: View {
             }
         }
         .sheet(isPresented: $showDriving) {
-            NavigationStack { PersonDrivingView(driver: person.driver) }
+            InsightsSheet(personId: person.driver.userId)
         }
         .task(id: person.driver.userId) {
             loaded = false
