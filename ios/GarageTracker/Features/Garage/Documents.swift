@@ -81,15 +81,20 @@ struct CardColorPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Card color").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 8), spacing: 10) {
+            Text("Card color").font(.system(size: 16, weight: .medium))
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 8), spacing: 10) {
                 ForEach(CardPalette.swatches) { swatch in
                     let picked = choice == swatch.id || (choice.isEmpty && swatch.id == CardPalette.standard(kind))
                     Button { choice = swatch.id } label: {
                         Circle()
                             .fill(LinearGradient(colors: [swatch.top, swatch.bottom], startPoint: .topLeading, endPoint: .bottomTrailing))
-                            .frame(height: 28)
-                            .overlay(Circle().stroke(Color.primary, lineWidth: picked ? 3 : 0).padding(-4))
+                            .frame(height: 30)
+                            .overlay {
+                                if picked {
+                                    Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+                                }
+                            }
+                            .overlay(Circle().stroke(Color.primary, lineWidth: picked ? 2 : 0).padding(-3))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(swatch.id.capitalized)
@@ -100,7 +105,7 @@ struct CardColorPicker: View {
                 custom = new
                 choice = new.hexString
             }), supportsOpacity: false) {
-                Label("Any color", systemImage: "paintpalette.fill").font(.rounded(13, .semibold))
+                Label("Custom color", systemImage: "paintpalette.fill").font(.system(size: 15, weight: .medium))
             }
         }
         .onAppear { if choice.hasPrefix("#"), let c = Color(hex: choice) { custom = c } }
@@ -117,40 +122,143 @@ extension Color {
     }
 }
 
-/// The card-style look of one document.
+/// The card-style look of one document: a compact card for the vehicle
+/// page, and a full "digital pass" for the documents pages.
 struct DocumentCard: View {
     let document: CarDocument
     var compact = false
+    /// The vehicle, for a preview that isn't saved yet.
+    var vehicle: Car? = nil
 
     private var colors: [Color] { CardPalette.colors(document.color, kind: document.kind) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 6 : 12) {
+        if compact { compactCard } else { pass }
+    }
+
+    // MARK: Pass
+
+    private var kindLine: String {
+        switch document.kind {
+        case "registration": return "Vehicle registration"
+        case "insurance": return "Auto insurance"
+        case "inspection": return "Inspection"
+        case "warranty": return "Warranty"
+        case "roadside": return "Roadside assistance"
+        default: return "Document"
+        }
+    }
+
+    private var statusText: String {
+        guard let days = document.daysLeft else { return "Active" }
+        if days < 0 { return "Expired \(-days) days ago" }
+        if days == 0 { return "Runs out today" }
+        return "Active • \(days) \(days == 1 ? "day" : "days") left"
+    }
+
+    private var pass: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: CarDocument.symbol(document.kind))
+                    .font(.system(size: 12, weight: .semibold))
+                    .frame(width: 26, height: 26)
+                    .background(.white.opacity(0.2), in: Circle())
+                Text(([document.provider.isEmpty ? nil : document.provider, kindLine].compactMap { $0 }).joined(separator: " • ").uppercased())
+                    .font(.system(size: 12, weight: .medium)).tracking(0.5).opacity(0.85).lineLimit(1)
+                Spacer(minLength: 4)
+                GTIcon(name: "doc-\(document.kind)", symbol: CarDocument.symbol(document.kind), size: 20, template: true).opacity(0.85)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(document.number.isEmpty ? (document.provider.isEmpty ? document.title : document.provider) : document.number)
+                    .font(.system(size: 34, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
+                    .textSelection(.enabled)
+                if !document.provider.isEmpty && !document.number.isEmpty {
+                    Text(document.provider).font(.system(size: 16)).opacity(0.9).lineLimit(1)
+                }
+            }
+            Rectangle().fill(.white.opacity(0.25)).frame(height: 1)
+            Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 10) {
+                GridRow {
+                    field("VEHICLE", (vehicle ?? document.car).map { car in [car.subtitle, "(\(car.title))"].compactMap { $0 }.joined(separator: " ") } ?? "-")
+                    if let cost = document.cost { field("COST", Units.money(cost)) } else { Color.clear.frame(height: 1) }
+                }
+                GridRow {
+                    field("VALIDITY", validity)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("STATUS").font(.system(size: 10, weight: .medium)).opacity(0.7)
+                        HStack(spacing: 5) {
+                            Circle().fill(statusColor).frame(width: 7, height: 7)
+                            Text(statusText).font(.system(size: 14, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+                        }
+                        if let used = document.used {
+                            GeometryReader { geo in
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(.white.opacity(0.25))
+                                    Capsule().fill(statusColor == .green ? Color(red: 0.45, green: 0.95, blue: 0.6) : statusColor).frame(width: max(5, geo.size.width * (1 - used)))
+                                }
+                            }
+                            .frame(height: 5)
+                        }
+                    }
+                }
+            }
+            Rectangle().fill(.white.opacity(0.2)).frame(height: 1)
+            HStack {
+                Barcode(seed: document.id.uuidString).frame(width: 120, height: 16).opacity(0.6)
+                Spacer()
+                Text("DIGITAL PASS • GARAGE ID: \(String(document.id.uuidString.filter(\.isNumber).prefix(5)))")
+                    .font(.system(size: 10, weight: .medium)).opacity(0.6)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background {
+            ZStack {
+                LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+                PassWaves().opacity(0.12)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(.white.opacity(0.25), lineWidth: 1))
+        .shadow(color: colors[0].opacity(0.35), radius: 10, y: 5)
+    }
+
+    private var statusColor: Color {
+        guard let days = document.daysLeft else { return .green }
+        return days < 0 ? .red : days <= 30 ? .orange : .green
+    }
+
+    private var validity: String {
+        let f = Date.FormatStyle.dateTime.month(.abbreviated).day(.twoDigits).year()
+        switch (document.startDate, document.endDate) {
+        case let (s?, e?): return "\(s.formatted(f)) – \(e.formatted(f))"
+        case let (nil, e?): return "Until \(e.formatted(f))"
+        case let (s?, nil): return "From \(s.formatted(f))"
+        default: return "-"
+        }
+    }
+
+    private func field(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.system(size: 10, weight: .medium)).opacity(0.7)
+            Text(value).font(.system(size: 14, weight: .medium)).lineLimit(2).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: Compact
+
+    private var compactCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(document.title.uppercased()).font(.rounded(9, .bold)).tracking(1).opacity(0.8)
                     Text(document.provider.isEmpty ? document.title : document.provider)
-                        .font(.rounded(compact ? 17 : 22, .bold)).lineLimit(1)
+                        .font(.rounded(17, .bold)).lineLimit(1)
                 }
                 Spacer()
                 GTIcon(name: "doc-\(document.kind)", symbol: CarDocument.symbol(document.kind), size: 22, template: true).opacity(0.9)
-            }
-            if !compact {
-                HStack(alignment: .top, spacing: 18) {
-                    if !document.number.isEmpty {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("NUMBER").font(.rounded(8, .bold)).tracking(1).opacity(0.75)
-                            Text(document.number).font(.system(.body, design: .monospaced).weight(.semibold)).textSelection(.enabled)
-                        }
-                    }
-                    if let car = document.car {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("VEHICLE").font(.rounded(8, .bold)).tracking(1).opacity(0.75)
-                            Text(car.title).font(.rounded(12, .semibold)).lineLimit(1)
-                        }
-                    }
-                }
-                Spacer(minLength: 8)
             }
             HStack {
                 if let start = document.startDate, let end = document.endDate {
@@ -179,58 +287,155 @@ struct DocumentCard: View {
             }
         }
         .foregroundStyle(.white)
-        .padding(compact ? 14 : 18)
-        .frame(maxWidth: .infinity, minHeight: compact ? 0 : 190, alignment: .topLeading)
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .shadow(color: colors[0].opacity(0.35), radius: 10, y: 5)
     }
 }
 
-/// All of a vehicle's documents, newest of each kind first.
+/// Thin wavy lines, like the security print on an ID card.
+private struct PassWaves: View {
+    var body: some View {
+        Canvas { ctx, size in
+            for i in 0..<14 {
+                var p = Path()
+                let y0 = CGFloat(i) * size.height / 10 - 20
+                p.move(to: CGPoint(x: 0, y: y0))
+                var x: CGFloat = 0
+                while x <= size.width {
+                    p.addLine(to: CGPoint(x: x, y: y0 + sin(x / 38 + CGFloat(i)) * 9 + x * 0.12))
+                    x += 6
+                }
+                ctx.stroke(p, with: .color(.white), lineWidth: 0.7)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// A decorative barcode made from an ID, so each card's looks different.
+private struct Barcode: View {
+    let seed: String
+
+    var body: some View {
+        Canvas { ctx, size in
+            let bytes = Array(seed.utf8)
+            var x: CGFloat = 0
+            var i = 0
+            while x < size.width {
+                let w = CGFloat(1 + Int(bytes[i % bytes.count]) % 3)
+                if i % 2 == 0 { ctx.fill(Path(CGRect(x: x, y: 0, width: w, height: size.height)), with: .color(.white)) }
+                x += w + 1
+                i += 1
+            }
+        }
+    }
+}
+
+/// All of a vehicle's documents, newest of each kind first, and buttons to add more.
 struct DocumentsView: View {
     @Bindable var car: Car
     @State private var adding: String?
+    @State private var camera = false
+    @State private var scanned: Data?
+    @State private var pickKind = false
+
+    private static let blurbs: [String: (String, Color)] = [
+        "insurance": ("Policy card & coverage", .blue),
+        "registration": ("Plate & state certificate", .purple),
+        "inspection": ("Emissions & safety check", .teal),
+        "warranty": ("Coverage & protection plans", .indigo),
+        "roadside": ("Assistance & club cards", .orange),
+        "other": ("Title, receipts, bills", .gray),
+    ]
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 if car.currentDocuments.isEmpty {
                     VStack(spacing: 10) {
                         Image(systemName: "doc.text.magnifyingglass").font(.system(size: 33)).foregroundStyle(Color.brand)
-                        Text("Keep your insurance and registration here").font(.rounded(15, .bold)).multilineTextAlignment(.center)
+                        Text("Keep your insurance and registration here").font(.system(size: 17, weight: .semibold)).multilineTextAlignment(.center)
                         Text("You'll get a reminder 30 days and 7 days before one runs out, and they show on your resale report.")
-                            .font(.rounded(12)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                            .font(.system(size: 14)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity)
-                    .card()
+                    .formCard()
                 }
                 ForEach(car.currentDocuments) { document in
                     NavigationLink { DocumentDetailView(document: document) } label: { DocumentCard(document: document) }
                         .buttonStyle(.plain)
                 }
-                Text("Add").font(.rounded(16, .bold)).padding(.top, 6)
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                    ForEach(CarDocument.kinds, id: \.self) { kind in
-                        Button { adding = kind } label: {
-                            HStack {
-                                Image(systemName: CarDocument.symbol(kind)).foregroundStyle(Color.brand)
-                                Text(CarDocument.label(kind)).font(.rounded(12, .semibold))
-                                Spacer()
+                Text("Add New Document").font(.system(size: 20, weight: .semibold)).padding(.top, 6)
+                if CameraPicker.isAvailable {
+                    Button { camera = true } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "camera.viewfinder").font(.system(size: 20)).foregroundStyle(Color.brand)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Scan New Document / Card").font(.system(size: 16, weight: .semibold)).foregroundStyle(.primary)
+                                Text("Take a photo, then fill in the details").font(.system(size: 13)).foregroundStyle(.secondary)
                             }
-                            .card(padding: 14, radius: 18)
+                            Spacer()
+                        }
+                        .padding(14)
+                        .background(Color.brand.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.brand.opacity(0.3), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    ForEach(CarDocument.kinds, id: \.self) { kind in
+                        let (blurb, tint) = Self.blurbs[kind] ?? ("", .gray)
+                        Button { adding = kind } label: {
+                            HStack(alignment: .top, spacing: 10) {
+                                Image(systemName: CarDocument.symbol(kind)).font(.system(size: 18)).foregroundStyle(tint).frame(width: 24)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(kind == "other" ? "Other Document" : CarDocument.label(kind).capitalized).font(.system(size: 16, weight: .semibold)).foregroundStyle(.primary)
+                                    Text(blurb).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(12)
+                            .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
+                            .background(tint.opacity(0.07), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(tint.opacity(0.25), lineWidth: 1))
                         }
                         .buttonStyle(.plain)
                     }
                 }
             }
-            .padding(16)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 30)
         }
         .background(Color.hubBackground)
         .navigationTitle("Documents")
         .navigationBarTitleDisplayMode(.inline)
-        .fontDesign(.default)
-        .sheet(item: Binding(get: { adding.map(KindBox.init) }, set: { adding = $0?.kind })) { box in
-            DocumentEditView(car: car, document: nil, kind: box.kind)
+        .toolbar {
+            if CameraPicker.isAvailable {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { camera = true } label: { Image(systemName: "camera") }
+                        .accessibilityLabel("Scan a document")
+                }
+            }
+        }
+        .sheet(item: Binding(get: { adding.map(KindBox.init) }, set: { adding = $0?.kind; if $0 == nil { scanned = nil } })) { box in
+            DocumentEditView(car: car, document: nil, kind: box.kind, initialPhoto: scanned)
+        }
+        .fullScreenCover(isPresented: $camera) {
+            CameraPicker { image in
+                camera = false
+                if let image {
+                    scanned = ReceiptScannerView.shrink(image)
+                    pickKind = true
+                }
+            }
+            .ignoresSafeArea()
+        }
+        .confirmationDialog("What is it?", isPresented: $pickKind, titleVisibility: .visible) {
+            ForEach(CarDocument.kinds, id: \.self) { kind in
+                Button(kind == "other" ? "Other document" : CarDocument.label(kind)) { adding = kind }
+            }
         }
     }
 
@@ -341,6 +546,8 @@ struct DocumentEditView: View {
     let kind: String
     /// Copy the provider and number from the last term.
     var renewing: CarDocument?
+    /// A photo taken first (from "Scan New Document").
+    var initialPhoto: Data? = nil
 
     @State private var provider = ""
     @State private var number = ""
@@ -355,63 +562,118 @@ struct DocumentEditView: View {
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var camera = false
 
+    private var label: String { CarDocument.label(kind).capitalized }
+
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    DocumentCard(document: preview)
-                    CardColorPicker(choice: $color, kind: kind).card()
-                    VStack(alignment: .leading, spacing: 10) {
-                        CardField(label: kind == "insurance" ? "Insurance company" : kind == "registration" ? "State or office" : "Who it's with", prompt: "", text: $provider)
-                        CardField(label: kind == "insurance" ? "Policy number" : kind == "registration" ? "Plate or registration number" : "Number", prompt: "Optional", text: $number)
-                        CardField(label: "Cost", prompt: "0.00", text: $cost, keyboard: .decimalPad)
+                VStack(alignment: .leading, spacing: 8) {
+                    DocumentCard(document: preview, vehicle: car).padding(.bottom, 6)
+
+                    heading("CARD STYLE")
+                    CardColorPicker(choice: $color, kind: kind).formCard()
+
+                    heading("DOCUMENT DETAILS")
+                    VStack(spacing: 0) {
+                        detailRow(kind == "insurance" ? "Insurance company" : kind == "registration" ? "State or issuing office" : "Who it's with") {
+                            TextField("Name", text: $provider).multilineTextAlignment(.trailing)
+                        }
+                        Divider()
+                        detailRow(kind == "insurance" ? "Policy number" : kind == "registration" ? "Plate or registration number" : "Number") {
+                            TextField("Optional", text: $number).multilineTextAlignment(.trailing).textInputAutocapitalization(.characters)
+                        }
+                        Divider()
+                        detailRow("Cost") {
+                            HStack(spacing: 4) {
+                                Image(systemName: "dollarsign.circle.fill").foregroundStyle(.secondary)
+                                TextField("0.00", text: $cost).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                            }
+                        }
                     }
-                    .card()
-                    VStack(alignment: .leading, spacing: 12) {
-                        Toggle("Has a start date", isOn: $hasStart.animation()).font(.rounded(13, .semibold))
-                        if hasStart { DatePicker("Valid from", selection: $start, displayedComponents: .date) }
-                        Toggle("Runs out", isOn: $hasEnd.animation()).font(.rounded(13, .semibold))
+                    .formCard()
+
+                    heading("VALIDITY & RENEWAL")
+                    VStack(alignment: .leading, spacing: 10) {
+                        Toggle("Has a start date", isOn: $hasStart.animation()).font(.system(size: 16, weight: .medium)).tint(Color.navy)
+                        if hasStart {
+                            HStack {
+                                Text("Valid from").font(.system(size: 14)).foregroundStyle(.secondary)
+                                DatePicker("Valid from", selection: $start, displayedComponents: .date).labelsHidden()
+                                Spacer()
+                            }
+                        }
+                        Divider()
+                        Toggle("Has expiration date", isOn: $hasEnd.animation()).font(.system(size: 16, weight: .medium)).tint(Color.navy)
                         if hasEnd {
-                            DatePicker("On", selection: $end, displayedComponents: .date)
-                            HStack(spacing: 8) {
+                            HStack(spacing: 6) {
+                                Text("Runs out").font(.system(size: 14)).foregroundStyle(.secondary)
+                                DatePicker("Runs out", selection: $end, displayedComponents: .date).labelsHidden()
+                                Spacer(minLength: 4)
                                 ForEach([6, 12], id: \.self) { months in
-                                    Button("\(months == 12 ? "1 year" : "6 months")") {
+                                    Button(months == 12 ? "1 year" : "6 months") {
                                         end = Calendar.current.date(byAdding: .month, value: months, to: hasStart ? start : Date()) ?? end
                                     }
-                                    .font(.rounded(11, .semibold)).padding(.horizontal, 10).padding(.vertical, 7)
-                                    .background(Color.chip, in: Capsule()).buttonStyle(.plain)
+                                    .font(.system(size: 13, weight: .medium)).foregroundStyle(.primary)
+                                    .padding(.horizontal, 8).frame(height: 28)
+                                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Color.primary.opacity(0.18), lineWidth: 1))
+                                    .buttonStyle(.plain)
                                 }
                             }
-                            Text("You'll get a reminder 30 days and 7 days before.").font(.rounded(11)).foregroundStyle(.secondary)
+                            Label("Reminders are set for 30 days and 7 days before it runs out.", systemImage: "alarm")
+                                .font(.system(size: 13)).foregroundStyle(.secondary)
                         }
                     }
-                    .card()
+                    .formCard()
+
+                    heading("ATTACHMENTS & NOTES")
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Photo of the card").font(.rounded(11, .semibold)).foregroundStyle(.secondary)
-                        if let photo, let image = UIImage(data: photo) {
-                            Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 180).clipShape(RoundedRectangle(cornerRadius: 12))
-                            Button("Remove photo", role: .destructive) { self.photo = nil }.font(.rounded(12, .semibold))
-                        } else {
-                            HStack(spacing: 10) {
-                                if CameraPicker.isAvailable {
-                                    Button { camera = true } label: { Label("Take a photo", systemImage: "camera.fill") }.buttonStyle(.pill(.soft))
+                        HStack(spacing: 12) {
+                            if let photo, let image = UIImage(data: photo) {
+                                Image(uiImage: image).resizable().scaledToFill().frame(width: 76, height: 50)
+                                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            } else {
+                                Image(systemName: "photo").font(.system(size: 20)).foregroundStyle(.secondary)
+                                    .frame(width: 76, height: 50)
+                                    .background(Color.chip, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            }
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Photo of document card").font(.system(size: 16))
+                                HStack(spacing: 8) {
+                                    if CameraPicker.isAvailable {
+                                        smallButton(photo == nil ? "Take photo" : "Retake photo", "camera.fill") { camera = true }
+                                    }
+                                    PhotosPicker(selection: $pickedPhoto, matching: .images) {
+                                        smallLabel(photo == nil ? "Choose" : "Replace", "photo")
+                                    }
+                                    .buttonStyle(.plain)
+                                    if photo != nil {
+                                        Button { photo = nil } label: { Image(systemName: "trash").foregroundStyle(.red) }
+                                            .buttonStyle(.plain)
+                                            .accessibilityLabel("Remove photo")
+                                    }
                                 }
-                                PhotosPicker(selection: $pickedPhoto, matching: .images) { Label("Choose", systemImage: "photo") }
-                                    .buttonStyle(.pill(.soft))
                             }
                         }
-                        CardField(label: "Notes", prompt: "Like the agent's phone number", text: $notes)
+                        Divider()
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            Text("Notes").font(.system(size: 16))
+                            TextField("Like agent's phone number, renewal office hours", text: $notes, axis: .vertical)
+                                .font(.system(size: 15)).formBox(minHeight: 38)
+                        }
                     }
-                    .card()
-                    Button("Save", action: save).buttonStyle(.pill(.strong))
+                    .formCard()
                 }
-                .padding(16)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
             }
             .background(Color.hubBackground)
-            .navigationTitle(document == nil ? CarDocument.label(kind) : "Edit \(CarDocument.label(kind).lowercased())")
+            .saveBar("Save \(label)", enabled: true, action: save)
+            .navigationTitle(document == nil ? "New \(label)" : "Edit \(label)")
             .navigationBarTitleDisplayMode(.inline)
-            .fontDesign(.default)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save) }
+            }
             .onAppear(perform: load)
             .onChange(of: pickedPhoto) { _, item in
                 Task {
@@ -430,6 +692,35 @@ struct DocumentEditView: View {
         }
     }
 
+    private func heading(_ text: String) -> some View {
+        Text(text).font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary).padding(.top, 6).padding(.leading, 4)
+    }
+
+    private func detailRow<Field: View>(_ title: String, @ViewBuilder field: () -> Field) -> some View {
+        HStack(spacing: 10) {
+            Text(title).font(.system(size: 16))
+            Spacer(minLength: 8)
+            field()
+                .font(.system(size: 16, weight: .medium))
+                .padding(.horizontal, 10).frame(minWidth: 90, minHeight: 34)
+                .fixedSize(horizontal: false, vertical: true)
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Color.primary.opacity(0.15), lineWidth: 1))
+                .frame(maxWidth: 190)
+        }
+        .padding(.vertical, 8)
+    }
+
+    private func smallLabel(_ title: String, _ symbol: String) -> some View {
+        Label(title, systemImage: symbol)
+            .font(.system(size: 13, weight: .medium)).foregroundStyle(.primary)
+            .padding(.horizontal, 9).frame(height: 28)
+            .background(Color.chip, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+    }
+
+    private func smallButton(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { smallLabel(title, symbol) }.buttonStyle(.plain)
+    }
+
     /// What the card will look like, as you type.
     private var preview: CarDocument {
         let doc = CarDocument(kind: kind)
@@ -438,6 +729,7 @@ struct DocumentEditView: View {
         doc.startDate = hasStart ? start : nil
         doc.endDate = hasEnd ? end : nil
         doc.color = color
+        doc.cost = parseNumber(cost)
         return doc
     }
 
@@ -466,6 +758,7 @@ struct DocumentEditView: View {
         } else if kind == "registration" {
             number = car.plate
         }
+        if document == nil, let initialPhoto { photo = initialPhoto }
     }
 
     private func save() {
