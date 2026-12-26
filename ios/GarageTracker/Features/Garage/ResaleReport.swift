@@ -6,7 +6,7 @@ import UIKit
 /// odometer over time and every job, plus numbered receipt pages.
 struct ResaleReportView: View {
     let car: Car
-    enum Kind: String, CaseIterable { case summary = "Summary", receipts = "With receipts", packet = "Buyer packet" }
+    enum Kind: String, CaseIterable { case summary = "Summary", receipts = "With receipts" }
     @State private var kind: Kind = .receipts
     @State private var options = ExportOptions()
     @State private var pdf: URL?
@@ -41,7 +41,7 @@ struct ResaleReportView: View {
             }
         }
         .task(id: "\(kind.rawValue)\(options.prices)\(options.details)\(options.partNumbers)\(options.shop)\(options.include.rawValue)") {
-            pdf = ResalePDF.make(car: car, receipts: kind != .summary, packet: kind == .packet, options: options)
+            pdf = ResalePDF.make(car: car, receipts: kind != .summary, options: options)
             csv = ResalePDF.csv(car: car)
         }
     }
@@ -89,7 +89,6 @@ struct ResaleReportView: View {
         switch kind {
         case .summary: return "\(services.count) records"
         case .receipts: return "\(services.count) records • \(receipts) receipts"
-        case .packet: return "Records, receipts and papers"
         }
     }
 
@@ -247,7 +246,7 @@ enum ResalePDF {
         name.components(separatedBy: CharacterSet(charactersIn: "/\\:?%*|\"<>")).joined()
     }
 
-    static func make(car: Car, receipts: Bool, packet: Bool = false, options: ExportOptions = ExportOptions()) -> URL? {
+    static func make(car: Car, receipts: Bool, options: ExportOptions = ExportOptions()) -> URL? {
         let services: [ServiceEntry] = Array(car.sortedServices.reversed()).filter(options.keeps)
         let withReceipt = services.filter { $0.receipt != nil }
         var receiptNumber: [UUID: Int] = [:]
@@ -419,36 +418,6 @@ enum ResalePDF {
                         draw("RECEIPT R\(receiptNumber[s.id] ?? 0)", at: CGPoint(x: margin, y: y), size: 8, weight: .bold, color: navy)
                         draw("\(s.date.formatted(date: .abbreviated, time: .omitted)) · \(s.kind) · \(s.total.map(Units.money) ?? "")", at: CGPoint(x: margin, y: y + 14), size: 11, weight: .semibold, width: 500)
                         y += 36
-                        let box = CGRect(x: margin, y: y, width: page.width - margin * 2, height: page.height - y - 60)
-                        let scale = min(box.width / image.size.width, box.height / image.size.height)
-                        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-                        image.draw(in: CGRect(x: box.midX - size.width / 2, y: box.minY, width: size.width, height: size.height))
-                    }
-                }
-                // Buyer packet: the vehicle's papers, then photos of warranty and inspection papers.
-                if packet {
-                    newPage()
-                    sectionTitle("VEHICLE PAPERS", "Current papers on file. Policy and account numbers are left out.")
-                    let docs = car.currentDocuments
-                    if docs.isEmpty {
-                        draw("No papers on file.", at: CGPoint(x: margin, y: y), size: 9, color: gray)
-                        y += 16
-                    }
-                    for doc in docs {
-                        need(34)
-                        UIColor(red: 0.93, green: 0.95, blue: 0.98, alpha: 1).setFill()
-                        UIBezierPath(roundedRect: CGRect(x: margin, y: y, width: page.width - margin * 2, height: 28), cornerRadius: 6).fill()
-                        draw(doc.title, at: CGPoint(x: margin + 10, y: y + 8), size: 9.5, weight: .semibold, width: 180)
-                        draw(doc.provider, at: CGPoint(x: margin + 190, y: y + 9), size: 8.5, color: gray, width: 170)
-                        let valid = doc.endDate.map { "Valid until \($0.formatted(date: .abbreviated, time: .omitted))" } ?? ""
-                        draw(valid, at: CGPoint(x: page.width - margin - 170, y: y + 9), size: 8.5, color: navy, width: 160, align: .right)
-                        y += 34
-                    }
-                    for doc in docs where ["warranty", "inspection"].contains(doc.kind) {
-                        guard let data = doc.photo, let image = UIImage(data: data) else { continue }
-                        newPage()
-                        draw(doc.title.uppercased(), at: CGPoint(x: margin, y: y), size: 8, weight: .bold, color: navy)
-                        y += 20
                         let box = CGRect(x: margin, y: y, width: page.width - margin * 2, height: page.height - y - 60)
                         let scale = min(box.width / image.size.width, box.height / image.size.height)
                         let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
