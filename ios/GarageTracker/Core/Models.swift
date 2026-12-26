@@ -302,7 +302,7 @@ struct Dashboard: Decodable {
 /// GET /api/profile/me
 struct Profile: Decodable {
     let userId: Int
-    let name: String
+    var name: String
     let avatarUrl: String?
     var shareLocation: Bool
     var markerStyle: String? = nil

@@ -237,34 +237,82 @@ struct SettingsRow: View {
 
 struct AccountSettingsView: View {
     @Environment(AppModel.self) private var app
+    @State private var name = ""
+    @State private var saving = false
+    @State private var saved = false
+    @State private var error: String?
+    @FocusState private var editing: Bool
+
+    private var changed: Bool {
+        let clean = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return !clean.isEmpty && clean != app.profile?.name
+    }
 
     var body: some View {
         Form {
             Section {
-                HStack(spacing: 10) {
+                VStack(spacing: 12) {
                     if let profile = app.profile {
                         PersonAvatar(
                             driver: Driver(userId: profile.userId, name: profile.name, avatarUrl: profile.avatarUrl, markerColor: nil, seenAt: nil),
-                            size: 58
+                            size: 84
                         )
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(profile.name).font(.rounded(16, .bold))
-                            if app.isDemo {
-                                Text("Demo: made-up people and places").font(.subheadline).foregroundStyle(.secondary)
-                            }
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("YOUR NAME").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+                        HStack(spacing: 8) {
+                            Image(systemName: "pencil").foregroundStyle(.secondary)
+                            TextField("Your name", text: $name)
+                                .font(.system(size: 18, weight: .semibold))
+                                .textContentType(.name)
+                                .submitLabel(.done)
+                                .focused($editing)
+                                .onSubmit { Task { await save() } }
+                            if saving { ProgressView() }
+                            else if saved { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
                         }
-                    } else {
-                        Image(systemName: "person.crop.circle.fill").font(.system(size: 34)).foregroundStyle(Color.brand)
-                        Text("You").font(.rounded(16, .bold))
+                        .formBox()
+                        Text("This is the name your family sees on the map and in alerts.")
+                            .font(.system(size: 12)).foregroundStyle(.secondary)
+                        if changed {
+                            Button { Task { await save() } } label: {
+                                Text("Save name").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                                    .frame(maxWidth: .infinity).frame(height: 44)
+                                    .background(Color.navy, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        if let error { Text(error).font(.system(size: 13)).foregroundStyle(.red) }
+                    }
+                    if app.isDemo {
+                        Text("Demo: made-up people and places").font(.system(size: 12)).foregroundStyle(.secondary)
                     }
                 }
-                .padding(.vertical, 4)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
             }
             MyLookSection()
         }
         .settingsLook()
-        .navigationTitle("Account")
+        .navigationTitle("Account & profile")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { name = app.profile?.name ?? "" }
+    }
+
+    private func save() async {
+        guard changed else { editing = false; return }
+        saving = true
+        error = nil
+        defer { saving = false }
+        do {
+            try await app.setName(name)
+            editing = false
+            withAnimation { saved = true }
+            try? await Task.sleep(for: .seconds(2))
+            withAnimation { saved = false }
+        } catch {
+            self.error = errorText(error)
+        }
     }
 }
 
@@ -506,22 +554,134 @@ struct PrivacySecurityView: View {
 
 struct OwnServerView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.openURL) private var openURL
+
+    static let installURL = URL(string: "https://github.com/PixlPirate-Studio/MyGarageTracker#1-run-the-server")!
+    static let unraidURL = URL(string: "https://github.com/PixlPirate-Studio/MyGarageTracker#unraid")!
+
+    private struct Benefit: Identifiable {
+        let symbol: String
+        let title: String
+        let detail: String
+        var id: String { title }
+    }
+
+    private let benefits: [Benefit] = [
+        Benefit(symbol: "clock.arrow.circlepath", title: "Your full history, forever",
+                detail: "Your phone keeps the last 30 days of driving. A server keeps every drive, stop and timeline for as long as you like, so you can look back months or years."),
+        Benefit(symbol: "desktopcomputer", title: "A website for the whole family",
+                detail: "See the live map, timelines, garage, service history, receipts and documents in any web browser, on a computer, tablet or a phone without the app."),
+        Benefit(symbol: "externaldrive.fill.badge.checkmark", title: "Your own backup",
+                detail: "A copy of your vehicles, service records, photos, receipts and documents lives on your own hardware, not just on your phone or in iCloud."),
+        Benefit(symbol: "house.fill", title: "Smart home and alerts",
+                detail: "Send arrivals, departures, SOS and low-battery alerts to Home Assistant, Homebridge, ntfy, Pushover, Gotify and more."),
+        Benefit(symbol: "sensor.tag.radiowaves.forward.fill", title: "GPS trackers, too",
+                detail: "Add vehicles or people without an iPhone using a GPS tracker or the free Traccar Client app."),
+        Benefit(symbol: "exclamationmark.triangle.fill", title: "SOS on the web",
+                detail: "When someone sends an SOS, it shows on the website as well as on everyone's phones."),
+        Benefit(symbol: "lock.shield.fill", title: "Private by design",
+                detail: "It runs on your computer, NAS or home server. Nothing goes to us, there's no account with us, and it's free and open source."),
+    ]
 
     var body: some View {
-        Form {
-            Section {
-                if let host = app.serverURL?.host, app.isConnected {
-                    LabeledContent("Connected to", value: host)
-                } else {
-                    NavigationLink { ConnectView() } label: { Label("Add your server", systemImage: "plus.circle.fill") }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(spacing: 8) {
+                    Image(systemName: "server.rack")
+                        .font(.system(size: 30, weight: .semibold)).foregroundStyle(Color.brand)
+                        .frame(width: 70, height: 70)
+                        .background(Color.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    Text(app.isConnected ? "Your server is connected" : "Run your own GarageTracker server")
+                        .font(.system(size: 24, weight: .bold)).multilineTextAlignment(.center)
+                    Text("Optional. The app works fully without one: your family shares through iCloud. A server adds more on top.")
+                        .font(.system(size: 15)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
-            } footer: {
-                Text("You don't need one. If you run a GarageTracker server at home, it adds a website for your family, Home Assistant and Homebridge alerts, and keeps your own copy of everyone's history.")
+                .frame(maxWidth: .infinity)
+                .padding(.top, 8)
+
+                if let host = app.serverURL?.host, app.isConnected {
+                    HStack(spacing: 10) {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Connected to").font(.system(size: 12)).foregroundStyle(.secondary)
+                            Text(host).font(.system(size: 16, weight: .semibold))
+                        }
+                        Spacer()
+                        if let url = app.serverURL {
+                            Button("Open website") { openURL(url) }.font(.system(size: 14, weight: .semibold))
+                        }
+                    }
+                    .formCard()
+                } else {
+                    VStack(spacing: 10) {
+                        NavigationLink { ConnectView() } label: {
+                            HStack {
+                                Text("Connect my server").font(.system(size: 17, weight: .semibold))
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                            }
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 18).frame(height: 52)
+                            .background(Color.navy, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        Text("Type its address or scan the QR code on its website.").font(.system(size: 12)).foregroundStyle(.secondary)
+                    }
+                    .formCard()
+                }
+
+                VStack(alignment: .leading, spacing: 14) {
+                    Label("WHAT A SERVER ADDS", systemImage: "bolt.fill")
+                        .font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+                    ForEach(benefits) { b in
+                        HStack(alignment: .top, spacing: 12) {
+                            Image(systemName: b.symbol)
+                                .font(.system(size: 17)).foregroundStyle(Color.brand)
+                                .frame(width: 34, height: 34)
+                                .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(b.title).font(.system(size: 16, weight: .semibold))
+                                Text(b.detail).font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                }
+                .formCard()
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Label("GET THE SERVER", systemImage: "arrow.down.circle.fill")
+                        .font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+                    Text("It runs in Docker on almost anything: a home server, a NAS like Unraid or Synology, a Raspberry Pi or a spare computer. Setup takes about 10 minutes.")
+                        .font(.system(size: 14))
+                    linkRow("Download GarageTracker Server", "Install guide (Docker Compose or Docker run)", "shippingbox.fill", Self.installURL)
+                    linkRow("Unraid", "Install from the Unraid template", "square.stack.3d.up.fill", Self.unraidURL)
+                    linkRow("Source code", "Free and open source on GitHub", "chevron.left.forwardslash.chevron.right", SettingsScreen.sourceURL)
+                }
+                .formCard()
             }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 30)
         }
-        .settingsLook()
+        .background(Color.hubBackground)
         .navigationTitle("Your own server")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func linkRow(_ title: String, _ detail: String, _ symbol: String, _ url: URL) -> some View {
+        Button { openURL(url) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: symbol).foregroundStyle(Color.brand).frame(width: 24)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(.primary)
+                    Text(detail).font(.system(size: 12)).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+            }
+            .padding(12)
+            .background(Color.brand.opacity(0.07), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
     }
 }
 

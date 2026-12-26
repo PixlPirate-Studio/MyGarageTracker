@@ -21,49 +21,147 @@ struct ConnectView: View {
 
     private enum Field { case address, username, password }
 
+    @Environment(\.openURL) private var openURL
+
     var body: some View {
+        Group {
+            if step == .address { addressPage } else { signInForm }
+        }
+        .navigationTitle("Connect Server")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { focus = step == .address ? .address : .username }
+        .sheet(isPresented: $scanning) {
+            QRScannerView { text in
+                scanning = false
+                if let url = URL(string: text), let link = AppModel.parsePairLink(url) {
+                    Task { await pair(link) }
+                } else {
+                    error = "That QR code isn't a GarageTracker sign-in code."
+                }
+            }
+            .ignoresSafeArea()
+        }
+    }
+
+    private var addressPage: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                VStack(spacing: 8) {
+                    Image(systemName: "server.rack")
+                        .font(.system(size: 28, weight: .semibold)).foregroundStyle(Color.brand)
+                        .frame(width: 66, height: 66)
+                        .background(Color.brand.opacity(0.14), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    Text("Connect Your Server").font(.system(size: 26, weight: .bold))
+                    Text("Keep your full history and get the family website.")
+                        .font(.system(size: 15)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                }
+                .padding(.top, 6)
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("SERVER ADDRESS").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+                    HStack(spacing: 8) {
+                        Image(systemName: "globe").foregroundStyle(.secondary)
+                        TextField("garage.example.com", text: $address)
+                            .keyboardType(.URL)
+                            .textContentType(.URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .focused($focus, equals: .address)
+                            .submitLabel(.go)
+                            .onSubmit { Task { await checkAddress() } }
+                        if !address.isEmpty {
+                            Button { address = "" } label: { Image(systemName: "xmark").foregroundStyle(.secondary) }
+                                .buttonStyle(.plain)
+                        }
+                    }
+                    .font(.system(size: 17))
+                    .padding(.horizontal, 14).frame(height: 50)
+                    .overlay(Capsule().stroke(Color.primary.opacity(0.15), lineWidth: 1))
+                    Text("The address you open GarageTracker at in a web browser. It needs to be reachable from this phone at home and away, for example through a Cloudflare tunnel or Tailscale.")
+                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                    Button { Task { await checkAddress() } } label: {
+                        HStack {
+                            Spacer()
+                            if busy { ProgressView().tint(.white) } else { Text("Connect").font(.system(size: 17, weight: .semibold)) }
+                            Spacer()
+                        }
+                        .foregroundStyle(.white)
+                        .frame(height: 50)
+                        .background(Color.navy.opacity(address.trimmingCharacters(in: .whitespaces).isEmpty ? 0.4 : 1), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(busy || address.trimmingCharacters(in: .whitespaces).isEmpty)
+                    if let error {
+                        Label(error, systemImage: "exclamationmark.triangle.fill").font(.system(size: 13)).foregroundStyle(.red)
+                    }
+                    HStack {
+                        Rectangle().fill(Color.primary.opacity(0.1)).frame(height: 1)
+                        Text("OR").font(.system(size: 12)).foregroundStyle(.secondary)
+                        Rectangle().fill(Color.primary.opacity(0.1)).frame(height: 1)
+                    }
+                    Button { scanning = true } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "qrcode.viewfinder").font(.system(size: 20)).foregroundStyle(Color.brand)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Scan the QR code from the website").font(.system(size: 15, weight: .semibold)).foregroundStyle(.primary)
+                                Text("On the website, open My driver profile and tap Connect the app.").font(.system(size: 12)).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                        }
+                        .padding(12)
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.primary.opacity(0.15), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!QRScannerView.isAvailable)
+                }
+                .formCard()
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("WHY RUN A SERVER?", systemImage: "bolt.fill").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+                    reason("clock.arrow.circlepath", "Full driving & trip history", "Keep every drive beyond the 30 days on your phone.")
+                    reason("desktopcomputer", "Family website", "Live map, timelines, garage and documents in any browser.")
+                    reason("externaldrive.fill.badge.checkmark", "Your own backup", "Service records, receipts and documents on your own hardware.")
+                    reason("house.fill", "Smart home alerts", "Home Assistant, Homebridge, ntfy, Pushover and more.")
+                    NavigationLink { OwnServerView() } label: {
+                        Text("More about running a server").font(.system(size: 14, weight: .semibold))
+                    }
+                }
+                .formCard()
+
+                Button { openURL(OwnServerView.installURL) } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "arrow.down.circle")
+                        Text("Don't have a server yet? Download GarageTracker Server").multilineTextAlignment(.leading)
+                        Spacer()
+                        Image(systemName: "arrow.up.right")
+                    }
+                    .font(.system(size: 14, weight: .medium)).foregroundStyle(Color.brand)
+                    .padding(14)
+                    .background(Color.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 30)
+        }
+        .background(Color.hubBackground)
+    }
+
+    private func reason(_ symbol: String, _ title: String, _ detail: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 17)).foregroundStyle(Color.brand).frame(width: 26)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.system(size: 15, weight: .semibold))
+                Text(detail).font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var signInForm: some View {
         Form {
             switch step {
             case .address:
-                Section {
-                    TextField("garage.example.com", text: $address)
-                        .keyboardType(.URL)
-                        .textContentType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .focused($focus, equals: .address)
-                        .submitLabel(.go)
-                        .onSubmit { Task { await checkAddress() } }
-                } header: {
-                    Text("Your server's address")
-                } footer: {
-                    Text("The address you open GarageTracker at in a web browser. It needs to be reachable from this phone, at home and away (for example through a Cloudflare tunnel).")
-                }
-
-                Section {
-                    Button {
-                        Task { await checkAddress() }
-                    } label: {
-                        HStack {
-                            Text("Next")
-                            Spacer()
-                            if busy { ProgressView() }
-                        }
-                    }
-                    .disabled(busy || address.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-
-                Section {
-                    Button {
-                        scanning = true
-                    } label: {
-                        Label("Scan the code from the website", systemImage: "qrcode.viewfinder")
-                    }
-                    .disabled(!QRScannerView.isAvailable)
-                } footer: {
-                    Text("On the website, open My driver profile and tap Connect the app.")
-                }
-
+                EmptyView()
             case .signIn:
                 Section {
                     LabeledContent("Server", value: server?.host ?? "")
@@ -110,20 +208,6 @@ struct ConnectView: View {
                         .foregroundStyle(Color.brandDeep)
                 }
             }
-        }
-        .navigationTitle("Connect")
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear { focus = step == .address ? .address : .username }
-        .sheet(isPresented: $scanning) {
-            QRScannerView { text in
-                scanning = false
-                if let url = URL(string: text), let link = AppModel.parsePairLink(url) {
-                    Task { await pair(link) }
-                } else {
-                    error = "That QR code isn't a GarageTracker sign-in code."
-                }
-            }
-            .ignoresSafeArea()
         }
     }
 

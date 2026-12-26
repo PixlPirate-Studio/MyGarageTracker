@@ -446,6 +446,26 @@ final class AppModel {
         }
     }
 
+    /// Change the name your family sees.
+    func setName(_ name: String) async throws {
+        let clean = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard !clean.isEmpty else { return }
+        if isDemo {
+            profile?.name = clean
+            return
+        }
+        if usesCloud {
+            cloud.myName = clean
+            profile?.name = clean
+            if let spot = CLLocationManager().location {
+                await cloud.publish(spot, force: true, sharing: profile?.shareLocation ?? true)
+            }
+            return
+        }
+        guard let client else { return }
+        profile = try await client.send("PUT", "/api/profile/me/name", body: ["display_name": clean])
+    }
+
     func setSharing(_ on: Bool) async throws {
         if isDemo {
             profile?.shareLocation = on
