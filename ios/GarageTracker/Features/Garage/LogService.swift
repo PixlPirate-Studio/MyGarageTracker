@@ -97,17 +97,6 @@ struct ServiceEditView: View {
                     }
                 }
             }
-            .onChange(of: pickedPhotos) { _, items in
-                guard !items.isEmpty else { return }
-                Task {
-                    for item in items {
-                        if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
-                            photos.append(ReceiptScannerView.shrink(image))
-                        }
-                    }
-                    pickedPhotos = []
-                }
-            }
             .sheet(isPresented: $scanning) {
                 ReceiptScannerView(onText: { lines in
                     scanning = false
@@ -395,6 +384,17 @@ struct ServiceEditView: View {
             Text("The part, the work, before and after: add as many as you like.").font(.rounded(11)).foregroundStyle(.secondary)
         }
         .card()
+            .onChange(of: pickedPhotos) { _, items in
+            guard !items.isEmpty else { return }
+            Task {
+                for item in items {
+                    if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                        photos.append(ReceiptScannerView.shrink(image))
+                    }
+                }
+                pickedPhotos = []
+            }
+        }
     }
 
     private var scheduleText: String {

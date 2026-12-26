@@ -12,6 +12,8 @@ struct ResaleReportView: View {
     @State private var pdf: URL?
     @State private var csv: URL?
     @State private var copied = false
+    /// Bumped each time the PDF is remade, so the preview reloads it.
+    @State private var pdfVersion = 0
 
     var body: some View {
         ScrollView {
@@ -42,6 +44,7 @@ struct ResaleReportView: View {
         }
         .task(id: "\(kind.rawValue)\(options.prices)\(options.details)\(options.partNumbers)\(options.shop)\(options.include.rawValue)") {
             pdf = ResalePDF.make(car: car, receipts: kind != .summary, options: options)
+            pdfVersion += 1
             csv = ResalePDF.csv(car: car)
         }
     }
@@ -71,7 +74,7 @@ struct ResaleReportView: View {
             }
             ZStack {
                 if let pdf {
-                    PDFPreview(url: pdf)
+                    PDFPreview(url: pdf).id(pdfVersion)
                 } else {
                     ProgressView()
                 }
