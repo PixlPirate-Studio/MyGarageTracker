@@ -84,10 +84,11 @@ struct SettingsScreen: View {
                 titleVisibility: .visible
             ) {
                 Button(app.isDemo ? "Leave the demo" : "Sign out", role: .destructive) {
+                    dismiss()
                     Task { await app.signOut() }
                 }
             } message: {
-                Text(app.isDemo ? "You can set up your own family next." : "This phone stops sharing its location. Your garage on this phone stays.")
+                Text(app.isDemo ? "You can set up your own family next." : "This phone stops sharing its location with your groups. Your garage on this phone stays.")
             }
         }
     }

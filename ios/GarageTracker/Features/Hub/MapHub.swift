@@ -432,7 +432,7 @@ struct HubPanel<Accessory: View>: View {
 
     /// Dragging the top of the panel always moves it.
     private func panelDrag(target: CGFloat, full: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 3)
+        DragGesture(minimumDistance: 3, coordinateSpace: .global)
             .updating($handleDrag) { value, state, _ in state = value.translation.height }
             .onEnded { value in settle(translation: value.translation.height, velocity: value.velocity.height, full: full) }
     }
@@ -440,7 +440,7 @@ struct HubPanel<Accessory: View>: View {
     /// Dragging the list moves the panel unless it's fully open and the list
     /// is scrolled down (then it scrolls).
     private func listGesture(full: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 6)
+        DragGesture(minimumDistance: 6, coordinateSpace: .global)
             .onChanged { value in
                 if listMovesPanel == nil {
                     let down = value.translation.height > 0
@@ -470,7 +470,7 @@ struct HubPanel<Accessory: View>: View {
         }
         let options: [Height] = [.low, .middle, .high]
         var best = options.min { abs(panelHeight($0, full: full) - projected) < abs(panelHeight($1, full: full) - projected) } ?? .middle
-        if best == height, abs(velocity) > 450, let i = options.firstIndex(of: height) {
+        if best == height, abs(velocity) > 300, let i = options.firstIndex(of: height) {
             best = options[max(0, min(2, i + (velocity < 0 ? 1 : -1)))]
         }
         withAnimation(.spring(duration: 0.3, bounce: 0.1)) {

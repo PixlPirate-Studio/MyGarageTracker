@@ -120,6 +120,7 @@ final class AppModel {
     func startOnPhone() {
         defaults.set(true, forKey: Key.onboarded)
         if isDemo { leaveDemo() }
+        tracking.configureCloud(true)
         drive.attach(localStore.mainContext, demo: false)
         Notifier.askPermission()
         phase = .ready
@@ -153,7 +154,16 @@ final class AppModel {
     }
 
     func open(_ url: URL) {
-        if let link = Self.parsePairLink(url) { pendingPair = link; return }
+        if let link = Self.parsePairLink(url) {
+            // An invite made in the demo opens the demo family.
+            if link.server.host == "garage.example.com" {
+                if !isDemo { startDemo() }
+                selectedTab = .map
+                return
+            }
+            pendingPair = link
+            return
+        }
         guard url.scheme == "garagetracker" else { return }
         let parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
         func query(_ name: String) -> String? { parts?.queryItems?.first { $0.name == name }?.value }
@@ -326,7 +336,11 @@ final class AppModel {
         trackerVin = nil
         places = []
         images.removeAllObjects()
-        if wasDemo || !defaults.bool(forKey: Key.onboarded) { phase = .welcome }
+        // Signed out: this phone stops sharing and goes back to the start.
+        // The garage on this phone stays.
+        tracking.configureCloud(false)
+        defaults.set(false, forKey: Key.onboarded)
+        phase = .welcome
     }
 
     /// Erase everything GarageTracker keeps on this phone: the garage, trips,
