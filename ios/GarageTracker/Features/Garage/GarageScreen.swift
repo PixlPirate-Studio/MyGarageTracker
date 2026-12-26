@@ -149,7 +149,9 @@ struct GarageScreen: View {
     /// over it and a glass card of totals for the whole fleet.
     private var fleetHero: some View {
         ZStack(alignment: .bottom) {
-            Group {
+            // The picture fills a fixed-size box; on its own a filled photo
+            // would widen the whole page past the screen.
+            Color.clear.frame(height: 440).frame(maxWidth: .infinity).overlay {
                 if let data = cars.first(where: { $0.photo != nil })?.photo, let image = UIImage(data: data) {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else {
@@ -158,8 +160,6 @@ struct GarageScreen: View {
                             .foregroundStyle(.white.opacity(0.85)).offset(y: -50))
                 }
             }
-            .frame(height: 440)
-            .frame(maxWidth: .infinity)
             .clipped()
             .overlay(LinearGradient(colors: [.black.opacity(0.35), .clear, .clear, Color.hubBackground.opacity(0.85), Color.hubBackground],
                                     startPoint: .top, endPoint: .bottom))

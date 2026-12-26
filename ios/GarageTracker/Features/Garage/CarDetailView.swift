@@ -104,9 +104,9 @@ struct CarDetailView: View {
     /// glass card over the bottom of the picture.
     private var hero: some View {
         ZStack(alignment: .bottom) {
-            heroPicture
-                .frame(height: 400)
-                .frame(maxWidth: .infinity)
+            // A fixed-size box the picture fills, so a photo can't widen the page.
+            Color.clear.frame(height: 400).frame(maxWidth: .infinity)
+                .overlay { heroPicture }
                 .clipped()
                 .overlay(
                     LinearGradient(colors: [.black.opacity(0.35), .clear, .clear, Color.hubBackground.opacity(0.9), Color.hubBackground],
