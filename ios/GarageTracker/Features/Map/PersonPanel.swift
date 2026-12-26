@@ -289,7 +289,7 @@ struct StopCard: View {
         }
         .sheet(item: $saving) { place in PlaceEditView(place: place, isNew: true) }
         .sheet(isPresented: $showDetail) {
-            StopDetailSheet(stop: stop, isNow: isNow, who: who, name: stop.placeName ?? name ?? "this spot", length: length, times: times) {
+            StopDetailSheet(stop: stop, isNow: isNow, who: who, name: stop.placeName ?? name ?? "this spot", length: length, times: times, place: savedPlace) {
                 showDetail = false
                 saving = Place(id: 0, name: name ?? "", latitude: stop.latitude, longitude: stop.longitude, radiusM: 150, notify: true)
             }
@@ -326,8 +326,12 @@ struct StopDetailSheet: View {
     let name: String
     let length: String
     let times: String
+    /// The saved place they were at, if any (its look can be changed here).
+    var place: Place? = nil
     var save: () -> Void
     @State private var address: String?
+    @State private var editingLook = false
+    @State private var lookVersion = 0
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -336,6 +340,9 @@ struct StopDetailSheet: View {
                     .foregroundStyle(Color.brand.opacity(0.18))
                     .stroke(Color.brand, lineWidth: 2)
                 Annotation("", coordinate: stop.coordinate) {
+                    if let place {
+                        PlaceMarkerView(place: place, size: 40, version: lookVersion)
+                    } else {
                     Image(systemName: "mappin")
                         .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(.white)
@@ -343,6 +350,7 @@ struct StopDetailSheet: View {
                         .background(Color.brand, in: Circle())
                         .overlay(Circle().stroke(.white, lineWidth: 3))
                         .shadow(radius: 4)
+                    }
                 }
             }
             .mapStyle(.standard(pointsOfInterest: .all))
@@ -350,9 +358,15 @@ struct StopDetailSheet: View {
 
             VStack(alignment: .leading, spacing: 10) {
                 Text(who.isEmpty ? "Their location" : "\(who)'s location").font(.sentient(23, .bold))
-                Text(stop.placeName.map { "At \($0)" } ?? "Near \(name)").font(.rounded(15, .bold))
-                if let address { Text(address).font(.rounded(13)) }
-                Text(times).font(.rounded(13)).foregroundStyle(.secondary)
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(stop.placeName.map { "At \($0)" } ?? "Near \(name)").font(.rounded(15, .bold))
+                        if let address { Text(address).font(.rounded(13)) }
+                        Text(times).font(.rounded(13)).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                    lookButton
+                }
                 Text("How long").font(.rounded(14, .bold)).padding(.top, 6)
                 Label(length, systemImage: "clock")
                     .font(.rounded(12, .bold))
@@ -385,6 +399,41 @@ struct StopDetailSheet: View {
         .task {
             address = await SafetyCenter.addressLine(for: CLLocation(latitude: stop.latitude, longitude: stop.longitude))
         }
+        .sheet(isPresented: $editingLook) {
+            if let place { PlaceLookPicker(place: place) { lookVersion += 1 } }
+        }
+    }
+
+    /// The place's icon, with a pencil to change its icon or picture.
+    /// A spot that isn't saved yet gets saved first.
+    private var lookButton: some View {
+        Button {
+            if place != nil { editingLook = true } else { save() }
+        } label: {
+            Group {
+                if let place {
+                    PlaceMarkerView(place: place, size: 62, version: lookVersion)
+                } else {
+                    Image(systemName: "mappin")
+                        .font(.system(size: 24, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 62, height: 62)
+                        .background(Color.brand.gradient, in: Circle())
+                        .overlay(Circle().stroke(.white, lineWidth: 3))
+                }
+            }
+            .frame(width: 80, height: 80)
+            .overlay(alignment: .bottomTrailing) {
+                Image(systemName: "pencil")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 26, height: 26)
+                    .background(Color.brand, in: Circle())
+                    .overlay(Circle().stroke(.white, lineWidth: 2))
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(place == nil ? "Save this spot to pick its icon" : "Change this place's icon or picture")
     }
 }
 
@@ -394,7 +443,10 @@ struct PersonActionBar: View {
     @Environment(AppModel.self) private var app
     let person: LivePerson
     @State private var eta: TimeInterval?
-    @State private var rang = false
+    @State private var ringing = false
+    @State private var showRing = false
+    @State private var showPlaceChoice = false
+    @State private var newPlace: Place?
     @State private var rule: ArrivalRule?
     @State private var members: [FamilyMember] = []
 
@@ -409,19 +461,10 @@ struct PersonActionBar: View {
             }
             if !isMe && app.hasFamily {
                 Button {
-                    Task {
-                        try? await app.ring(person.driver.userId)
-                        rang = true
-                    }
-                } label: { chip(rang ? "Ringing" : "Ring phone", rang ? "bell.and.waves.left.and.right.fill" : "bell") }
+                    showRing = true
+                } label: { chip(ringing ? "Ringing" : "Ring phone", ringing ? "bell.and.waves.left.and.right.fill" : "bell") }
                 Button {
-                    Task {
-                        members = (try? await app.members()) ?? []
-                        let place = app.places.first
-                        rule = ArrivalRule(id: 0, userId: person.driver.userId, placeId: place?.id ?? 0, kind: "arrive_by",
-                                           days: "1111100", minute: 8 * 60, enabled: true,
-                                           personName: person.driver.name, placeName: place?.name ?? "")
-                    }
+                    showPlaceChoice = true
                 } label: { chip("Place alert", "mappin.and.ellipse") }
             }
         }
@@ -430,6 +473,33 @@ struct PersonActionBar: View {
         .sheet(item: $rule) { rule in
             NavigationStack { ArrivalRuleEditView(rule: rule, isNew: true, members: members) }
         }
+        .sheet(isPresented: $showRing) {
+            RingSheet(person: person, ringing: $ringing)
+                .presentationDetents([.height(430)])
+                .presentationCornerRadius(32)
+        }
+        .sheet(isPresented: $showPlaceChoice) {
+            PlaceAlertChoiceSheet(person: person) { choice in
+                showPlaceChoice = false
+                Task {
+                    try? await Task.sleep(for: .milliseconds(350))
+                    switch choice {
+                    case .newPlace:
+                        newPlace = Place(id: 0, name: "", latitude: person.latitude, longitude: person.longitude, radiusM: 152, notify: true)
+                    case .arrival, .curfew:
+                        members = (try? await app.members()) ?? []
+                        let place = app.places.first
+                        rule = ArrivalRule(id: 0, userId: person.driver.userId, placeId: place?.id ?? 0,
+                                           kind: choice == .curfew ? "be_at" : "arrive_by",
+                                           days: "1111100", minute: choice == .curfew ? 22 * 60 : 8 * 60, enabled: true,
+                                           personName: person.driver.name, placeName: place?.name ?? "")
+                    }
+                }
+            }
+            .presentationDetents([.height(470)])
+            .presentationCornerRadius(32)
+        }
+        .sheet(item: $newPlace) { place in PlaceEditView(place: place, isNew: true) }
         .task(id: person.driver.userId) {
             guard !isMe, !person.isPaused, let here = CLLocationManager().location?.coordinate else { return }
             let request = MKDirections.Request()
@@ -554,5 +624,152 @@ struct TimelineDriveCard: View {
         let focus = max(0, min(100, Int(((1 - Double(s.phoneSeconds) / total) * 100).rounded())))
         let braking = s.hardBrakes == 0 ? "No sudden braking" : "\(s.hardBrakes) sudden \(s.hardBrakes == 1 ? "stop" : "stops")"
         return "\(focus)% focused • \(braking)"
+    }
+}
+
+
+/// "Ring phone": says what will happen, rings, and lets you stop it.
+struct RingSheet: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    let person: LivePerson
+    @Binding var ringing: Bool
+    @State private var ringId: Int?
+    @State private var started: Date?
+    @State private var problem: String?
+    @State private var working = false
+    private static let seconds = 30
+
+    private var first: String { person.driver.firstName }
+
+    var body: some View {
+        VStack(spacing: 16) {
+            ZStack {
+                if ringing {
+                    ForEach(0..<3) { i in
+                        Circle()
+                            .stroke(Color.brand.opacity(0.35), lineWidth: 2)
+                            .frame(width: 96, height: 96)
+                            .phaseAnimator([false, true]) { view, on in
+                                view.scaleEffect(on ? 1.9 : 1).opacity(on ? 0 : 1)
+                            } animation: { _ in .easeOut(duration: 1.6).delay(Double(i) * 0.5) }
+                    }
+                }
+                Image(systemName: ringing ? "bell.and.waves.left.and.right.fill" : "bell.fill")
+                    .font(.system(size: 38, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .symbolEffect(.bounce, options: .repeating, isActive: ringing)
+                    .frame(width: 96, height: 96)
+                    .background(Color.brand.gradient, in: Circle())
+            }
+            .frame(height: 140)
+            if ringing {
+                Text("Ringing \(first)'s phone").font(.rounded(24, .bold))
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let left = max(0, Self.seconds - Int(context.date.timeIntervalSince(started ?? .now)))
+                    Text(left > 0 ? "It plays a loud sound for \(left) more seconds, even if it's on silent. \(first) can stop it from their phone." : "Done ringing. Ring again if you still can't find it.")
+                        .font(.rounded(14)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .onChange(of: left) { _, now in if now == 0 { ringing = false } }
+                }
+                Button {
+                    stop()
+                } label: {
+                    Label("Stop ringing", systemImage: "stop.fill")
+                }
+                .buttonStyle(.pill(.danger))
+            } else {
+                Text("Ring \(first)'s phone?").font(.rounded(24, .bold))
+                Text("\(first)'s phone plays a loud sound for \(Self.seconds) seconds, even if it's on silent, so it's easy to find. They'll see that you rang it.")
+                    .font(.rounded(14)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                if let problem {
+                    Text(problem).font(.rounded(13, .semibold)).foregroundStyle(.red).multilineTextAlignment(.center)
+                }
+                Button {
+                    ring()
+                } label: {
+                    if working { ProgressView().tint(.white) } else { Label("Ring now", systemImage: "bell.fill") }
+                }
+                .buttonStyle(.pill(.brand))
+                .disabled(working)
+                Button("Cancel") { dismiss() }
+                    .font(.rounded(15, .semibold))
+                    .foregroundStyle(Color.navy)
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 20)
+        .animation(.snappy, value: ringing)
+    }
+
+    private func ring() {
+        working = true
+        problem = nil
+        Task {
+            defer { working = false }
+            do {
+                ringId = try await app.ring(person.driver.userId)
+                started = .now
+                ringing = true
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+            } catch {
+                problem = errorText(error)
+            }
+        }
+    }
+
+    private func stop() {
+        ringing = false
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        Task {
+            await app.stopRing(ringId)
+            dismiss()
+        }
+    }
+}
+
+/// "Place alert": save where they are as a place (the usual), or set an
+/// arrival alert or curfew.
+struct PlaceAlertChoiceSheet: View {
+    enum Choice { case newPlace, arrival, curfew }
+    let person: LivePerson
+    var pick: (Choice) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Place alerts for \(person.driver.firstName)").font(.rounded(24, .bold))
+            Text("Get told when \(person.driver.firstName) comes and goes, or if they're not where they should be.")
+                .font(.rounded(14)).foregroundStyle(.secondary)
+                .padding(.bottom, 4)
+            option("mappin.circle.fill", "Save this spot as a place",
+                   "Name where \(person.driver.firstName) is now and get arrive and leave alerts.", main: true) { pick(.newPlace) }
+            option("clock.badge.checkmark.fill", "Arrival alert",
+                   "Know if they haven't reached a place by a certain time.") { pick(.arrival) }
+            option("moon.stars.fill", "Curfew",
+                   "Know if they're not at a place, like home, by a set time at night.") { pick(.curfew) }
+        }
+        .padding(22)
+    }
+
+    private func option(_ symbol: String, _ title: String, _ text: String, main: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: symbol)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(main ? .white : Color.brand)
+                    .frame(width: 46, height: 46)
+                    .background(main ? AnyShapeStyle(Color.brand.gradient) : AnyShapeStyle(Color.brand.opacity(0.12)),
+                                in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.rounded(16, .bold)).foregroundStyle(.primary)
+                    Text(text).font(.rounded(12)).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(.tertiary)
+            }
+            .padding(12)
+            .background(Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(main ? Color.brand.opacity(0.4) : .clear, lineWidth: 1.5))
+        }
+        .buttonStyle(.plain)
     }
 }

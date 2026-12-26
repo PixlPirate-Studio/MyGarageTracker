@@ -1050,15 +1050,28 @@ final class AppModel {
 
     // MARK: - Ringing
 
-    func ring(_ userId: Int) async throws {
-        if isDemo { return }
+    /// Ring someone's phone. Returns the request's id, for stopping it.
+    @discardableResult
+    func ring(_ userId: Int) async throws -> Int? {
+        if isDemo { return -1 }
         if usesCloud {
             if let problem = await cloud.sendAlert(kind: "ring", title: "Ring", category: "ring", to: [userId]) {
                 throw CloudError(problem)
             }
+            return cloud.myLatestRing()
+        }
+        let event: SafetyEvent = try await requireClient().send("POST", "/api/safety/ring", body: ["user_id": userId])
+        return event.id
+    }
+
+    /// Stop a ring you started.
+    func stopRing(_ id: Int?) async {
+        guard let id, !isDemo else { return }
+        if usesCloud {
+            await cloud.resolve(id)
             return
         }
-        let _: SafetyEvent = try await requireClient().send("POST", "/api/safety/ring", body: ["user_id": userId])
+        let _: SafetyEvent? = try? await requireClient().send("POST", "/api/safety/events/\(id)/ok", body: [:])
     }
 
     // MARK: - Driving reports and suggestions

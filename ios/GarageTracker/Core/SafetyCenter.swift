@@ -79,6 +79,8 @@ final class SafetyCenter {
     @ObservationIgnored private var seen = Set<Int>()
     /// Someone in the family is ringing this phone (their name), so it can be found.
     var ringingFrom: String?
+    /// Which ring request is playing, so the sender can stop it.
+    @ObservationIgnored private var ringingId: Int?
     /// Someone else's SOS or crash alert, shown full screen until you close it.
     var incomingSOS: SafetyEvent?
     /// "Jared is safe": their alert was cancelled.
@@ -315,12 +317,19 @@ final class SafetyCenter {
                 // Settings › Notifications › "Let family ring this phone".
                 if NotifyPrefs.ringAllowed(from: ring.userId) {
                     ringingFrom = ring.name
+                    ringingId = ring.id
                     PhoneRinger.shared.start()
                     Notifier.now(id: "ring-\(ring.id)", title: "\(ring.name) is ringing your phone", body: "Tap to stop the sound.")
                 } else {
                     Notifier.now(id: "ring-\(ring.id)", title: "\(ring.name) tried to ring your phone", body: "You turned off ringing for them in Settings › Notifications.")
                 }
             }
+        }
+        // The person ringing pressed Stop.
+        if ringingFrom != nil, let ringingId, fresh.contains(where: { $0.id == ringingId && $0.resolvedAt != nil }) {
+            PhoneRinger.shared.stop()
+            ringingFrom = nil
+            self.ringingId = nil
         }
         seen.formUnion(fresh.map(\.id))
         if seen.isEmpty { seen.insert(-1) }

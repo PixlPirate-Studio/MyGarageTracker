@@ -567,6 +567,14 @@ final class CloudFamily {
         }
     }
 
+    /// The ring you sent most recently (its id).
+    func myLatestRing() -> Int? {
+        groups.flatMap(\.alerts)
+            .filter { ($0["kind"] as? String) == "ring" && ($0["sender"] as? String) == me }
+            .max { ($0["at"] as? Date ?? .distantPast) < ($1["at"] as? Date ?? .distantPast) }
+            .map { Self.number($0.recordID.recordName) }
+    }
+
     /// Ring requests for this phone since then.
     func rings(since: Date) -> [String] {
         alertsForMe(since: since).filter {
