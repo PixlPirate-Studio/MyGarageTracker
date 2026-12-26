@@ -1094,7 +1094,7 @@ final class AppModel {
         let saved = places.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }
         let me = profile?.name ?? "You"
         return spots
-            .filter { $0.days.count >= 3 && !saved.contains(where: { s in s.distance(from: $0.coordinate) < 200 }) }
+            .filter { spot in spot.days.count >= 3 && !saved.contains(where: { $0.distance(from: spot.coordinate) < 200 }) }
             .sorted { $0.days.count > $1.days.count }
             .prefix(3)
             .map { PlaceSuggestion(latitude: $0.coordinate.coordinate.latitude, longitude: $0.coordinate.coordinate.longitude, days: $0.days.count, names: [me]) }

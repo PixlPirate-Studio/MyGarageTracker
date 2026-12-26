@@ -613,6 +613,10 @@ enum AlertPicks {
         UserDefaults.standard.set(people, forKey: key(category))
     }
 
+
+}
+
+extension CloudFamily {
     /// A short code for an invite link, kept in the app's public database for
     /// two days so someone can type it in instead of tapping the link.
     static func postInviteCode(_ code: String, link: String) async throws {
@@ -645,5 +649,4 @@ enum AlertPicks {
         record["expires"] = Date().addingTimeInterval(86_400) as CKRecordValue
         _ = try await db.modifyRecords(saving: [record], deleting: [], savePolicy: .allKeys)
     }
-
 }
