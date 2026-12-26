@@ -343,6 +343,34 @@ final class AppModel {
         phase = .welcome
     }
 
+    /// Disconnect from your own server and go back to iCloud family sharing,
+    /// without signing out of the app. The server keeps its own copy.
+    func forgetServer() async {
+        guard let client else { return }
+        if let tracker = defaults.string(forKey: Key.trackerId) {
+            try? await client.sendNoContent("PUT", "/api/profile/me/trackers/\(tracker)/vehicle", body: ["vin": nil])
+            try? await client.sendNoContent("DELETE", "/api/profile/me/trackers/\(tracker)")
+        }
+        let deviceId = defaults.integer(forKey: Key.deviceId)
+        if deviceId > 0 { try? await client.sendNoContent("DELETE", "/api/app/devices/\(deviceId)") }
+        Keychain.set(nil, for: Key.deviceKey)
+        Keychain.set(nil, for: Key.trackerIdentifier)
+        for key in [Key.server, Key.deviceId, Key.trackerId, Key.trackerVin] {
+            defaults.removeObject(forKey: key)
+        }
+        self.client = nil
+        serverURL = nil
+        vehicles = []
+        live = LiveResponse(positions: [], serverTime: Date(), drivers: [:], people: [])
+        trackerVin = nil
+        places = []
+        images.removeAllObjects()
+        configureTracking()
+        tracking.configureCloud(true)
+        phase = .ready
+        await refresh()
+    }
+
     /// Erase everything GarageTracker keeps on this phone: the garage, trips,
     /// emergency contacts, settings and the map icon. Also disconnects from a
     /// family server first. (Apple asks apps to offer this.)

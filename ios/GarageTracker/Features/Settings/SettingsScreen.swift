@@ -555,6 +555,8 @@ struct PrivacySecurityView: View {
 struct OwnServerView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
+    @State private var confirmForget = false
+    @State private var forgetting = false
 
     static let installURL = URL(string: "https://github.com/PixlPirate-Studio/MyGarageTracker#1-run-the-server")!
     static let unraidURL = URL(string: "https://github.com/PixlPirate-Studio/MyGarageTracker#unraid")!
@@ -612,6 +614,25 @@ struct OwnServerView: View {
                         }
                     }
                     .formCard()
+                    Button { confirmForget = true } label: {
+                        Label(forgetting ? "Disconnecting…" : "Disconnect this server", systemImage: "xmark.circle")
+                            .font(.system(size: 16, weight: .semibold)).foregroundStyle(.red)
+                            .frame(maxWidth: .infinity).frame(height: 48)
+                            .background(Color.red.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(forgetting)
+                    .confirmationDialog("Disconnect from \(host)?", isPresented: $confirmForget, titleVisibility: .visible) {
+                        Button("Disconnect", role: .destructive) {
+                            Task {
+                                forgetting = true
+                                await app.forgetServer()
+                                forgetting = false
+                            }
+                        }
+                    } message: {
+                        Text("This phone stops using your server and goes back to sharing with your family through iCloud. You stay signed in to the app, and your server keeps its own copy of everything.")
+                    }
                 } else {
                     VStack(spacing: 10) {
                         NavigationLink { ConnectView() } label: {

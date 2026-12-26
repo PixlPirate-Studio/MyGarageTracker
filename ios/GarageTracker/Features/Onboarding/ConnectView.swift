@@ -17,6 +17,8 @@ struct ConnectView: View {
     @State private var busy = false
     @State private var error: String?
     @State private var scanning = false
+    @State private var useCode = false
+    @State private var code = ""
     @FocusState private var focus: Field?
 
     private enum Field { case address, username, password }
@@ -164,6 +166,48 @@ struct ConnectView: View {
                 EmptyView()
             case .signIn:
                 Section {
+                    Picker("Sign in with", selection: $useCode.animation()) {
+                        Text("Username & password").tag(false)
+                        Text("Code from website").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+                }
+                if useCode {
+                    Section {
+                        LabeledContent("Server", value: server?.host ?? "")
+                        TextField("Code", text: $code)
+                            .font(.system(size: 22, weight: .semibold, design: .monospaced))
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                            .submitLabel(.go)
+                            .onSubmit { Task { await signInWithCode() } }
+                    } header: {
+                        Text("Code from the website")
+                    } footer: {
+                        Text("On the website, open My driver profile and tap Connect the app. Type the code shown under the QR code. It works once, for a few minutes.")
+                    }
+                    Section {
+                        Button {
+                            Task { await signInWithCode() }
+                        } label: {
+                            HStack {
+                                Text("Connect")
+                                Spacer()
+                                if busy { ProgressView() }
+                            }
+                        }
+                        .disabled(busy || code.trimmingCharacters(in: .whitespaces).isEmpty)
+                        Button("Scan the QR code instead") { scanning = true }
+                            .disabled(!QRScannerView.isAvailable)
+                        Button("Use a different server") {
+                            step = .address
+                            error = nil
+                        }
+                    }
+                } else {
+                Section {
                     LabeledContent("Server", value: server?.host ?? "")
                     TextField("Username", text: $username)
                         .textContentType(.username)
@@ -199,6 +243,7 @@ struct ConnectView: View {
                         step = .address
                         error = nil
                     }
+                }
                 }
             }
 
@@ -236,6 +281,13 @@ struct ConnectView: View {
         } catch {
             self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
+    }
+
+    private func signInWithCode() async {
+        guard let server else { return }
+        let clean = code.filter { !$0.isWhitespace && $0 != "-" }
+        guard !clean.isEmpty else { return }
+        await pair(AppModel.PairLink(server: server, code: clean))
     }
 
     private func signIn() async {
